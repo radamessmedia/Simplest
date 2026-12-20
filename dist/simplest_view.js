@@ -11,6 +11,10 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
+var VERSION = "0.5";
+var DEBUG = 1;           // 1 = print mouse events to the Max Console (set to 0 once everything works)
+post("Simplest view", VERSION, "loaded\n");
+
 mgraphics.init();
 mgraphics.relative_coords = 0;
 mgraphics.autofill = 0;
@@ -329,6 +333,10 @@ function paint() {
 		mgraphics.move_to(w - iw - 6, h - HANDLE_ZONE - 2);
 		mgraphics.show_text(it);
 	}
+	rgba([0.62, 0.65, 0.96, 0.35]);
+	mgraphics.set_font_size(8);
+	mgraphics.move_to(4, h - HANDLE_ZONE - 2);
+	mgraphics.show_text("v" + VERSION);
 	border(w, h);
 }
 
@@ -366,6 +374,7 @@ function hitButton(x, y, w) {
 }
 
 function onclick(x, y) {
+	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "frames", frames, "slices", starts.length, "\n");
 	if (frames <= 0 || starts.length === 0) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	var btn = hitButton(x, y, w);
@@ -409,6 +418,7 @@ function ondrag(x, y, button) {
 	if (!drag || frames <= 0) return;
 	var w = mgraphics.size[0];
 	var up = !button;
+	if (DEBUG && (up || !drag.logged)) { post("Simplest view: drag", drag.kind, up ? "release" : "start", "\n"); drag.logged = true; }
 	if (drag.kind === "button") { if (up) drag = null; return; }
 	if (Math.abs(x - drag.x0) > 2 || (drag.y0 !== undefined && Math.abs(y - drag.y0) > 2)) drag.moved = true;
 

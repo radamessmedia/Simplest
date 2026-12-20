@@ -271,7 +271,12 @@ def build_device():
 
     # ---- waveform view (on top of the live.drop)
     view = p.add("jsui", [20, 360, 372, 100], ins=1, outs=1, otypes=[""],
-                 filename="simplest_view.js", parameter_enable=0, pres=WAVE)
+                 filename="simplest_view.js", parameter_enable=0, pres=WAVE, varname="wave")
+    # make sure the display sits in FRONT of the drop box (clicks/drags go to the display,
+    # file drops fall through to the live.drop behind it)
+    m_z = p.msg("script sendtoback Sample, script bringtofront wave", 480, 230)
+    tp = p.obj("thispatcher", 480, 265, ins=1, outs=2, otypes=["", ""])
+    c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
 
     # ---- MIDI -> poly~ -> out
