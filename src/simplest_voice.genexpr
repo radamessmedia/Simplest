@@ -6,6 +6,7 @@ Buffer smp("smp");   // the sample
 Buffer slc("slc");   // ch0 = slice start, ch1 = slice end (in sample frames)
 Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
 Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
+Buffer chk("chk");   // choke groups: index = group (1-8, 17 = mono), value = id of the voice that owns it
 
 Param pnote(60);
 Param pvel(0);
@@ -31,12 +32,16 @@ History h_r1(0);
 History h_r2(0);
 History h_cut(20000);
 History h_gain(1);
+History h_id(0);
+History h_eg(0);
+History h_fast(0);
 
 // per-slice param layout (must match simplest_brain.js):
 //  0 pitch  1 stretch  2 algo  3 mode  4 gate  5 gain  6 ftype  7 cutoff
 //  8 res    9 drive   10 dtype 11 pan  12 grain 13 spray 14 speed
-NP = 15;
-G = 1920;
+// 15 choke group (0 = none, 1-8)   16 start offset (frames from the slice marker)
+NP = 17;
+G = 2176;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -58,10 +63,14 @@ r1 = h_r1;
 r2 = h_r2;
 csm = h_cut;
 gsm = h_gain;
+id = h_id;
+eg = h_eg;
+fast = h_fast;
 
 sl = 0;
 st = 0;
 en = 0;
+soff = 0;
 fresh = 0;
 
 // ---------- globals
@@ -71,6 +80,7 @@ nsl = peek(prm, G + 1, 0);
 root = peek(prm, G + 2, 0);
 attms = max(peek(prm, G + 3, 0), 0.5);
 relms = max(peek(prm, G + 4, 0), 5);
+mono = peek(prm, G + 5, 0);
 blen = dim(smp);
 rch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)
 
@@ -82,6 +92,8 @@ if (ptrig != lasttrig) {
 		if (sl >= 0 && sl < nsl) {
 			st = peek(slc, sl, 0);
 			en = peek(slc, sl, 1);
+			soff = clamp(peek(prm, sl * NP + 16, 0), 0, max(en - st - 64, 0));
+			st = st + soff;
 			if (en > st) {
 				slice = sl;
 				s0 = st;
@@ -99,6 +111,13 @@ if (ptrig != lasttrig) {
 				r1 = 0;
 				r2 = 0;
 				fresh = 1;
+				fast = 0;
+				// choke: claim the group; any other voice in it fades out
+				id = ptrig * 16 + pvoice + 1;
+				eg = (mono > 0.5) ? 17 : floor(peek(prm, sl * NP + 15, 0) + 0.5);
+				if (eg > 0) {
+					poke(chk, id, eg, 0);
+				}
 			}
 		}
 	}
@@ -152,9 +171,17 @@ if (active > 0.5 && rel < 0.5 && pgate < 0.5 && (mode == 1 || gatem > 0.5 || fro
 	rel = 1;
 }
 
+// ---------- choked by a newer voice in the same group (or mono)
+if (active > 0.5 && eg > 0 && fresh < 0.5) {
+	if (peek(chk, eg, 0) != id) {
+		rel = 1;
+		fast = 1;
+	}
+}
+
 // ---------- envelope
 if (rel > 0.5) {
-	env = env - 1 / (relms * 0.001 * samplerate);
+	env = env - 1 / (((fast > 0.5) ? 4 : relms) * 0.001 * samplerate);
 } else {
 	env = min(env + 1 / (attms * 0.001 * samplerate), 1);
 }
@@ -320,3 +347,6 @@ h_r1 = r1;
 h_r2 = r2;
 h_cut = csm;
 h_gain = gsm;
+h_id = id;
+h_eg = eg;
+h_fast = fast;

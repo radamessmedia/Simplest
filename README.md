@@ -19,13 +19,18 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - **Transient:** detects hits, with a **Sensitivity** control.
 
 **Waveform:**
-- **Click** a slice to select it.
-- **Drag** a marker to move that slice's start, **double-click** to add or delete a marker, and the **mouse wheel** (or the Zoom box) zooms in.
-- **Drag** empty space to pan when zoomed in.
+- **Click** empty space to select a slice.
+- **Zoom** like Simpler: drag up or down on the waveform to zoom around the mouse, and left or right to scroll. The **− / + / Fit** buttons are in the top right.
+- **Slice markers:** drag one to move a slice boundary. **Double-click** empty space to add a marker, or a marker to delete it.
+- **Master marker (M, yellow):** the first marker. Slicing begins here, and dragging it re-slices from the new point. Everything before it is dimmed.
+- **Start handles (▲ along the bottom edge):** one per slice. Drag one to fine-tune where that slice starts playing without moving the slice boundary; the skipped part is dimmed. Double-click a handle to reset it.
 - Playing slices show a **scanning highlight** and a playhead.
-- Changing any slicing setting rebuilds the markers. Hand edits are saved with the set.
+- Changing a slicing setting (mode, count, sensitivity, division, BPM, master) rebuilds the markers and clears the start handles. Hand edits are saved with the set.
 
-**Last Played** makes the slice controls follow the last slice you played. **AMP** has the global Attack and Release. **Root** is the note that plays slice 1 (C1 by default).
+**Voices:** **Poly** plays up to 8 slices at once. **Mono** lets only one sound at a time, so each new note cuts the last one with a 4 ms fade.
+**Choke groups (per slice, 1–8):** slices in the same group cut each other off in Poly mode, like an open and closed hi-hat.
+
+**Last Played** makes the slice controls follow the last slice you played. **AMP** has the global Attack, Release and Poly/Mono. **Root** is the note that plays slice 1 (C1 by default).
 
 ## Install
 1. Keep all five files in `dist/` together in one folder, for example in your User Library.
@@ -48,7 +53,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 
-Buffer layout: `---params` holds 15 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed), and the globals start at index 1920. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
+Buffer layout: `---params` holds 17 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset), and the globals start at index 2176 (sample rate, slice count, root, attack, release, mono). `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
 
 ## Known limits / ideas for next steps
 - The per-slice controls can't be automated in Live, because they only show the selected slice.

@@ -8,17 +8,18 @@ setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
 
-var NP = 15;          // params per slice (must match the gen~ voice)
+var NP = 17;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
-             "res", "drive", "dtype", "pan", "grain", "spray", "speed"];
+             "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset"];
 var DEF   = [0, 1, 0, 0, 0, 0, 0, 20000,
-             0, 0, 0, 0, 60, 0, 100];
+             0, 0, 0, 0, 60, 0, 100, 0, 0];
+var SOFF = 16;        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
-var GLOB = { root: 36, attack: 1, release: 60 };
+var GLOB = { root: 36, attack: 1, release: 60, mono: 0 };
 
 var smpBuf = null, slcBuf = null, prmBuf = null;
 var sel = 0;
@@ -38,6 +39,9 @@ var HOP = 256;
 var edited = false;   // markers were moved/added/deleted by hand
 var pending = null;   // saved markers waiting for the sample to load {frames, starts}
 var lastInfo = "";
+var masterStart = 0;  // master marker: slicing starts here
+var ready = false;
+var justRestored = false;  // saved markers were just applied; ignore the file-load echo
 
 resetAllParams();
 
@@ -48,28 +52,55 @@ function init(sampleName, slicesName, paramsName) {
 	slcBuf = new Buffer(slicesName);
 	prmBuf = new Buffer(paramsName);
 	envDb = null;
+	ready = true;
 	writeAllParams();
 	doSlice();
 }
 
 function loaded() {
 	envDb = null;
+	// when a Live set reopens, the sample finishes loading after the saved markers were applied
+	if (justRestored && smpBuf && smpBuf.framecount() === frames) {
+		justRestored = false;
+		outlet(1, "reload");
+		commitSlices();
+		return;
+	}
+	justRestored = false;
 	edited = false;
+	masterStart = 0;
 	outlet(1, "reload");
 	doSlice();
 }
 
 // ---------------------------------------------------------------- slicing controls
 
-function slicemode(v) { smode = clampi(Math.round(v), 0, 2); rebuild(); }
-function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) rebuild(); }
-function sens(v) { sensVal = v; if (smode === 2) rebuild(); }
-function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) rebuild(); }
-function samplebpm(v) { sampleBpm = Math.max(0, v); if (smode === 1) rebuild(); }
+function slicemode(v) { smode = clampi(Math.round(v), 0, 2); userRebuild(); }
+function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) userRebuild(); }
+function sens(v) { sensVal = v; if (smode === 2) userRebuild(); }
+function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) userRebuild(); }
+function samplebpm(v) { sampleBpm = Math.max(0, v); if (smode === 1) userRebuild(); }
 function tempo(v) { if (v > 0) { liveTempo = v; if (smode === 1 && sampleBpm <= 0 && !edited) rebuild(); } }
+
+// master marker (dragged in the view): slicing begins here
+function masterstart(f) {
+	if (frames <= 0) return;
+	masterStart = clampi(Math.round(f), 0, Math.max(0, frames - 64));
+	userRebuild();
+	notifyclients();
+}
 
 // changing a slicing setting discards hand-edited markers
 function rebuild() { edited = false; doSlice(); }
+
+// a slicing change made by the user also clears the per-slice start offsets
+function userRebuild() {
+	if (ready) {
+		for (var s = 0; s < MAXS; s++) P[s * NP + SOFF] = 0;
+		writeAllParams();
+	}
+	rebuild();
+}
 
 function doSlice() {
 	if (!smpBuf) return;
@@ -79,18 +110,28 @@ function doSlice() {
 	bufSR = (lenms > 0 && frames > 0) ? frames / (lenms / 1000) : 44100;
 
 	if (pending && frames > 0 && pending.frames === frames) {
-		starts = pending.starts.slice(0);
-		edited = true;
+		masterStart = pending.master;
+		justRestored = true;
+		if (pending.starts) {
+			starts = pending.starts.slice(0);
+			edited = true;
+		} else {
+			edited = false;
+			starts = computeStarts();
+		}
 		pending = null;
 	} else if (!edited) {
-		starts = [];
-		if (frames > 0) {
-			if (smode === 0) starts = regionStarts();
-			else if (smode === 1) starts = beatStarts();
-			else starts = detectTransients();
-		}
+		starts = computeStarts();
 	}
 	commitSlices();
+}
+
+function computeStarts() {
+	if (frames <= 0) return [];
+	masterStart = clampi(masterStart, 0, Math.max(0, frames - 64));
+	if (smode === 0) return regionStarts();
+	if (smode === 1) return beatStarts();
+	return detectTransients();
 }
 
 function commitSlices() {
@@ -100,19 +141,21 @@ function commitSlices() {
 	writeSlices();
 	writeGlobals();
 	outlet(1, ["slices", frames].concat(starts));
+	sendOffsets();
 	sendInfo();
 	pushUI();
 }
 
 function regionStarts() {
 	var out = [];
-	for (var i = 0; i < nreg; i++) out.push(Math.floor(i * frames / nreg));
+	var len = frames - masterStart;
+	for (var i = 0; i < nreg; i++) out.push(masterStart + Math.floor(i * len / nreg));
 	return out;
 }
 
 function currentBpm() {
 	if (sampleBpm > 0) return sampleBpm;
-	var lenSec = frames / bufSR;
+	var lenSec = (frames - masterStart) / bufSR;
 	if (lenSec <= 0) return 120;
 	var bars = Math.max(1, Math.round(lenSec * liveTempo / 240));
 	return bars * 240 / lenSec;
@@ -124,11 +167,11 @@ function beatStarts() {
 	var out = [];
 	if (step < 1) return [0];
 	for (var i = 0; i < MAXS; i++) {
-		var s = Math.round(i * step);
+		var s = masterStart + Math.round(i * step);
 		if (s >= frames - 32) break;
 		out.push(s);
 	}
-	return out.length ? out : [0];
+	return out.length ? out : [masterStart];
 }
 
 function buildEnvelope() {
@@ -158,9 +201,10 @@ function detectTransients() {
 	var thr = 14 - sensVal * 0.12;          // sensitivity 0..100 -> 14..2 dB rise
 	var floorDb = -55;
 	var minGap = Math.max(1, Math.round(0.05 * bufSR / HOP));   // 50 ms
-	var out = [0];
+	var out = [masterStart];
 	var last = 0;
-	for (var h = 4; h < e.length; h++) {
+	var h0 = Math.max(4, Math.ceil(masterStart / HOP) + 2);
+	for (var h = h0; h < e.length; h++) {
 		var avg = (e[h - 1] + e[h - 2] + e[h - 3] + e[h - 4]) / 4;
 		if (e[h] > floorDb && e[h] - avg > thr && h - last >= minGap) {
 			var at = Math.max(0, (h - 1) * HOP);   // back up one hop so the attack isn't clipped
@@ -197,6 +241,24 @@ function addmarker(f) {
 	notifyclients();
 }
 
+// startoff <slice index 0-based> <frame>: fine-tune where that slice starts playing
+function startoff(i, f) {
+	i = Math.round(i);
+	if (i < 0 || i >= starts.length) return;
+	var len = (i + 1 < starts.length ? starts[i + 1] : frames) - starts[i];
+	var off = clampi(Math.round(f - starts[i]), 0, Math.max(0, len - 64));
+	P[i * NP + SOFF] = off;
+	if (prmBuf) prmBuf.poke(1, i * NP + SOFF, off);
+	sendOffsets();
+	notifyclients();
+}
+
+function sendOffsets() {
+	var o = [];
+	for (var i = 0; i < starts.length; i++) o.push(P[i * NP + SOFF]);
+	outlet(1, ["offsets"].concat(o));
+}
+
 function delmarker(i) {
 	i = Math.round(i);
 	if (i <= 0 || i >= starts.length) return;
@@ -221,7 +283,7 @@ function writeSlices() {
 
 function writeGlobals() {
 	if (!prmBuf) return;
-	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, GLOB.attack, GLOB.release]);
+	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, GLOB.attack, GLOB.release, GLOB.mono]);
 }
 
 function writeAllParams() {
@@ -234,6 +296,7 @@ function sendInfo() {
 	var t = starts.length + " slices";
 	if (smode === 1 && !edited) t += "  ·  " + DIVNAMES[beatDiv] + " @ " + currentBpm().toFixed(1) + " BPM";
 	if (edited) t += "  ·  edited";
+	if (GLOB.mono) t += "  ·  mono";
 	t += "  ·  " + (bufSR / 1000).toFixed(1) + " kHz";
 	if (t !== lastInfo) {
 		post("Simplest:", t, "(" + frames + " frames)\n");
@@ -265,6 +328,7 @@ function g(name, v) {
 	if (!GLOB.hasOwnProperty(name)) return;
 	GLOB[name] = v;
 	writeGlobals();
+	if (name === "mono") sendInfo();
 }
 
 // select n (1-based)
@@ -318,7 +382,7 @@ function resetAllParams() {
 }
 
 // ---------------------------------------------------------------- persistence (via [pattr @bindto brain])
-// [version 2, ntriplets, (slice, param, value) x n, edited 0/1, frames, nstarts, starts...]
+// [3, ntriplets, (slice, param, value) x n, frames, masterStart, edited 0/1, nstarts, starts...]
 
 function getvalueof() {
 	var trip = [];
@@ -328,8 +392,8 @@ function getvalueof() {
 			if (Math.abs(v - DEF[i]) > 1e-6) trip.push(s, i, v);
 		}
 	}
-	var out = [2, trip.length / 3].concat(trip);
-	if (edited) out = out.concat([1, frames, starts.length], starts);
+	var out = [3, trip.length / 3].concat(trip, [frames, masterStart]);
+	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
 }
@@ -337,13 +401,17 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && a[0] === 2) {
+	if (a.length >= 2 && a[0] === 3) {
 		var n = Math.round(a[1]);
 		var k = 2;
 		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) setP(a[k], a[k + 1], a[k + 2]);
-		if (a[k] === 1 && k + 2 < a.length) {
-			var fr = a[k + 1], ns = Math.round(a[k + 2]);
-			pending = { frames: fr, starts: a.slice(k + 3, k + 3 + ns) };
+		var fr = a[k], ms = a[k + 1] || 0, ed = a[k + 2];
+		if (fr > 0) {
+			pending = { frames: fr, master: ms, starts: null };
+			if (ed === 1) {
+				var ns = Math.round(a[k + 3]);
+				pending.starts = a.slice(k + 4, k + 4 + ns);
+			}
 			if (smpBuf && smpBuf.framecount() === fr) doSlice();
 		}
 	}

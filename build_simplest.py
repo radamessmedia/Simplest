@@ -143,7 +143,8 @@ def build_voice():
     gt = p.obj("> 0", 330, 130, ins=2, outs=1, otypes=["int"])
     pgate = p.obj("prepend pgate", 330, 165)
     tlb = p.obj("t l b", 460, 60, outs=2, otypes=["", "bang"])
-    ubuf = p.obj("unpack s s s s", 460, 90, outs=4)
+    ubuf = p.obj("unpack s s s s s", 460, 90, outs=5)
+    pchk = p.obj("prepend chk", 860, 130)
     pplay = p.obj("prepend play", 760, 130)
     vminus = p.obj("- 1", 560, 320, ins=2, outs=1, otypes=["int"])
     pvoice = p.obj("prepend pvoice", 560, 355)
@@ -168,9 +169,9 @@ def build_voice():
     c(tbi, 1, pnote, 0)
     c(tbi, 0, cnt, 0)
     c(cnt, 0, ptrig, 0)
-    for o in (ptrig, pnote, pvel, pgate, psmp, pslc, pprm, pplay, pvoice):
+    for o in (ptrig, pnote, pvel, pgate, psmp, pslc, pprm, pplay, pvoice, pchk):
         c(o, 0, genb, 0)
-    c(ubuf, 0, psmp, 0); c(ubuf, 1, pslc, 0); c(ubuf, 2, pprm, 0); c(ubuf, 3, pplay, 0)
+    c(ubuf, 0, psmp, 0); c(ubuf, 1, pslc, 0); c(ubuf, 2, pprm, 0); c(ubuf, 3, pplay, 0); c(ubuf, 4, pchk, 0)
     c(genb, 0, o1, 0); c(genb, 1, o2, 0); c(genb, 2, tp, 0)
     return {"patcher": patcher_json(p, [100.0, 100.0, 800.0, 420.0])}
 
@@ -179,7 +180,7 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 926.0
+DEVICE_W = 970.0
 
 
 def build_device():
@@ -226,14 +227,14 @@ def build_device():
     panel([536, 4, 100, 161], "GRANULAR")
     panel([640, 4, 176, 82], "FILTER")
     panel([640, 90, 176, 75], "DISTORTION")
-    panel([820, 4, 56, 161], "AMP")
+    panel([820, 4, 100, 161], "AMP")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
     tb4 = p.obj("t b b b b", 20, 55, outs=4, otypes=["bang"] * 4)
     m_init = p.msg("init ---sample ---slices ---params", 20, 90)
     m_view = p.msg("buffer ---sample, playbuf ---play", 260, 90)
-    m_bufs = p.msg("target 0, bufs ---sample ---slices ---params ---play", 480, 90)
+    m_bufs = p.msg("target 0, bufs ---sample ---slices ---params ---play ---choke", 480, 90)
     m_path = p.msg("path live_set", 260, 130)
     lpath = p.obj("live.path", 260, 160, ins=1, outs=3, otypes=["", "", ""])
     lobs = p.obj("live.observer tempo", 260, 195, ins=2, outs=2, otypes=["", ""])
@@ -252,6 +253,7 @@ def build_device():
     p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---params 100 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---play 2 2", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---choke 2 1", 1380, 130, ins=1, outs=2, otypes=["float", "bang"])
     m_loaded = p.msg("loaded", 700, 165)
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
@@ -278,7 +280,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 590)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 625, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 670, 40, 150], [880, 4, 42, 161], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 670, 40, 150], [924, 4, 42, 161], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0)
     out = p.obj("plugout~ 1 2", 20, 840, ins=2, outs=0)
     c(mi, 0, mp, 0); c(mp, 0, pmn, 0); c(mp, 0, pni, 0)
@@ -291,20 +293,16 @@ def build_device():
     div = menu([4, 130, 74, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
     bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", ptype=0, mn=0, mx=300, unit=9,
                  units="%.1f BPM", initial=0.0)
-    foll = text([4, 150, 74, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
-    zoomb = numbox([82, 150, 74, 15], "Zoom", "Zoom", ptype=0, mn=1, mx=64, unit=9, units="Zoom %.1fx",
-                   invisible=2)
+    foll = text([4, 150, 152, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
     nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
-    p.comment("BPM 0 = auto\nDrag/dbl-click\nmarkers to edit", [1000, 1300, 80, 44],
+    p.comment("Drag up/down on the\nwave to zoom. BPM 0\n= auto.", [1000, 1300, 80, 44],
               pres=[302, 110, 76, 44], fontsize=8.5, textcolor=[0.75, 0.77, 0.9, 0.7])
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (foll, "follow"), (div, "division"), (bpm, "samplebpm"))):
         pp = p.obj("prepend " + sel, 20 + 120 * k, 960, w=110)
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
-    pz = p.obj("prepend zoomto", 760, 960)
-    c(zoomb, 0, pz, 0); c(pz, 0, view, 0)
 
     # ---- per-slice controls (hidden from automation; values live in the brain)
     H = 2
@@ -317,6 +315,8 @@ def build_device():
         ("pitch", dial(388, 66, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
         ("gain", dial(434, 66, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(480, 66, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("choke", menu([388, 122, 138, 16], "S Choke", "Choke",
+                       ["No Choke"] + ["Choke Group %d" % g for g in range(1, 9)], invisible=H)),
         # GRANULAR panel (Stretch mode)
         ("stretch", dial(542, 22, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
@@ -331,7 +331,7 @@ def build_device():
         ("drive", dial(646, 108, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
         ("dtype", tab([694, 108, 62, 48], "S Dist", "Dist", ["Soft", "Hard", "Fold"], vertical=True, invisible=H)),
     ]
-    names = [n for n, _ in per] + ["slice", "zoom"]
+    names = [n for n, _ in per] + ["slice"]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=800)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
@@ -341,13 +341,13 @@ def build_device():
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
     psel = p.obj("prepend select", 400, 480)
     c(slicenum, 0, psel, 0); c(psel, 0, brain, 0)
-    for k, target in enumerate((slicenum, zoomb)):
+    for k, target in enumerate((slicenum,)):
         ps = p.obj("prepend set", 400 + 60 * (len(per) + k), 620, w=56)
         c(rt, len(per) + k, ps, 0); c(ps, 0, target, 0)
 
-    for k, (label, msgtxt, pres, ln) in enumerate([("Copy to all", "copyall", [388, 122, 138, 16], "B Copy"),
-                                                   ("Reset", "resetslice", [388, 142, 66, 16], "B Reset"),
-                                                   ("Reset all", "resetall", [458, 142, 68, 16], "B ResetAll")]):
+    for k, (label, msgtxt, pres, ln) in enumerate([("Copy all", "copyall", [388, 142, 48, 16], "B Copy"),
+                                                   ("Reset", "resetslice", [438, 142, 40, 16], "B Reset"),
+                                                   ("Reset all", "resetall", [480, 142, 46, 16], "B ResetAll")]):
         y = 700 + 30 * k
         bt = text(pres, ln, label, label, 0, invisible=H)
         tb = p.obj("t b", 1300, y, outs=1, otypes=["bang"])
@@ -357,7 +357,8 @@ def build_device():
     # ---- AMP panel (global envelope)
     glob = [
         ("attack", dial(826, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
-        ("release", dial(826, 90, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
+        ("release", dial(870, 22, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
+        ("mono", tab([826, 90, 88, 16], "Voices", "Voices", ["Poly", "Mono"], initial=0)),
         ("root", root),
     ]
     for k, (name, oid) in enumerate(glob):
