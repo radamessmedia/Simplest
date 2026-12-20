@@ -11,8 +11,8 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.5";
-var DEBUG = 1;           // 1 = print mouse events to the Max Console (set to 0 once everything works)
+var VERSION = "0.6";
+var DEBUG = 0;           // 1 = print mouse events to the Max Console (set to 0 once everything works)
 post("Simplest view", VERSION, "loaded\n");
 
 mgraphics.init();
@@ -33,6 +33,8 @@ var starts = [];
 var offs = [];
 var sel = 0;
 var pmin = null, pmax = null, peakKey = "";
+var pyr = null;          // peak pyramid, built once per sample
+var layer = null, layerKey = "";   // cached waveform picture
 var infoText = "";
 var zoom = 1, viewStart = 0;
 var heads = [];
@@ -61,17 +63,16 @@ var anim = new Task(poll, this);
 anim.interval = 33;
 var wasPlaying = false;
 
-function buffer(name) { buf = new Buffer(name); pmin = null; }
+function buffer(name) { buf = new Buffer(name); pyr = null; bstate = null; pmin = null; }
 function playbuf(name) { playBuf = new Buffer(name); anim.repeat(); }
-function reload() { pmin = null; zoom = 1; viewStart = 0; }
+function reload() { pyr = null; bstate = null; pmin = null; layer = null; zoom = 1; viewStart = 0; }
 function info() { infoText = arrayfromargs(arguments).join(" "); mgraphics.redraw(); }
 
 function slices() {
 	var a = arrayfromargs(arguments);
-	if (a[0] !== frames) { zoom = 1; viewStart = 0; }
+	if (a[0] !== frames) { zoom = 1; viewStart = 0; pyr = null; bstate = null; pmin = null; }
 	frames = a[0];
 	starts = a.slice(1);
-	pmin = null;
 	clampView();
 	mgraphics.redraw();
 }
@@ -117,35 +118,169 @@ function poll() {
 	wasPlaying = heads.length > 0;
 }
 
-function computePeaks() {
-	pmin = []; pmax = [];
-	for (var c = 0; c < COLS; c++) { pmin.push(0); pmax.push(0); }
-	peakKey = frames + ":" + zoom + ":" + Math.round(viewStart);
+// ---- peak pyramid: min/max per block at several block sizes, built in ONE pass per sample.
+// Zooming/scrolling then only reads a few hundred numbers instead of the whole sample.
+var BASE = 32, STEP = 4, LEVELS = 6;   // block sizes 32, 128, 512, 2k, 8k, 32k frames
+
+// Built in small steps on a background Task so a long sample never freezes Live's UI.
+var builder = new Task(buildStep, this);
+builder.interval = 5;
+var bstate = null;
+var CHUNK = BASE * 4096;   // frames analysed per step
+
+function startPyramid() {
+	pyr = null;
+	bstate = null;
+	builder.cancel();
 	if (!buf || frames <= 0) return;
-	var ch = buf.channelcount();
-	var v0 = Math.floor(viewStart), vlen = Math.max(1, Math.floor(viewLen()));
-	var v1 = Math.min(frames, v0 + vlen);
-	var chunk = 65536;
-	for (var start = v0; start < v1; start += chunk) {
-		var cnt = Math.min(chunk, v1 - start);
+	var nb = Math.ceil(frames / BASE);
+	bstate = { start: 0, ch: buf.channelcount(), mn: new Array(nb), mx: new Array(nb) };
+	builder.repeat();
+}
+
+function buildStep() {
+	if (!bstate) { builder.cancel(); return; }
+	var st = bstate, start = st.start;
+	var cnt = Math.min(CHUNK, frames - start);
+	if (cnt > 0) {
 		var a = buf.peek(1, start, cnt);
-		var b = ch > 1 ? buf.peek(2, start, cnt) : null;
+		var b = st.ch > 1 ? buf.peek(2, start, cnt) : null;
 		if (typeof a === "number") a = [a];
 		if (b !== null && typeof b === "number") b = [b];
-		for (var k = 0; k < cnt; k++) {
-			var v = b ? 0.5 * (a[k] + b[k]) : a[k];
-			var col = Math.min(COLS - 1, Math.floor((start + k - v0) * COLS / vlen));
-			if (v < pmin[col]) pmin[col] = v;
-			if (v > pmax[col]) pmax[col] = v;
+		var blk = Math.floor(start / BASE), k = 0;
+		while (k < cnt) {
+			var end = Math.min(cnt, k + BASE), lo = 0, hi = 0;
+			for (; k < end; k++) {
+				var v = b ? 0.5 * (a[k] + b[k]) : a[k];
+				if (v < lo) lo = v;
+				if (v > hi) hi = v;
+			}
+			st.mn[blk] = lo; st.mx[blk] = hi; blk++;
+		}
+		st.start += cnt;
+	}
+	if (st.start >= frames) {
+		builder.cancel();
+		finishPyramid(st.mn, st.mx);
+		bstate = null;
+		pmin = null; layer = null;
+		mgraphics.redraw();
+	}
+}
+
+function finishPyramid(mn, mx) {
+	var P2 = { mins: [mn], maxs: [mx], sizes: [BASE], peak: 0.0001 };
+	for (var L = 1; L < LEVELS; L++) {
+		var pm = P2.mins[L - 1], px = P2.maxs[L - 1];
+		var n2 = Math.ceil(pm.length / STEP), m2 = new Array(n2), x2 = new Array(n2);
+		for (var j = 0; j < n2; j++) {
+			var l2 = 0, h2 = 0;
+			for (var q = j * STEP; q < Math.min(pm.length, j * STEP + STEP); q++) {
+				if (pm[q] < l2) l2 = pm[q];
+				if (px[q] > h2) h2 = px[q];
+			}
+			m2[j] = l2; x2[j] = h2;
+		}
+		P2.mins.push(m2); P2.maxs.push(x2); P2.sizes.push(P2.sizes[L - 1] * STEP);
+	}
+	var top = P2.mins.length - 1;
+	for (var t = 0; t < P2.mins[top].length; t++) P2.peak = Math.max(P2.peak, -P2.mins[top][t], P2.maxs[top][t]);
+	pyr = P2;
+}
+
+function computePeaks() {
+	pmin = []; pmax = [];
+	peakKey = frames + ":" + zoom + ":" + Math.round(viewStart);
+	for (var c = 0; c < COLS; c++) { pmin.push(0); pmax.push(0); }
+	if (!buf || frames <= 0) return;
+	if (!pyr) {
+		if (!bstate) startPyramid();
+		peakKey = "";      // not ready yet: recompute once the analysis finishes
+		return;
+	}
+	var fpc = viewLen() / COLS;   // frames per column
+	if (fpc < BASE) {
+		// deep zoom: read the few raw samples directly
+		var ch = buf.channelcount();
+		var v0 = Math.max(0, Math.floor(viewStart)), v1 = Math.min(frames, Math.ceil(viewStart + viewLen()) + 1);
+		var cnt = Math.max(1, v1 - v0);
+		var a = buf.peek(1, v0, cnt), b = ch > 1 ? buf.peek(2, v0, cnt) : null;
+		if (typeof a === "number") a = [a];
+		if (b !== null && typeof b === "number") b = [b];
+		for (var cc = 0; cc < COLS; cc++) {
+			var f0 = Math.floor(viewStart + cc * fpc) - v0, f1 = Math.max(f0 + 1, Math.floor(viewStart + (cc + 1) * fpc) - v0 + 1);
+			var lo = 1, hi = -1;
+			for (var k = Math.max(0, f0); k < Math.min(cnt, f1); k++) {
+				var v = b ? 0.5 * (a[k] + b[k]) : a[k];
+				if (v < lo) lo = v;
+				if (v > hi) hi = v;
+			}
+			if (hi < lo) { lo = 0; hi = 0; }
+			pmin[cc] = Math.min(lo, 0) / pyr.peak; pmax[cc] = Math.max(hi, 0) / pyr.peak;
+		}
+		return;
+	}
+	var L = 0;
+	while (L + 1 < pyr.sizes.length && pyr.sizes[L + 1] * 16 <= fpc) L++;
+	var size = pyr.sizes[L], mn = pyr.mins[L], mx = pyr.maxs[L];
+	for (var c2 = 0; c2 < COLS; c2++) {
+		var b0 = Math.floor((viewStart + c2 * fpc) / size);
+		var b1 = Math.max(b0 + 1, Math.ceil((viewStart + (c2 + 1) * fpc) / size));
+		var lo2 = 0, hi2 = 0;
+		for (var j = Math.max(0, b0); j < Math.min(mn.length, b1); j++) {
+			if (mn[j] < lo2) lo2 = mn[j];
+			if (mx[j] > hi2) hi2 = mx[j];
+		}
+		pmin[c2] = lo2 / pyr.peak; pmax[c2] = hi2 / pyr.peak;
+	}
+}
+
+// draw the background + waveform into g (either the screen or the cached picture)
+function drawWave(g, w, h) {
+	var mid = h / 2;
+	g.set_source_rgba(C_BG[0], C_BG[1], C_BG[2], C_BG[3]);
+	g.rectangle(0, 0, w, h);
+	g.fill();
+	g.set_source_rgba(C_CENTER[0], C_CENTER[1], C_CENTER[2], C_CENTER[3]);
+	g.set_line_width(1);
+	g.move_to(0, mid + 0.5);
+	g.line_to(w, mid + 0.5);
+	g.stroke();
+	var amp = (mid - 6) * 0.92;
+	g.move_to(0, mid - pmax[0] * amp);
+	for (var c = 1; c < COLS; c++) g.line_to(c / (COLS - 1) * w, mid - pmax[c] * amp);
+	for (var d = COLS - 1; d >= 0; d--) g.line_to(d / (COLS - 1) * w, mid - pmin[d] * amp);
+	g.close_path();
+	g.set_source_rgba(C_FILL[0], C_FILL[1], C_FILL[2], C_FILL[3]);
+	g.fill_preserve();
+	g.set_source_rgba(C_OUTLINE[0], C_OUTLINE[1], C_OUTLINE[2], C_OUTLINE[3]);
+	g.set_line_width(1);
+	g.stroke();
+}
+
+var useCache = true;   // falls back to direct drawing if offscreen images aren't available
+
+function paintWave(w, h) {
+	if (!pmin || peakKey !== frames + ":" + zoom + ":" + Math.round(viewStart)) computePeaks();
+	var key = frames + ":" + zoom.toFixed(4) + ":" + Math.round(viewStart) + ":" + w + "x" + h + ":" + (pyr ? 1 : 0);
+	if (useCache) {
+		try {
+			if (!layer || key !== layerKey) {
+				var g = new MGraphics(w, h);
+				g.relative_coords = 0;
+				g.autofill = 0;
+				drawWave(g, w, h);
+				layer = new Image(g);
+				layerKey = key;
+			}
+			mgraphics.image_surface_draw(layer);
+			return;
+		} catch (err) {
+			useCache = false;
+			post("Simplest view: no image cache (" + err + "), drawing directly\n");
 		}
 	}
-	// when zoomed far in there are fewer samples than columns: fill the gaps
-	for (var g = 1; g < COLS; g++) {
-		if (pmin[g] === 0 && pmax[g] === 0) { pmin[g] = pmin[g - 1]; pmax[g] = pmax[g - 1]; }
-	}
-	var peak = 0.0001;
-	for (var j = 0; j < COLS; j++) peak = Math.max(peak, pmax[j], -pmin[j]);
-	for (var m = 0; m < COLS; m++) { pmax[m] /= peak; pmin[m] /= peak; }
+	drawWave(mgraphics, w, h);
 }
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
@@ -173,8 +308,7 @@ function paint() {
 		border(w, h);
 		return;
 	}
-	var key = frames + ":" + zoom + ":" + Math.round(viewStart);
-	if (!pmin || key !== peakKey) computePeaks();
+	paintWave(w, h);
 
 	var n = starts.length;
 	var shown = starts.slice(0);
@@ -200,24 +334,6 @@ function paint() {
 		mgraphics.rectangle(Math.min(a0, hx), 0, Math.abs(hx - a0), h);
 		mgraphics.fill();
 	}
-
-	rgba(C_CENTER);
-	mgraphics.set_line_width(1);
-	mgraphics.move_to(0, mid + 0.5);
-	mgraphics.line_to(w, mid + 0.5);
-	mgraphics.stroke();
-
-	// filled waveform
-	var amp = (mid - 6) * 0.92;
-	mgraphics.move_to(0, mid - pmax[0] * amp);
-	for (var c = 1; c < COLS; c++) mgraphics.line_to(c / (COLS - 1) * w, mid - pmax[c] * amp);
-	for (var d = COLS - 1; d >= 0; d--) mgraphics.line_to(d / (COLS - 1) * w, mid - pmin[d] * amp);
-	mgraphics.close_path();
-	rgba(C_FILL);
-	mgraphics.fill_preserve();
-	rgba(C_OUTLINE);
-	mgraphics.set_line_width(1);
-	mgraphics.stroke();
 
 	// dim what is before the master marker and what each start handle skips
 	rgba(C_DIM);
