@@ -142,7 +142,11 @@ def build_voice():
     pvel = p.obj("prepend pvel", 230, 165)
     gt = p.obj("> 0", 330, 130, ins=2, outs=1, otypes=["int"])
     pgate = p.obj("prepend pgate", 330, 165)
-    ubuf = p.obj("unpack s s s", 460, 90, outs=3)
+    tlb = p.obj("t l b", 460, 60, outs=2, otypes=["", "bang"])
+    ubuf = p.obj("unpack s s s s", 460, 90, outs=4)
+    pplay = p.obj("prepend play", 760, 130)
+    vminus = p.obj("- 1", 560, 320, ins=2, outs=1, otypes=["int"])
+    pvoice = p.obj("prepend pvoice", 560, 355)
     psmp = p.obj("prepend smp", 460, 130)
     pslc = p.obj("prepend slc", 560, 130)
     pprm = p.obj("prepend prm", 660, 130)
@@ -155,7 +159,8 @@ def build_voice():
     c = p.connect
     c(inl, 0, route, 0)
     c(route, 0, up, 0)
-    c(route, 1, ubuf, 0)
+    c(route, 1, tlb, 0); c(tlb, 0, ubuf, 0); c(tlb, 1, tp, 0)
+    c(tp, 0, vminus, 0); c(vminus, 0, pvoice, 0)
     c(route, 2, up, 0)   # poly~ may deliver notes as a plain 'pitch vel' list
     c(up, 1, pvel, 0); c(up, 1, gt, 0)
     c(gt, 0, pgate, 0)
@@ -163,9 +168,9 @@ def build_voice():
     c(tbi, 1, pnote, 0)
     c(tbi, 0, cnt, 0)
     c(cnt, 0, ptrig, 0)
-    for o in (ptrig, pnote, pvel, pgate, psmp, pslc, pprm):
+    for o in (ptrig, pnote, pvel, pgate, psmp, pslc, pprm, pplay, pvoice):
         c(o, 0, genb, 0)
-    c(ubuf, 0, psmp, 0); c(ubuf, 1, pslc, 0); c(ubuf, 2, pprm, 0)
+    c(ubuf, 0, psmp, 0); c(ubuf, 1, pslc, 0); c(ubuf, 2, pprm, 0); c(ubuf, 3, pplay, 0)
     c(genb, 0, o1, 0); c(genb, 1, o2, 0); c(genb, 2, tp, 0)
     return {"patcher": patcher_json(p, [100.0, 100.0, 800.0, 420.0])}
 
@@ -173,9 +178,8 @@ def build_voice():
 # --------------------------------------------------------------------- device
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
-LILAC_DIM = [0.62, 0.65, 0.96, 0.35]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 912.0
+DEVICE_W = 926.0
 
 
 def build_device():
@@ -202,31 +206,41 @@ def build_device():
         return p.live("live.tab", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 3,
                       ["", "", "float"], ptype=2, enum=enum, unit=10, extra=ex, **kw)
 
+    def menu(pres, ln, sn, enum, **kw):
+        return p.live("live.menu", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 3,
+                      ["", "", "float"], ptype=2, enum=enum, unit=10, **kw)
+
     def text(pres, ln, sn, label, mode, **kw):
         ex = {"mode": mode, "text": label, "texton": label}
         ex.update(tabtint)
         return p.live("live.text", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 2,
                       ["", ""], ptype=2, enum=["off", "on"], unit=10, extra=ex, **kw)
 
-    def numbox(pres, ln, sn, **kw):
+    def numbox(pres, ln, sn, ptype=1, **kw):
         ex = {"activeslidercolor": LILAC}
         return p.live("live.numbox", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 2,
-                      ["", "float"], ptype=1, extra=ex, **kw)
+                      ["", "float"], ptype=ptype, extra=ex, **kw)
 
     # ---- panels (background, drawn first)
-    panel([382, 4, 196, 161], "SLICE")
-    panel([582, 4, 176, 82], "FILTER")
-    panel([582, 90, 176, 75], "DISTORTION")
-    panel([762, 4, 100, 161], "GLOBAL")
+    panel([382, 4, 150, 161], "SLICE")
+    panel([536, 4, 100, 161], "GRANULAR")
+    panel([640, 4, 176, 82], "FILTER")
+    panel([640, 90, 176, 75], "DISTORTION")
+    panel([820, 4, 56, 161], "AMP")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
-    tbbb = p.obj("t b b b", 20, 55, outs=3, otypes=["bang", "bang", "bang"])
+    tb4 = p.obj("t b b b b", 20, 55, outs=4, otypes=["bang"] * 4)
     m_init = p.msg("init ---sample ---slices ---params", 20, 90)
-    m_view = p.msg("buffer ---sample", 260, 90)
-    m_bufs = p.msg("target 0, bufs ---sample ---slices ---params", 400, 90)
-    c(td, 0, tbbb, 0)
-    c(tbbb, 2, m_bufs, 0); c(tbbb, 1, m_view, 0); c(tbbb, 0, m_init, 0)
+    m_view = p.msg("buffer ---sample, playbuf ---play", 260, 90)
+    m_bufs = p.msg("target 0, bufs ---sample ---slices ---params ---play", 480, 90)
+    m_path = p.msg("path live_set", 260, 130)
+    lpath = p.obj("live.path", 260, 160, ins=1, outs=3, otypes=["", "", ""])
+    lobs = p.obj("live.observer tempo", 260, 195, ins=2, outs=2, otypes=["", ""])
+    ptempo = p.obj("prepend tempo", 260, 230)
+    c(td, 0, tb4, 0)
+    c(tb4, 3, m_bufs, 0); c(tb4, 2, m_view, 0); c(tb4, 1, m_path, 0); c(tb4, 0, m_init, 0)
+    c(m_path, 0, lpath, 0); c(lpath, 0, lobs, 1); c(lobs, 0, ptempo, 0)
 
     # live.drop sits BEHIND the waveform view (created first = lower layer), same rect.
     WAVE = [4, 4, 372, 100]
@@ -235,8 +249,9 @@ def build_device():
                   extra={"legend": "", "bordercolor": [0, 0, 0, 0], "focusbordercolor": LILAC})
     prep = p.obj("prepend replace", 700, 95)
     bsmp = p.obj("buffer~ ---sample", 700, 130, ins=1, outs=2, otypes=["float", "bang"])
-    bslc = p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
-    bprm = p.obj("buffer~ ---params 100 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---params 100 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---play 2 2", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
     m_loaded = p.msg("loaded", 700, 165)
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
@@ -250,7 +265,7 @@ def build_device():
                       "parameter_type": 3, "parameter_invisible": 1,
                       "parameter_initial_enable": 0}})
     p.params[pattr] = ["slicedata", "slicedata", 0]
-    c(m_init, 0, brain, 0); c(m_loaded, 0, brain, 0)
+    c(m_init, 0, brain, 0); c(m_loaded, 0, brain, 0); c(ptempo, 0, brain, 0)
 
     # ---- waveform view (on top of the live.drop)
     view = p.add("jsui", [20, 360, 372, 100], ins=1, outs=1, otypes=[""],
@@ -263,7 +278,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 590)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 625, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 670, 40, 150], [866, 4, 42, 161], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 670, 40, 150], [880, 4, 42, 161], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0)
     out = p.obj("plugout~ 1 2", 20, 840, ins=2, outs=0)
     c(mi, 0, mp, 0); c(mp, 0, pmn, 0); c(mp, 0, pni, 0)
@@ -271,41 +286,53 @@ def build_device():
     c(poly, 0, gain, 0); c(poly, 1, gain, 1)
     c(gain, 0, out, 0); c(gain, 1, out, 1)
 
-    # ---- under the waveform: slicing setup (saved with the set)
-    smode = tab([4, 110, 100, 16], "Slice By", "Slice By", ["Region", "Transient"], initial=0)
-    foll = text([4, 130, 48, 16], "Follow", "Follow", "Follow", 1, initial=0)
-    nsl = dial(110, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(156, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    root = dial(202, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
-    p.comment("Drop a sample on the waveform.\nClick a slice to edit it.\nRoot plays slice 1.",
-              [1000, 1300, 130, 44], pres=[252, 110, 128, 44], fontsize=9.0,
-              textcolor=[0.75, 0.77, 0.9, 0.8])
-    for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"), (foll, "follow"))):
+    # ---- under the waveform: slicing setup + view (saved with the set)
+    smode = tab([4, 110, 152, 16], "Slice By", "Slice By", ["Region", "Beat", "Transient"], initial=0)
+    div = menu([4, 130, 74, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", ptype=0, mn=0, mx=300, unit=9,
+                 units="%.1f BPM", initial=0.0)
+    foll = text([4, 150, 74, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
+    zoomb = numbox([82, 150, 74, 15], "Zoom", "Zoom", ptype=0, mn=1, mx=64, unit=9, units="Zoom %.1fx",
+                   invisible=2)
+    nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
+    root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
+    p.comment("BPM 0 = auto\nDrag/dbl-click\nmarkers to edit", [1000, 1300, 80, 44],
+              pres=[302, 110, 76, 44], fontsize=8.5, textcolor=[0.75, 0.77, 0.9, 0.7])
+    for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
+                                    (foll, "follow"), (div, "division"), (bpm, "samplebpm"))):
         pp = p.obj("prepend " + sel, 20 + 120 * k, 960, w=110)
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
+    pz = p.obj("prepend zoomto", 760, 960)
+    c(zoomb, 0, pz, 0); c(pz, 0, view, 0)
 
-    # ---- SLICE panel (per slice; hidden from automation, values live in the brain)
+    # ---- per-slice controls (hidden from automation; values live in the brain)
     H = 2
-    slicenum = numbox([520, 5, 52, 15], "S Select", "Slice", mn=1, mx=128, unit=9, units="# %d", invisible=H)
+    slicenum = numbox([480, 5, 46, 15], "S Select", "Slice", mn=1, mx=128, unit=9, units="# %d", invisible=H)
     per = [
-        ("mode", tab([388, 24, 184, 16], "S Mode", "Mode", ["One Shot", "Loop", "Thru"], invisible=H)),
-        ("algo", tab([388, 44, 130, 16], "S Algo", "Algo", ["Repitch", "Stretch"], invisible=H)),
-        ("gate", text([522, 44, 50, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
-        ("pitch", dial(388, 68, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
-        ("stretch", dial(434, 68, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
+        # SLICE panel
+        ("mode", tab([388, 24, 138, 16], "S Mode", "Mode", ["One Shot", "Loop", "Thru"], invisible=H)),
+        ("algo", tab([388, 44, 92, 16], "S Algo", "Algo", ["Repitch", "Stretch"], invisible=H)),
+        ("gate", text([484, 44, 42, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
+        ("pitch", dial(388, 66, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
+        ("gain", dial(434, 66, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
+        ("pan", dial(480, 66, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        # GRANULAR panel (Stretch mode)
+        ("stretch", dial(542, 22, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("gain", dial(480, 68, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
-        ("pan", dial(526, 68, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("speed", dial(586, 22, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(542, 90, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(586, 90, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER panel
-        ("cutoff", dial(588, 22, "S Cutoff", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, invisible=H)),
-        ("res", dial(636, 22, "S Res", "Res", mn=0, mx=100, unit=5, invisible=H)),
-        ("ftype", tab([688, 22, 62, 60], "S Filter", "Filter", ["Off", "LP", "HP", "BP"], vertical=True, invisible=H)),
+        ("cutoff", dial(646, 22, "S Cutoff", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, invisible=H)),
+        ("res", dial(694, 22, "S Res", "Res", mn=0, mx=100, unit=5, invisible=H)),
+        ("ftype", tab([746, 22, 62, 60], "S Filter", "Filter", ["Off", "LP", "HP", "BP"], vertical=True, invisible=H)),
         # DISTORTION panel
-        ("drive", dial(588, 108, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
-        ("dtype", tab([636, 108, 62, 48], "S Dist", "Dist", ["Soft", "Hard", "Fold"], vertical=True, invisible=H)),
+        ("drive", dial(646, 108, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
+        ("dtype", tab([694, 108, 62, 48], "S Dist", "Dist", ["Soft", "Hard", "Fold"], vertical=True, invisible=H)),
     ]
-    names = [n for n, _ in per] + ["slice"]
-    rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=700)
+    names = [n for n, _ in per] + ["slice", "zoom"]
+    rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=800)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
         pp = p.obj("prepend p " + name, 400 + 60 * k, 520, w=56)
@@ -314,23 +341,23 @@ def build_device():
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
     psel = p.obj("prepend select", 400, 480)
     c(slicenum, 0, psel, 0); c(psel, 0, brain, 0)
-    pss = p.obj("prepend set", 400 + 60 * len(per), 620, w=56)
-    c(rt, len(per), pss, 0); c(pss, 0, slicenum, 0)
+    for k, target in enumerate((slicenum, zoomb)):
+        ps = p.obj("prepend set", 400 + 60 * (len(per) + k), 620, w=56)
+        c(rt, len(per) + k, ps, 0); c(ps, 0, target, 0)
 
-    for k, (label, msgtxt, pres, ln) in enumerate([("Copy to all", "copyall", [388, 142, 62, 16], "B Copy"),
-                                                   ("Reset", "resetslice", [454, 142, 54, 16], "B Reset"),
-                                                   ("Reset all", "resetall", [512, 142, 60, 16], "B ResetAll")]):
+    for k, (label, msgtxt, pres, ln) in enumerate([("Copy to all", "copyall", [388, 122, 138, 16], "B Copy"),
+                                                   ("Reset", "resetslice", [388, 142, 66, 16], "B Reset"),
+                                                   ("Reset all", "resetall", [458, 142, 68, 16], "B ResetAll")]):
         y = 700 + 30 * k
         bt = text(pres, ln, label, label, 0, invisible=H)
-        tb = p.obj("t b", 1200, y, outs=1, otypes=["bang"])
-        mm = p.msg(msgtxt, 1240, y)
+        tb = p.obj("t b", 1300, y, outs=1, otypes=["bang"])
+        mm = p.msg(msgtxt, 1340, y)
         c(bt, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
 
-    # ---- GLOBAL panel
+    # ---- AMP panel (global envelope)
     glob = [
-        ("attack", dial(768, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
-        ("release", dial(812, 22, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
-        ("grain", dial(768, 90, "Grain", "Grain", mn=10, mx=200, unit=2, initial=60.0)),
+        ("attack", dial(826, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
+        ("release", dial(826, 90, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
         ("root", root),
     ]
     for k, (name, oid) in enumerate(glob):

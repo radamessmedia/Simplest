@@ -4,12 +4,14 @@
 
 Buffer smp("smp");   // the sample
 Buffer slc("slc");   // ch0 = slice start, ch1 = slice end (in sample frames)
-Buffer prm("prm");   // per-slice params (12 per slice) + globals at index 1536
+Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
+Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
 
 Param pnote(60);
 Param pvel(0);
 Param ptrig(0);
 Param pgate(0);
+Param pvoice(0);
 
 History h_lasttrig(-1);
 History h_active(0);
@@ -30,8 +32,11 @@ History h_r2(0);
 History h_cut(20000);
 History h_gain(1);
 
-NP = 12;
-G = 1536;
+// per-slice param layout (must match simplest_brain.js):
+//  0 pitch  1 stretch  2 algo  3 mode  4 gate  5 gain  6 ftype  7 cutoff
+//  8 res    9 drive   10 dtype 11 pan  12 grain 13 spray 14 speed
+NP = 15;
+G = 1920;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -66,7 +71,6 @@ nsl = peek(prm, G + 1, 0);
 root = peek(prm, G + 2, 0);
 attms = max(peek(prm, G + 3, 0), 0.5);
 relms = max(peek(prm, G + 4, 0), 5);
-grainms = clamp(peek(prm, G + 5, 0), 10, 400);
 blen = dim(smp);
 rch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)
 
@@ -114,9 +118,26 @@ reso = clamp(peek(prm, b + 8, 0) * 0.01, 0, 1);
 drive = clamp(peek(prm, b + 9, 0) * 0.01, 0, 1);
 dtype = floor(peek(prm, b + 10, 0) + 0.5);
 panv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);
+grainms = clamp(peek(prm, b + 12, 0), 10, 400);
+sprayms = clamp(peek(prm, b + 13, 0), 0, 500);
+speed = clamp(peek(prm, b + 14, 0) * 0.01, -4, 4);
 
-// mode: 0 = one shot, 1 = loop, 2 = thru (plays on to the end of the sample)
-endpos = (mode == 2) ? blen : e0;
+granular = (algo > 0.5) ? 1 : 0;
+spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
+rev = (spd < 0) ? 1 : 0;
+frozen = (granular && abs(spd) < 0.001) ? 1 : 0;
+
+// mode: 0 = one shot, 1 = loop, 2 = thru (plays on to the end, or the start when reversed)
+hi = (mode == 2 && rev == 0) ? blen : e0;
+lo = (mode == 2 && rev == 1) ? 0 : s0;
+
+if (fresh > 0.5) {
+	if (rev > 0.5) {
+		pos = e0 - 1;
+		ga = pos;
+		gb = pos;
+	}
+}
 
 gtarget = (gaindb <= -59.5) ? 0 : dbtoa(gaindb);
 if (fresh > 0.5) {
@@ -126,8 +147,8 @@ if (fresh > 0.5) {
 gsm = mix(gsm, gtarget, 0.002);
 csm = mix(csm, cutoff, 0.002);
 
-// ---------- release: loop always releases on note-off, others only if Gate is on
-if (active > 0.5 && rel < 0.5 && pgate < 0.5 && (mode == 1 || gatem > 0.5)) {
+// ---------- release: loop and frozen grains always release on note-off, others only if Gate is on
+if (active > 0.5 && rel < 0.5 && pgate < 0.5 && (mode == 1 || gatem > 0.5 || frozen > 0.5)) {
 	rel = 1;
 }
 
@@ -147,9 +168,10 @@ L = 0;
 R = 0;
 efade = 1;
 adv = 0;
+remain = 1000000;
 if (active > 0.5) {
 	ratio = pow(2, pitch / 12);
-	if (algo < 0.5) {
+	if (granular < 0.5) {
 		// Repitch: pitch changes speed (classic sampler)
 		adv = srr * ratio;
 		i0 = floor(pos);
@@ -157,10 +179,12 @@ if (active > 0.5) {
 		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);
 		R = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr);
 	} else {
-		// Stretch: two overlapping Hann grains; speed and pitch are independent
-		adv = srr / stretch;
+		// Stretch: two overlapping Hann grains.
+		// Read head moves at Speed / Stretch (bipolar, 0 = freeze); grains play forward at Pitch.
+		adv = srr * spd / stretch;
 		glen = grainms * 0.001 * samplerate;
 		grr = srr * ratio;
+		sprayf = sprayms * 0.001 * samplerate * srr;
 		pha = gph;
 		phb = wrap(gph + 0.5, 0, 1);
 		pa = ga + pha * glen * grr;
@@ -173,8 +197,8 @@ if (active > 0.5) {
 			pa = wrap(pa, s0, e0);
 			pb = wrap(pb, s0, e0);
 		} else {
-			wa = (pa < endpos) ? wa : 0;
-			wb = (pb < endpos) ? wb : 0;
+			wa = (pa >= lo && pa < hi) ? wa : 0;
+			wb = (pb >= lo && pb < hi) ? wb : 0;
 		}
 		ia = floor(pa);
 		fa = pa - ia;
@@ -187,11 +211,13 @@ if (active > 0.5) {
 		nph = gph + 1 / glen;
 		if (nph >= 1) {
 			nph = nph - 1;
-			ga = pos;
+			ga = pos + noise() * sprayf;
+			ga = (mode == 1) ? wrap(ga, s0, e0) : clamp(ga, lo, hi);
 		}
 		nphb = wrap(nph + 0.5, 0, 1);
 		if (nphb < phb) {
-			gb = pos;
+			gb = pos + noise() * sprayf;
+			gb = (mode == 1) ? wrap(gb, s0, e0) : clamp(gb, lo, hi);
 		}
 		gph = nph;
 	}
@@ -199,11 +225,18 @@ if (active > 0.5) {
 	if (mode == 1) {
 		pos = wrap(pos, s0, e0);
 	} else {
-		remain = (endpos - pos) / max(adv, 0.0001);
-		efade = clamp(remain / (0.003 * samplerate), 0, 1);
-		if (pos >= endpos) {
-			active = 0;
+		if (adv >= 0) {
+			remain = (hi - pos) / max(adv, 0.0001);
+			if (pos >= hi) {
+				active = 0;
+			}
+		} else {
+			remain = (pos - lo) / max(0 - adv, 0.0001);
+			if (pos <= lo) {
+				active = 0;
+			}
 		}
+		efade = clamp(remain / (0.003 * samplerate), 0, 1);
 	}
 }
 
@@ -263,6 +296,10 @@ pr = sin((panv + 1) * pi * 0.25) * 1.41421356;
 out1 = L * amp * pl;
 out2 = R * amp * pr;
 out3 = active + dummy;
+
+// ---------- playhead report for the view
+poke(play, (active > 0.5) ? pos : -1, pvoice, 0);
+poke(play, slice, pvoice, 1);
 
 // ---------- write state back
 h_lasttrig = lasttrig;
