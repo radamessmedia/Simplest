@@ -99,9 +99,41 @@ def patcher_json(p, rect, extra=None):
     return d
 
 
+
+# The distortion curve, written out inline for each signal (gen~ codebox functions proved fragile).
+# Keep in sync with shaper() in src/simplest_curve.js. Types: 0 Soft 1 Hard 2 Fold 3 Tube 4 Rectify 5 Crush.
+SHAPER = """	sx{n} = {x};
+	{out} = 0;
+	if (dtype < 0.5) {{
+		{out} = sx{n} / pow(1 + pow(abs(sx{n}), kp), 1 / kp);
+	}} else if (dtype < 1.5) {{
+		{out} = clamp(sx{n}, 0 - kth, kth) / kth;
+	}} else if (dtype < 2.5) {{
+		{out} = sin(sx{n} * kfold);
+	}} else if (dtype < 3.5) {{
+		{out} = (sx{n} >= 0) ? tanh(sx{n}) : tanh(sx{n} * ktube);
+	}} else if (dtype < 4.5) {{
+		{out} = tanh(mix(sx{n}, abs(sx{n}), dshape));
+	}} else {{
+		{out} = floor(tanh(sx{n}) * kst + 0.5) / kst;
+	}}"""
+
+
+def expand_shapers(code):
+    out, n = [], 0
+    for line in code.split("\n"):
+        st = line.strip()
+        if st.startswith("//@SHAPER "):
+            _, name, expr = st.split(" ", 2)
+            out.append(SHAPER.format(n=n, x=expr, out=name))
+            n += 1
+        else:
+            out.append(line)
+    return "\n".join(out)
+
 # --------------------------------------------------------------------- voice
 def build_voice():
-    code = open(os.path.join(SRC, "simplest_voice.genexpr")).read()
+    code = expand_shapers(open(os.path.join(SRC, "simplest_voice.genexpr")).read())
     gen = {"fileversion": 1, "appversion": APPV, "classnamespace": "dsp.gen",
            "rect": [100.0, 100.0, 700.0, 600.0], "bglocked": 0, "openinpresentation": 0,
            "default_fontsize": 12.0, "default_fontface": 0, "default_fontname": "Arial",

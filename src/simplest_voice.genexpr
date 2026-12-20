@@ -8,29 +8,6 @@ Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
 Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
 Buffer chk("chk");   // choke groups: index = group (1-8, 17 = mono), value = id of the voice that owns it
 
-// Distortion transfer curve (keep in sync with simplest_curve.js, which draws it).
-// t: 0 Soft, 1 Hard, 2 Fold, 3 Tube, 4 Rectify, 5 Crush.  s: shape 0..1
-shaper(x, t, s) {
-	y = 0;
-	if (t < 0.5) {
-		p = 1 + 7 * s;                        // knee: 1 = very soft ... 8 = almost hard
-		y = x / pow(1 + pow(abs(x), p), 1 / p);
-	} else if (t < 1.5) {
-		th = 1 - 0.8 * s;                     // clip threshold drops with Shape
-		y = clamp(x, 0 - th, th) / th;
-	} else if (t < 2.5) {
-		y = sin(x * pi * 0.5 * (1 + 3 * s));  // sine wavefolder, more folds with Shape
-	} else if (t < 3.5) {
-		y = (x >= 0) ? tanh(x) : tanh(x * (1 + 3 * s));   // asymmetric tube: negative side squashes harder
-	} else if (t < 4.5) {
-		y = tanh(mix(x, abs(x), s));          // rectifier: Shape blends to full-wave (octave up)
-	} else {
-		st = 2 + (1 - s) * 30;                // crush: fewer amplitude steps with Shape
-		y = floor(tanh(x) * st + 0.5) / st;
-	}
-	return y;
-}
-
 Param pnote(60);
 Param pvel(0);
 Param ptrig(0);
@@ -305,9 +282,17 @@ dyr = h_dyr;
 if (drive > 0.001) {
 	pre = dbtoa(drive * 36);
 	bo = dbias * 0.5;                          // bias: offset before the curve = asymmetry / even harmonics
-	y0 = shaper(bo, dtype, dshape);            // remove the static offset the bias creates
-	wl = shaper(L * pre + bo, dtype, dshape) - y0;
-	wr = shaper(R * pre + bo, dtype, dshape) - y0;
+	// curve constants (see the SHAPER template in build_simplest.py, and simplest_curve.js)
+	kp = 1 + 7 * dshape;                       // Soft: knee
+	kth = 1 - 0.8 * dshape;                    // Hard: clip threshold
+	kfold = pi * 0.5 * (1 + 3 * dshape);       // Fold: amount
+	ktube = 1 + 3 * dshape;                    // Tube: negative-side squash
+	kst = 2 + (1 - dshape) * 30;               // Crush: steps
+	//@SHAPER y0 bo
+	//@SHAPER wl L * pre + bo
+	//@SHAPER wr R * pre + bo
+	wl = wl - y0;                              // remove the static offset the bias creates
+	wr = wr - y0;
 	// DC blocker on the wet signal (rectify/tube/bias leave DC behind)
 	dcl = wl - dxl + 0.9995 * dyl;
 	dxl = wl;
