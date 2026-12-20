@@ -1,0 +1,285 @@
+// Simplest voice: one polyphonic voice (lives inside poly~ simplest.voice)
+// Every slice reads its own settings from the "prm" buffer, so you can tweak
+// a slice while it is playing.
+
+Buffer smp("smp");   // the sample
+Buffer slc("slc");   // ch0 = slice start, ch1 = slice end (in sample frames)
+Buffer prm("prm");   // per-slice params (12 per slice) + globals at index 1536
+
+Param pnote(60);
+Param pvel(0);
+Param ptrig(0);
+Param pgate(0);
+
+History h_lasttrig(-1);
+History h_active(0);
+History h_rel(0);
+History h_slice(0);
+History h_s0(0);
+History h_e0(0);
+History h_pos(0);
+History h_gph(0);
+History h_ga(0);
+History h_gb(0);
+History h_env(0);
+History h_velg(0);
+History h_l1(0);
+History h_l2(0);
+History h_r1(0);
+History h_r2(0);
+History h_cut(20000);
+History h_gain(1);
+
+NP = 12;
+G = 1536;
+dummy = in1 * 0;
+
+// ---------- pull state into locals
+lasttrig = h_lasttrig;
+active = h_active;
+rel = h_rel;
+slice = h_slice;
+s0 = h_s0;
+e0 = h_e0;
+pos = h_pos;
+gph = h_gph;
+ga = h_ga;
+gb = h_gb;
+env = h_env;
+velg = h_velg;
+l1 = h_l1;
+l2 = h_l2;
+r1 = h_r1;
+r2 = h_r2;
+csm = h_cut;
+gsm = h_gain;
+
+sl = 0;
+st = 0;
+en = 0;
+fresh = 0;
+
+// ---------- globals
+bsr = peek(prm, G, 0);
+srr = (bsr > 0) ? bsr / samplerate : 1;
+nsl = peek(prm, G + 1, 0);
+root = peek(prm, G + 2, 0);
+attms = max(peek(prm, G + 3, 0), 0.5);
+relms = max(peek(prm, G + 4, 0), 5);
+grainms = clamp(peek(prm, G + 5, 0), 10, 400);
+blen = dim(smp);
+rch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)
+
+// ---------- note events (ptrig changes on every MIDI note message)
+if (ptrig != lasttrig) {
+	lasttrig = ptrig;
+	if (pvel > 0) {
+		sl = floor(pnote - root + 0.5);
+		if (sl >= 0 && sl < nsl) {
+			st = peek(slc, sl, 0);
+			en = peek(slc, sl, 1);
+			if (en > st) {
+				slice = sl;
+				s0 = st;
+				e0 = en;
+				pos = st;
+				gph = 0;
+				ga = st;
+				gb = st;
+				env = 0;
+				rel = 0;
+				active = 1;
+				velg = pvel / 127;
+				l1 = 0;
+				l2 = 0;
+				r1 = 0;
+				r2 = 0;
+				fresh = 1;
+			}
+		}
+	}
+}
+
+// ---------- per-slice parameters
+b = slice * NP;
+pitch = peek(prm, b, 0);
+stretch = clamp(peek(prm, b + 1, 0), 0.05, 16);
+algo = peek(prm, b + 2, 0);
+mode = floor(peek(prm, b + 3, 0) + 0.5);
+gatem = peek(prm, b + 4, 0);
+gaindb = peek(prm, b + 5, 0);
+ftype = floor(peek(prm, b + 6, 0) + 0.5);
+cutoff = clamp(peek(prm, b + 7, 0), 20, samplerate * 0.45);
+reso = clamp(peek(prm, b + 8, 0) * 0.01, 0, 1);
+drive = clamp(peek(prm, b + 9, 0) * 0.01, 0, 1);
+dtype = floor(peek(prm, b + 10, 0) + 0.5);
+panv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);
+
+// mode: 0 = one shot, 1 = loop, 2 = thru (plays on to the end of the sample)
+endpos = (mode == 2) ? blen : e0;
+
+gtarget = (gaindb <= -59.5) ? 0 : dbtoa(gaindb);
+if (fresh > 0.5) {
+	gsm = gtarget;
+	csm = cutoff;
+}
+gsm = mix(gsm, gtarget, 0.002);
+csm = mix(csm, cutoff, 0.002);
+
+// ---------- release: loop always releases on note-off, others only if Gate is on
+if (active > 0.5 && rel < 0.5 && pgate < 0.5 && (mode == 1 || gatem > 0.5)) {
+	rel = 1;
+}
+
+// ---------- envelope
+if (rel > 0.5) {
+	env = env - 1 / (relms * 0.001 * samplerate);
+} else {
+	env = min(env + 1 / (attms * 0.001 * samplerate), 1);
+}
+if (rel > 0.5 && env <= 0) {
+	env = 0;
+	active = 0;
+}
+
+// ---------- playback
+L = 0;
+R = 0;
+efade = 1;
+adv = 0;
+if (active > 0.5) {
+	ratio = pow(2, pitch / 12);
+	if (algo < 0.5) {
+		// Repitch: pitch changes speed (classic sampler)
+		adv = srr * ratio;
+		i0 = floor(pos);
+		fr = pos - i0;
+		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);
+		R = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr);
+	} else {
+		// Stretch: two overlapping Hann grains; speed and pitch are independent
+		adv = srr / stretch;
+		glen = grainms * 0.001 * samplerate;
+		grr = srr * ratio;
+		pha = gph;
+		phb = wrap(gph + 0.5, 0, 1);
+		pa = ga + pha * glen * grr;
+		pb = gb + phb * glen * grr;
+		wa = sin(pi * pha);
+		wa = wa * wa;
+		wb = sin(pi * phb);
+		wb = wb * wb;
+		if (mode == 1) {
+			pa = wrap(pa, s0, e0);
+			pb = wrap(pb, s0, e0);
+		} else {
+			wa = (pa < endpos) ? wa : 0;
+			wb = (pb < endpos) ? wb : 0;
+		}
+		ia = floor(pa);
+		fa = pa - ia;
+		ib = floor(pb);
+		fb = pb - ib;
+		L = mix(peek(smp, ia, 0), peek(smp, ia + 1, 0), fa) * wa
+		  + mix(peek(smp, ib, 0), peek(smp, ib + 1, 0), fb) * wb;
+		R = mix(peek(smp, ia, rch), peek(smp, ia + 1, rch), fa) * wa
+		  + mix(peek(smp, ib, rch), peek(smp, ib + 1, rch), fb) * wb;
+		nph = gph + 1 / glen;
+		if (nph >= 1) {
+			nph = nph - 1;
+			ga = pos;
+		}
+		nphb = wrap(nph + 0.5, 0, 1);
+		if (nphb < phb) {
+			gb = pos;
+		}
+		gph = nph;
+	}
+	pos = pos + adv;
+	if (mode == 1) {
+		pos = wrap(pos, s0, e0);
+	} else {
+		remain = (endpos - pos) / max(adv, 0.0001);
+		efade = clamp(remain / (0.003 * samplerate), 0, 1);
+		if (pos >= endpos) {
+			active = 0;
+		}
+	}
+}
+
+// ---------- distortion (before the filter, so the filter can tame it)
+if (drive > 0.001) {
+	pre = dbtoa(drive * 36);
+	xL = L * pre;
+	xR = R * pre;
+	yL = 0;
+	yR = 0;
+	if (dtype < 0.5) {
+		yL = tanh(xL);
+		yR = tanh(xR);
+	} else if (dtype < 1.5) {
+		yL = clamp(xL, -1, 1);
+		yR = clamp(xR, -1, 1);
+	} else {
+		yL = fold(xL, -1, 1);
+		yR = fold(xR, -1, 1);
+	}
+	wet = min(drive * 5, 1);
+	comp = dbtoa(drive * -9);
+	L = mix(L, yL, wet) * comp;
+	R = mix(R, yR, wet) * comp;
+}
+
+// ---------- filter (TPT state-variable): 1 = LP, 2 = HP, 3 = BP
+if (ftype > 0.5) {
+	g = tan(pi * csm / samplerate);
+	k = 2 - 1.96 * reso;
+	a1 = 1 / (1 + g * (g + k));
+	a2 = g * a1;
+	a3 = g * a2;
+
+	v3 = L - l2;
+	v1 = a1 * l1 + a2 * v3;
+	v2 = l2 + a2 * l1 + a3 * v3;
+	l1 = 2 * v1 - l1;
+	l2 = 2 * v2 - l2;
+	hpl = L - k * v1 - v2;
+	L = (ftype < 1.5) ? v2 : ((ftype < 2.5) ? hpl : v1);
+
+	w3 = R - r2;
+	w1 = a1 * r1 + a2 * w3;
+	w2 = r2 + a2 * r1 + a3 * w3;
+	r1 = 2 * w1 - r1;
+	r2 = 2 * w2 - r2;
+	hpr = R - k * w1 - w2;
+	R = (ftype < 1.5) ? w2 : ((ftype < 2.5) ? hpr : w1);
+}
+
+// ---------- gain, velocity, envelope, pan
+amp = gsm * velg * env * efade;
+pl = cos((panv + 1) * pi * 0.25) * 1.41421356;
+pr = sin((panv + 1) * pi * 0.25) * 1.41421356;
+
+out1 = L * amp * pl;
+out2 = R * amp * pr;
+out3 = active + dummy;
+
+// ---------- write state back
+h_lasttrig = lasttrig;
+h_active = active;
+h_rel = rel;
+h_slice = slice;
+h_s0 = s0;
+h_e0 = e0;
+h_pos = pos;
+h_gph = gph;
+h_ga = ga;
+h_gb = gb;
+h_env = env;
+h_velg = velg;
+h_l1 = l1;
+h_l2 = l2;
+h_r1 = r1;
+h_r2 = r2;
+h_cut = csm;
+h_gain = gsm;

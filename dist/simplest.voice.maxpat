@@ -1,0 +1,842 @@
+{
+ "patcher": {
+  "fileversion": 1,
+  "appversion": {
+   "major": 8,
+   "minor": 6,
+   "revision": 5,
+   "architecture": "x64",
+   "modernui": 1
+  },
+  "classnamespace": "box",
+  "rect": [
+   100.0,
+   100.0,
+   800.0,
+   420.0
+  ],
+  "bglocked": 0,
+  "openinpresentation": 0,
+  "default_fontsize": 10.0,
+  "default_fontface": 0,
+  "default_fontname": "Arial",
+  "gridonopen": 1,
+  "gridsize": [
+   15.0,
+   15.0
+  ],
+  "gridsnaponopen": 1,
+  "objectsnaponopen": 1,
+  "statusbarvisible": 2,
+  "toolbarvisible": 1,
+  "boxanimatetime": 200,
+  "enablehscroll": 1,
+  "enablevscroll": 1,
+  "description": "",
+  "digest": "",
+  "tags": "",
+  "style": "",
+  "subpatcher_template": "",
+  "assistshowspatchername": 0,
+  "boxes": [
+   {
+    "box": {
+     "id": "obj-1",
+     "maxclass": "newobj",
+     "numinlets": 0,
+     "numoutlets": 1,
+     "patching_rect": [
+      20.0,
+      20.0,
+      40.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "in 1"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-2",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "patching_rect": [
+      20.0,
+      55.0,
+      145.0,
+      22.0
+     ],
+     "outlettype": [
+      "",
+      "",
+      ""
+     ],
+     "text": "route midinote bufs"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-3",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "patching_rect": [
+      20.0,
+      90.0,
+      82.0,
+      22.0
+     ],
+     "outlettype": [
+      "int",
+      "int"
+     ],
+     "text": "unpack 0 0"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-4",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "patching_rect": [
+      20.0,
+      130.0,
+      47.0,
+      22.0
+     ],
+     "outlettype": [
+      "bang",
+      "int"
+     ],
+     "text": "t b i"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-5",
+     "maxclass": "newobj",
+     "numinlets": 3,
+     "numoutlets": 4,
+     "patching_rect": [
+      20.0,
+      165.0,
+      61.0,
+      22.0
+     ],
+     "outlettype": [
+      "int",
+      "",
+      "",
+      "int"
+     ],
+     "text": "counter"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-6",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      20.0,
+      200.0,
+      103.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend ptrig"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-7",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      120.0,
+      165.0,
+      103.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend pnote"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-8",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      230.0,
+      165.0,
+      96.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend pvel"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-9",
+     "maxclass": "newobj",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "patching_rect": [
+      330.0,
+      130.0,
+      40.0,
+      22.0
+     ],
+     "outlettype": [
+      "int"
+     ],
+     "text": "> 0"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-10",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      330.0,
+      165.0,
+      103.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend pgate"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-11",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "patching_rect": [
+      460.0,
+      90.0,
+      96.0,
+      22.0
+     ],
+     "outlettype": [
+      "",
+      "",
+      ""
+     ],
+     "text": "unpack s s s"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-12",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      460.0,
+      130.0,
+      89.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend smp"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-13",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      560.0,
+      130.0,
+      89.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend slc"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-14",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "patching_rect": [
+      660.0,
+      130.0,
+      89.0,
+      22.0
+     ],
+     "outlettype": [
+      ""
+     ],
+     "text": "prepend prm"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-15",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "patching_rect": [
+      20.0,
+      260.0,
+      300.0,
+      22.0
+     ],
+     "outlettype": [
+      "signal",
+      "signal",
+      "signal"
+     ],
+     "text": "gen~",
+     "patcher": {
+      "fileversion": 1,
+      "appversion": {
+       "major": 8,
+       "minor": 6,
+       "revision": 5,
+       "architecture": "x64",
+       "modernui": 1
+      },
+      "classnamespace": "dsp.gen",
+      "rect": [
+       100.0,
+       100.0,
+       700.0,
+       600.0
+      ],
+      "bglocked": 0,
+      "openinpresentation": 0,
+      "default_fontsize": 12.0,
+      "default_fontface": 0,
+      "default_fontname": "Arial",
+      "gridonopen": 1,
+      "gridsize": [
+       15.0,
+       15.0
+      ],
+      "gridsnaponopen": 1,
+      "objectsnaponopen": 1,
+      "statusbarvisible": 2,
+      "toolbarvisible": 1,
+      "boxanimatetime": 200,
+      "enablehscroll": 1,
+      "enablevscroll": 1,
+      "description": "",
+      "digest": "",
+      "tags": "",
+      "style": "",
+      "subpatcher_template": "",
+      "assistshowspatchername": 0,
+      "boxes": [
+       {
+        "box": {
+         "id": "obj-1",
+         "maxclass": "newobj",
+         "text": "in 1",
+         "numinlets": 0,
+         "numoutlets": 1,
+         "outlettype": [
+          ""
+         ],
+         "patching_rect": [
+          20.0,
+          15.0,
+          30.0,
+          22.0
+         ]
+        }
+       },
+       {
+        "box": {
+         "id": "obj-2",
+         "maxclass": "codebox",
+         "code": "// Simplest voice: one polyphonic voice (lives inside poly~ simplest.voice)\n// Every slice reads its own settings from the \"prm\" buffer, so you can tweak\n// a slice while it is playing.\n\nBuffer smp(\"smp\");   // the sample\nBuffer slc(\"slc\");   // ch0 = slice start, ch1 = slice end (in sample frames)\nBuffer prm(\"prm\");   // per-slice params (12 per slice) + globals at index 1536\n\nParam pnote(60);\nParam pvel(0);\nParam ptrig(0);\nParam pgate(0);\n\nHistory h_lasttrig(-1);\nHistory h_active(0);\nHistory h_rel(0);\nHistory h_slice(0);\nHistory h_s0(0);\nHistory h_e0(0);\nHistory h_pos(0);\nHistory h_gph(0);\nHistory h_ga(0);\nHistory h_gb(0);\nHistory h_env(0);\nHistory h_velg(0);\nHistory h_l1(0);\nHistory h_l2(0);\nHistory h_r1(0);\nHistory h_r2(0);\nHistory h_cut(20000);\nHistory h_gain(1);\n\nNP = 12;\nG = 1536;\ndummy = in1 * 0;\n\n// ---------- pull state into locals\nlasttrig = h_lasttrig;\nactive = h_active;\nrel = h_rel;\nslice = h_slice;\ns0 = h_s0;\ne0 = h_e0;\npos = h_pos;\ngph = h_gph;\nga = h_ga;\ngb = h_gb;\nenv = h_env;\nvelg = h_velg;\nl1 = h_l1;\nl2 = h_l2;\nr1 = h_r1;\nr2 = h_r2;\ncsm = h_cut;\ngsm = h_gain;\n\nsl = 0;\nst = 0;\nen = 0;\nfresh = 0;\n\n// ---------- globals\nbsr = peek(prm, G, 0);\nsrr = (bsr > 0) ? bsr / samplerate : 1;\nnsl = peek(prm, G + 1, 0);\nroot = peek(prm, G + 2, 0);\nattms = max(peek(prm, G + 3, 0), 0.5);\nrelms = max(peek(prm, G + 4, 0), 5);\ngrainms = clamp(peek(prm, G + 5, 0), 10, 400);\nblen = dim(smp);\nrch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)\n\n// ---------- note events (ptrig changes on every MIDI note message)\nif (ptrig != lasttrig) {\n\tlasttrig = ptrig;\n\tif (pvel > 0) {\n\t\tsl = floor(pnote - root + 0.5);\n\t\tif (sl >= 0 && sl < nsl) {\n\t\t\tst = peek(slc, sl, 0);\n\t\t\ten = peek(slc, sl, 1);\n\t\t\tif (en > st) {\n\t\t\t\tslice = sl;\n\t\t\t\ts0 = st;\n\t\t\t\te0 = en;\n\t\t\t\tpos = st;\n\t\t\t\tgph = 0;\n\t\t\t\tga = st;\n\t\t\t\tgb = st;\n\t\t\t\tenv = 0;\n\t\t\t\trel = 0;\n\t\t\t\tactive = 1;\n\t\t\t\tvelg = pvel / 127;\n\t\t\t\tl1 = 0;\n\t\t\t\tl2 = 0;\n\t\t\t\tr1 = 0;\n\t\t\t\tr2 = 0;\n\t\t\t\tfresh = 1;\n\t\t\t}\n\t\t}\n\t}\n}\n\n// ---------- per-slice parameters\nb = slice * NP;\npitch = peek(prm, b, 0);\nstretch = clamp(peek(prm, b + 1, 0), 0.05, 16);\nalgo = peek(prm, b + 2, 0);\nmode = floor(peek(prm, b + 3, 0) + 0.5);\ngatem = peek(prm, b + 4, 0);\ngaindb = peek(prm, b + 5, 0);\nftype = floor(peek(prm, b + 6, 0) + 0.5);\ncutoff = clamp(peek(prm, b + 7, 0), 20, samplerate * 0.45);\nreso = clamp(peek(prm, b + 8, 0) * 0.01, 0, 1);\ndrive = clamp(peek(prm, b + 9, 0) * 0.01, 0, 1);\ndtype = floor(peek(prm, b + 10, 0) + 0.5);\npanv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);\n\n// mode: 0 = one shot, 1 = loop, 2 = thru (plays on to the end of the sample)\nendpos = (mode == 2) ? blen : e0;\n\ngtarget = (gaindb <= -59.5) ? 0 : dbtoa(gaindb);\nif (fresh > 0.5) {\n\tgsm = gtarget;\n\tcsm = cutoff;\n}\ngsm = mix(gsm, gtarget, 0.002);\ncsm = mix(csm, cutoff, 0.002);\n\n// ---------- release: loop always releases on note-off, others only if Gate is on\nif (active > 0.5 && rel < 0.5 && pgate < 0.5 && (mode == 1 || gatem > 0.5)) {\n\trel = 1;\n}\n\n// ---------- envelope\nif (rel > 0.5) {\n\tenv = env - 1 / (relms * 0.001 * samplerate);\n} else {\n\tenv = min(env + 1 / (attms * 0.001 * samplerate), 1);\n}\nif (rel > 0.5 && env <= 0) {\n\tenv = 0;\n\tactive = 0;\n}\n\n// ---------- playback\nL = 0;\nR = 0;\nefade = 1;\nadv = 0;\nif (active > 0.5) {\n\tratio = pow(2, pitch / 12);\n\tif (algo < 0.5) {\n\t\t// Repitch: pitch changes speed (classic sampler)\n\t\tadv = srr * ratio;\n\t\ti0 = floor(pos);\n\t\tfr = pos - i0;\n\t\tL = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);\n\t\tR = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr);\n\t} else {\n\t\t// Stretch: two overlapping Hann grains; speed and pitch are independent\n\t\tadv = srr / stretch;\n\t\tglen = grainms * 0.001 * samplerate;\n\t\tgrr = srr * ratio;\n\t\tpha = gph;\n\t\tphb = wrap(gph + 0.5, 0, 1);\n\t\tpa = ga + pha * glen * grr;\n\t\tpb = gb + phb * glen * grr;\n\t\twa = sin(pi * pha);\n\t\twa = wa * wa;\n\t\twb = sin(pi * phb);\n\t\twb = wb * wb;\n\t\tif (mode == 1) {\n\t\t\tpa = wrap(pa, s0, e0);\n\t\t\tpb = wrap(pb, s0, e0);\n\t\t} else {\n\t\t\twa = (pa < endpos) ? wa : 0;\n\t\t\twb = (pb < endpos) ? wb : 0;\n\t\t}\n\t\tia = floor(pa);\n\t\tfa = pa - ia;\n\t\tib = floor(pb);\n\t\tfb = pb - ib;\n\t\tL = mix(peek(smp, ia, 0), peek(smp, ia + 1, 0), fa) * wa\n\t\t  + mix(peek(smp, ib, 0), peek(smp, ib + 1, 0), fb) * wb;\n\t\tR = mix(peek(smp, ia, rch), peek(smp, ia + 1, rch), fa) * wa\n\t\t  + mix(peek(smp, ib, rch), peek(smp, ib + 1, rch), fb) * wb;\n\t\tnph = gph + 1 / glen;\n\t\tif (nph >= 1) {\n\t\t\tnph = nph - 1;\n\t\t\tga = pos;\n\t\t}\n\t\tnphb = wrap(nph + 0.5, 0, 1);\n\t\tif (nphb < phb) {\n\t\t\tgb = pos;\n\t\t}\n\t\tgph = nph;\n\t}\n\tpos = pos + adv;\n\tif (mode == 1) {\n\t\tpos = wrap(pos, s0, e0);\n\t} else {\n\t\tremain = (endpos - pos) / max(adv, 0.0001);\n\t\tefade = clamp(remain / (0.003 * samplerate), 0, 1);\n\t\tif (pos >= endpos) {\n\t\t\tactive = 0;\n\t\t}\n\t}\n}\n\n// ---------- distortion (before the filter, so the filter can tame it)\nif (drive > 0.001) {\n\tpre = dbtoa(drive * 36);\n\txL = L * pre;\n\txR = R * pre;\n\tyL = 0;\n\tyR = 0;\n\tif (dtype < 0.5) {\n\t\tyL = tanh(xL);\n\t\tyR = tanh(xR);\n\t} else if (dtype < 1.5) {\n\t\tyL = clamp(xL, -1, 1);\n\t\tyR = clamp(xR, -1, 1);\n\t} else {\n\t\tyL = fold(xL, -1, 1);\n\t\tyR = fold(xR, -1, 1);\n\t}\n\twet = min(drive * 5, 1);\n\tcomp = dbtoa(drive * -9);\n\tL = mix(L, yL, wet) * comp;\n\tR = mix(R, yR, wet) * comp;\n}\n\n// ---------- filter (TPT state-variable): 1 = LP, 2 = HP, 3 = BP\nif (ftype > 0.5) {\n\tg = tan(pi * csm / samplerate);\n\tk = 2 - 1.96 * reso;\n\ta1 = 1 / (1 + g * (g + k));\n\ta2 = g * a1;\n\ta3 = g * a2;\n\n\tv3 = L - l2;\n\tv1 = a1 * l1 + a2 * v3;\n\tv2 = l2 + a2 * l1 + a3 * v3;\n\tl1 = 2 * v1 - l1;\n\tl2 = 2 * v2 - l2;\n\thpl = L - k * v1 - v2;\n\tL = (ftype < 1.5) ? v2 : ((ftype < 2.5) ? hpl : v1);\n\n\tw3 = R - r2;\n\tw1 = a1 * r1 + a2 * w3;\n\tw2 = r2 + a2 * r1 + a3 * w3;\n\tr1 = 2 * w1 - r1;\n\tr2 = 2 * w2 - r2;\n\thpr = R - k * w1 - w2;\n\tR = (ftype < 1.5) ? w2 : ((ftype < 2.5) ? hpr : w1);\n}\n\n// ---------- gain, velocity, envelope, pan\namp = gsm * velg * env * efade;\npl = cos((panv + 1) * pi * 0.25) * 1.41421356;\npr = sin((panv + 1) * pi * 0.25) * 1.41421356;\n\nout1 = L * amp * pl;\nout2 = R * amp * pr;\nout3 = active + dummy;\n\n// ---------- write state back\nh_lasttrig = lasttrig;\nh_active = active;\nh_rel = rel;\nh_slice = slice;\nh_s0 = s0;\nh_e0 = e0;\nh_pos = pos;\nh_gph = gph;\nh_ga = ga;\nh_gb = gb;\nh_env = env;\nh_velg = velg;\nh_l1 = l1;\nh_l2 = l2;\nh_r1 = r1;\nh_r2 = r2;\nh_cut = csm;\nh_gain = gsm;\n",
+         "fontface": 0,
+         "fontname": "<Monospaced>",
+         "fontsize": 12.0,
+         "numinlets": 1,
+         "numoutlets": 3,
+         "outlettype": [
+          "",
+          "",
+          ""
+         ],
+         "patching_rect": [
+          20.0,
+          50.0,
+          640.0,
+          460.0
+         ]
+        }
+       },
+       {
+        "box": {
+         "id": "obj-3",
+         "maxclass": "newobj",
+         "text": "out 1",
+         "numinlets": 1,
+         "numoutlets": 0,
+         "patching_rect": [
+          20.0,
+          530.0,
+          35.0,
+          22.0
+         ]
+        }
+       },
+       {
+        "box": {
+         "id": "obj-4",
+         "maxclass": "newobj",
+         "text": "out 2",
+         "numinlets": 1,
+         "numoutlets": 0,
+         "patching_rect": [
+          240.0,
+          530.0,
+          35.0,
+          22.0
+         ]
+        }
+       },
+       {
+        "box": {
+         "id": "obj-5",
+         "maxclass": "newobj",
+         "text": "out 3",
+         "numinlets": 1,
+         "numoutlets": 0,
+         "patching_rect": [
+          460.0,
+          530.0,
+          35.0,
+          22.0
+         ]
+        }
+       }
+      ],
+      "lines": [
+       {
+        "patchline": {
+         "source": [
+          "obj-1",
+          0
+         ],
+         "destination": [
+          "obj-2",
+          0
+         ]
+        }
+       },
+       {
+        "patchline": {
+         "source": [
+          "obj-2",
+          0
+         ],
+         "destination": [
+          "obj-3",
+          0
+         ]
+        }
+       },
+       {
+        "patchline": {
+         "source": [
+          "obj-2",
+          1
+         ],
+         "destination": [
+          "obj-4",
+          0
+         ]
+        }
+       },
+       {
+        "patchline": {
+         "source": [
+          "obj-2",
+          2
+         ],
+         "destination": [
+          "obj-5",
+          0
+         ]
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "obj-16",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      20.0,
+      320.0,
+      54.0,
+      22.0
+     ],
+     "text": "out~ 1"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-17",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      120.0,
+      320.0,
+      54.0,
+      22.0
+     ],
+     "text": "out~ 2"
+    }
+   },
+   {
+    "box": {
+     "id": "obj-18",
+     "maxclass": "newobj",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "patching_rect": [
+      240.0,
+      320.0,
+      75.0,
+      22.0
+     ],
+     "outlettype": [
+      "int",
+      "int"
+     ],
+     "text": "thispoly~"
+    }
+   }
+  ],
+  "lines": [
+   {
+    "patchline": {
+     "source": [
+      "obj-1",
+      0
+     ],
+     "destination": [
+      "obj-2",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-2",
+      0
+     ],
+     "destination": [
+      "obj-3",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-2",
+      1
+     ],
+     "destination": [
+      "obj-11",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-2",
+      2
+     ],
+     "destination": [
+      "obj-3",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-3",
+      1
+     ],
+     "destination": [
+      "obj-8",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-3",
+      1
+     ],
+     "destination": [
+      "obj-9",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-9",
+      0
+     ],
+     "destination": [
+      "obj-10",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-3",
+      0
+     ],
+     "destination": [
+      "obj-4",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-4",
+      1
+     ],
+     "destination": [
+      "obj-7",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-4",
+      0
+     ],
+     "destination": [
+      "obj-5",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-5",
+      0
+     ],
+     "destination": [
+      "obj-6",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-6",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-7",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-8",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-10",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-12",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-13",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-14",
+      0
+     ],
+     "destination": [
+      "obj-15",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-11",
+      0
+     ],
+     "destination": [
+      "obj-12",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-11",
+      1
+     ],
+     "destination": [
+      "obj-13",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-11",
+      2
+     ],
+     "destination": [
+      "obj-14",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-15",
+      0
+     ],
+     "destination": [
+      "obj-16",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-15",
+      1
+     ],
+     "destination": [
+      "obj-17",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "obj-15",
+      2
+     ],
+     "destination": [
+      "obj-18",
+      0
+     ]
+    }
+   }
+  ]
+ }
+}
