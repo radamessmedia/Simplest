@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.7";
+var VERSION = "0.8";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -28,7 +28,8 @@ var MAXV = 8;            // voices to show playheads for
 var GRAB = 4;            // px distance to grab a marker
 var HANDLE_ZONE = 12;    // bottom strip where start handles live
 var MAXZOOM = 512;
-var WHEEL_STEP = 1.18;   // zoom factor per wheel notch
+var WHEEL_STEP = 1.7;    // zoom factor per wheel notch (raise for faster zoom)
+var PAN_SPEED = 0.3;     // fraction of the view scrolled per wheel notch
 var buf = null, playBuf = null;
 var frames = 0;
 var starts = [];
@@ -141,7 +142,7 @@ function zoomStep() {
 	var lz = Math.log(zoom), lt = Math.log(zTarget);
 	var d = lt - lz;
 	if (Math.abs(d) < 0.01) { zoom = zTarget; zoomTask.cancel(); kickSettle(); }
-	else zoom = Math.exp(lz + d * 0.35);          // ease out
+	else zoom = Math.exp(lz + d * 0.5);           // ease out
 	viewStart = zAnchor - zRel * viewLen();
 	clampView();
 	mgraphics.redraw();
@@ -621,7 +622,7 @@ function onwheel(x, y, sx, sy, mod1, shift) {
 	var w = mgraphics.size[0];
 	if (shift || Math.abs(sx) > Math.abs(sy)) {
 		var amt = (Math.abs(sx) > Math.abs(sy)) ? sx : sy;
-		viewStart -= amt * 0.08 * viewLen();
+		viewStart -= clamp(amt, -6, 6) * PAN_SPEED * viewLen();
 		clampView();
 		zAnchor = viewStart; zRel = 0;
 		kickSettle();
@@ -629,7 +630,7 @@ function onwheel(x, y, sx, sy, mod1, shift) {
 		return;
 	}
 	if (!sy) return;
-	var notches = clamp(sy, -4, 4);
+	var notches = clamp(sy, -6, 6);
 	zoomTo(zTarget * Math.pow(WHEEL_STEP, notches), x2f(x, w), x / w);
 }
 onwheel.local = 1;

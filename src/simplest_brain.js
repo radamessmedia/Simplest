@@ -3,24 +3,42 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 3;
+outlets = 4;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
 setoutletassist(2, "note map to [coll] (note -> slices)");
+setoutletassist(3, "to distortion curve display");
 
-var NP = 18;          // params per slice (must match the gen~ voice)
+var NP = 21;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
-             "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note"];
+             "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note",
+             "dshape", "dbias", "dmix"];
 var DEF   = [0, 1, 0, 0, 0, 0, 0, 20000,
-             0, 0, 0, 0, 60, 0, 100, 0, 0, -1];
+             0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
+             30, 0, 100];
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
-var learnOn = 0;        // index of the per-slice start offset (frames after the slice marker)
+var learnOn = 0;
+var CURVE = ["dtype", "drive", "dshape", "dbias", "dmix"];   // what the curve display shows
+
+// "Copy to all" menu: item index -> parameters copied from the selected slice to every slice
+var COPYSETS = [
+	null,                                              // 0 = menu title
+	"ALL",                                             // Everything
+	["mode", "algo", "gate"],                          // Playback
+	["pitch"], ["gain"], ["pan"], ["choke"],
+	["stretch", "speed", "grain", "spray"],            // Granular
+	["stretch"], ["speed"], ["grain"], ["spray"],
+	["ftype", "cutoff", "res"],                        // Filter
+	["cutoff"], ["res"],
+	["dtype", "drive", "dshape", "dbias", "dmix"],     // Distortion
+	["drive"], ["dshape"], ["dbias"], ["dmix"]
+];        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
 var GLOB = { root: 36, attack: 1, release: 60, mono: 0 };
@@ -356,6 +374,7 @@ function pushUI() {
 	for (var i = 0; i < NP; i++) outlet(0, NAMES[i], i === NOTE ? Math.max(0, noteOf(sel)) : P[b + i]);
 	outlet(0, "slice", sel + 1);
 	outlet(1, "select", sel);
+	sendCurve();
 }
 
 // p <name> <value>: per-slice control changed
@@ -365,7 +384,47 @@ function p(name, v) {
 	P[sel * NP + i] = v;
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
 	if (i === NOTE) sendMap();
+	if (CURVE.indexOf(name) >= 0) sendCurve();
 	notifyclients();
+}
+
+// pset <name> <value>: change from a display (curve) -> store it AND move the knob
+function pset(name, v) {
+	p(name, v);
+	outlet(0, name, v);
+}
+
+function sendCurve() {
+	var b = sel * NP;
+	outlet(3, "curve", P[b + 10], P[b + 9], P[b + 18], P[b + 19], P[b + 20]);
+}
+
+// copymenu <index>: copy part of the selected slice's settings to every slice
+function copymenu(k) {
+	k = Math.round(k);
+	if (k <= 0 || k >= COPYSETS.length) return;
+	if (COPYSETS[k] === "ALL") copyall();
+	else {
+		var idx = [];
+		for (var j = 0; j < COPYSETS[k].length; j++) idx.push(NAMES.indexOf(COPYSETS[k][j]));
+		var b = sel * NP;
+		for (var s = 0; s < MAXS; s++) {
+			if (s === sel) continue;
+			for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = P[b + idx[q]];
+		}
+		writeAllParams();
+		notifyclients();
+	}
+	outlet(0, "copymenu", 0);   // back to the menu title
+}
+
+// resetmenu <index>: 1 = this slice, 2 = all slices, 3 = all notes (Auto Map)
+function resetmenu(k) {
+	k = Math.round(k);
+	if (k === 1) resetslice();
+	else if (k === 2) resetall();
+	else if (k === 3) automap();
+	outlet(0, "resetmenu", 0);
 }
 
 // g <name> <value>: global control changed

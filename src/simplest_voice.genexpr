@@ -8,6 +8,29 @@ Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
 Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
 Buffer chk("chk");   // choke groups: index = group (1-8, 17 = mono), value = id of the voice that owns it
 
+// Distortion transfer curve (keep in sync with simplest_curve.js, which draws it).
+// t: 0 Soft, 1 Hard, 2 Fold, 3 Tube, 4 Rectify, 5 Crush.  s: shape 0..1
+shaper(x, t, s) {
+	y = 0;
+	if (t < 0.5) {
+		p = 1 + 7 * s;                        // knee: 1 = very soft ... 8 = almost hard
+		y = x / pow(1 + pow(abs(x), p), 1 / p);
+	} else if (t < 1.5) {
+		th = 1 - 0.8 * s;                     // clip threshold drops with Shape
+		y = clamp(x, 0 - th, th) / th;
+	} else if (t < 2.5) {
+		y = sin(x * pi * 0.5 * (1 + 3 * s));  // sine wavefolder, more folds with Shape
+	} else if (t < 3.5) {
+		y = (x >= 0) ? tanh(x) : tanh(x * (1 + 3 * s));   // asymmetric tube: negative side squashes harder
+	} else if (t < 4.5) {
+		y = tanh(mix(x, abs(x), s));          // rectifier: Shape blends to full-wave (octave up)
+	} else {
+		st = 2 + (1 - s) * 30;                // crush: fewer amplitude steps with Shape
+		y = floor(tanh(x) * st + 0.5) / st;
+	}
+	return y;
+}
+
 Param pnote(60);
 Param pvel(0);
 Param ptrig(0);
@@ -35,13 +58,18 @@ History h_gain(1);
 History h_id(0);
 History h_eg(0);
 History h_fast(0);
+History h_dxl(0);
+History h_dyl(0);
+History h_dxr(0);
+History h_dyr(0);
 
 // per-slice param layout (must match simplest_brain.js):
 //  0 pitch  1 stretch  2 algo  3 mode  4 gate  5 gain  6 ftype  7 cutoff
 //  8 res    9 drive   10 dtype 11 pan  12 grain 13 spray 14 speed
 // 15 choke group (0 = none, 1-8)   16 start offset (frames from the slice marker)   17 MIDI note (used by the js)
-NP = 18;
-G = 2304;
+// 18 dist shape (0-100)   19 dist bias (-100..100)   20 dist mix (0-100)
+NP = 21;
+G = 2688;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -135,6 +163,9 @@ cutoff = clamp(peek(prm, b + 7, 0), 20, samplerate * 0.45);
 reso = clamp(peek(prm, b + 8, 0) * 0.01, 0, 1);
 drive = clamp(peek(prm, b + 9, 0) * 0.01, 0, 1);
 dtype = floor(peek(prm, b + 10, 0) + 0.5);
+dshape = clamp(peek(prm, b + 18, 0) * 0.01, 0, 1);
+dbias = clamp(peek(prm, b + 19, 0) * 0.01, -1, 1);
+dmix = clamp(peek(prm, b + 20, 0) * 0.01, 0, 1);
 panv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);
 grainms = clamp(peek(prm, b + 12, 0), 10, 400);
 sprayms = clamp(peek(prm, b + 13, 0), 0, 500);
@@ -267,27 +298,36 @@ if (active > 0.5) {
 }
 
 // ---------- distortion (before the filter, so the filter can tame it)
+dxl = h_dxl;
+dyl = h_dyl;
+dxr = h_dxr;
+dyr = h_dyr;
 if (drive > 0.001) {
 	pre = dbtoa(drive * 36);
-	xL = L * pre;
-	xR = R * pre;
-	yL = 0;
-	yR = 0;
-	if (dtype < 0.5) {
-		yL = tanh(xL);
-		yR = tanh(xR);
-	} else if (dtype < 1.5) {
-		yL = clamp(xL, -1, 1);
-		yR = clamp(xR, -1, 1);
-	} else {
-		yL = fold(xL, -1, 1);
-		yR = fold(xR, -1, 1);
-	}
-	wet = min(drive * 5, 1);
+	bo = dbias * 0.5;                          // bias: offset before the curve = asymmetry / even harmonics
+	y0 = shaper(bo, dtype, dshape);            // remove the static offset the bias creates
+	wl = shaper(L * pre + bo, dtype, dshape) - y0;
+	wr = shaper(R * pre + bo, dtype, dshape) - y0;
+	// DC blocker on the wet signal (rectify/tube/bias leave DC behind)
+	dcl = wl - dxl + 0.9995 * dyl;
+	dxl = wl;
+	dyl = dcl;
+	dcr = wr - dxr + 0.9995 * dyr;
+	dxr = wr;
+	dyr = dcr;
 	comp = dbtoa(drive * -9);
-	L = mix(L, yL, wet) * comp;
-	R = mix(R, yR, wet) * comp;
+	L = mix(L, dcl * comp, dmix);
+	R = mix(R, dcr * comp, dmix);
+} else {
+	dxl = 0;
+	dyl = 0;
+	dxr = 0;
+	dyr = 0;
 }
+h_dxl = dxl;
+h_dyl = dyl;
+h_dxr = dxr;
+h_dyr = dyr;
 
 // ---------- filter (TPT state-variable): 1 = LP, 2 = HP, 3 = BP
 if (ftype > 0.5) {

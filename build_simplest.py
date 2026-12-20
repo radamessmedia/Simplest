@@ -180,7 +180,7 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 970.0
+DEVICE_W = 1112.0
 
 
 def build_device():
@@ -200,9 +200,9 @@ def build_device():
         return p.live("live.dial", [px + 1000, py + 1000, 44, 48], [px, py, 44, 48], ln, sn, 1, 2,
                       ["", "float"], extra=ex, **kw)
 
-    def tab(pres, ln, sn, enum, vertical=False, **kw):
-        ex = {"num_lines_patching": len(enum) if vertical else 1,
-              "num_lines_presentation": len(enum) if vertical else 1}
+    def tab(pres, ln, sn, enum, vertical=False, lines=None, **kw):
+        nl = lines or (len(enum) if vertical else 1)
+        ex = {"num_lines_patching": nl, "num_lines_presentation": nl}
         ex.update(tabtint)
         return p.live("live.tab", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 3,
                       ["", "", "float"], ptype=2, enum=enum, unit=10, extra=ex, **kw)
@@ -225,9 +225,9 @@ def build_device():
     # ---- panels (background, drawn first)
     panel([382, 4, 150, 161], "SLICE")
     panel([536, 4, 100, 161], "GRANULAR")
-    panel([640, 4, 176, 82], "FILTER")
-    panel([640, 90, 176, 75], "DISTORTION")
-    panel([820, 4, 100, 161], "AMP")
+    panel([640, 4, 110, 161], "FILTER")
+    panel([754, 4, 202, 161], "DISTORTION")
+    panel([960, 4, 100, 161], "AMP")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -258,8 +258,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=3,
-                  otypes=["", "", ""], varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=4,
+                  otypes=["", "", "", ""], varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -289,7 +289,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 670, 40, 150], [924, 4, 42, 161], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 670, 40, 150], [1064, 4, 42, 161], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0)
     out = p.obj("plugout~ 1 2", 20, 840, ins=2, outs=0)
     c(mi, 0, mp, 0); c(mp, 0, unp, 0); c(mp, 0, pni, 0)
@@ -314,7 +314,7 @@ def build_device():
     nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
-    p.comment("Drag up/down on the\nwave to zoom. BPM 0\n= auto.", [1000, 1300, 80, 44],
+    p.comment("Wheel = zoom,\ndrag = scroll.\nBPM 0 = auto.", [1000, 1300, 80, 44],
               pres=[302, 110, 76, 44], fontsize=8.5, textcolor=[0.75, 0.77, 0.9, 0.7])
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (foll, "follow"), (div, "division"), (bpm, "samplebpm"))):
@@ -344,18 +344,29 @@ def build_device():
         ("spray", dial(586, 90, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER panel
         ("cutoff", dial(646, 22, "S Cutoff", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, invisible=H)),
-        ("res", dial(694, 22, "S Res", "Res", mn=0, mx=100, unit=5, invisible=H)),
-        ("ftype", tab([746, 22, 62, 60], "S Filter", "Filter", ["Off", "LP", "HP", "BP"], vertical=True, invisible=H)),
-        # DISTORTION panel
-        ("drive", dial(646, 108, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
-        ("dtype", tab([694, 108, 62, 48], "S Dist", "Dist", ["Soft", "Hard", "Fold"], vertical=True, invisible=H)),
+        ("res", dial(698, 22, "S Res", "Res", mn=0, mx=100, unit=5, invisible=H)),
+        ("ftype", tab([646, 92, 98, 40], "S Filter", "Filter", ["Off", "LP", "HP", "BP"], lines=2, invisible=H)),
+        # DISTORTION panel (curve display is added below)
+        ("dtype", menu([760, 144, 92, 16], "S Dist", "Dist", ["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], invisible=H)),
+        ("drive", dial(858, 20, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
+        ("dshape", dial(904, 20, "S Shape", "Shape", mn=0, mx=100, unit=5, invisible=H)),
+        ("dbias", dial(858, 88, "S Bias", "Bias", mn=-100, mx=100, unit=5, invisible=H)),
+        ("dmix", dial(904, 88, "S Mix", "Mix", mn=0, mx=100, unit=5, invisible=H)),
+        # SLICE panel bottom row: copy / reset menus
+        ("copymenu", menu([388, 142, 70, 16], "S CopyMenu", "Copy",
+                          ["Copy to all…", "Everything", "Playback (mode/algo/gate)", "Pitch", "Gain", "Pan",
+                           "Choke", "Granular (all)", "Stretch", "Speed", "Grain", "Spray", "Filter (all)",
+                           "Cutoff", "Res", "Distortion (all)", "Drive", "Shape", "Bias", "Mix"], invisible=H)),
+        ("resetmenu", menu([462, 142, 64, 16], "S ResetMenu", "Reset",
+                           ["Reset…", "This slice", "All slices", "All notes (Auto Map)"], invisible=H)),
     ]
     names = [n for n, _ in per] + ["slice"]
     # Learn is a mode switch, not a stored slice value: it goes to the brain as "learn 0/1"
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=800)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
-        pp = p.obj(("prepend learn" if name == "learn" else "prepend p " + name), 400 + 60 * k, 520, w=56)
+        direct = name in ("learn", "copymenu", "resetmenu")   # actions, not stored slice values
+        pp = p.obj(("prepend " + name if direct else "prepend p " + name), 400 + 60 * k, 520, w=56)
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
@@ -365,20 +376,16 @@ def build_device():
         ps = p.obj("prepend set", 400 + 60 * (len(per) + k), 620, w=56)
         c(rt, len(per) + k, ps, 0); c(ps, 0, target, 0)
 
-    for k, (label, msgtxt, pres, ln) in enumerate([("Copy all", "copyall", [388, 142, 48, 16], "B Copy"),
-                                                   ("Reset", "resetslice", [438, 142, 40, 16], "B Reset"),
-                                                   ("Reset all", "resetall", [480, 142, 46, 16], "B ResetAll")]):
-        y = 700 + 30 * k
-        bt = text(pres, ln, label, label, 0, invisible=H)
-        tb = p.obj("t b", 1300, y, outs=1, otypes=["bang"])
-        mm = p.msg(msgtxt, 1340, y)
-        c(bt, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
+    # ---- distortion curve display (drag = drive/bias, double-click = next type)
+    curve = p.add("jsui", [1400, 360, 92, 118], ins=1, outs=1, otypes=[""],
+                  filename="simplest_curve.js", parameter_enable=0, pres=[760, 22, 92, 118])
+    c(brain, 3, curve, 0); c(curve, 0, brain, 0)
 
     # ---- AMP panel (global envelope)
     glob = [
-        ("attack", dial(826, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
-        ("release", dial(870, 22, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
-        ("mono", tab([826, 90, 88, 16], "Voices", "Voices", ["Poly", "Mono"], initial=0)),
+        ("attack", dial(966, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
+        ("release", dial(1010, 22, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
+        ("mono", tab([966, 90, 88, 16], "Voices", "Voices", ["Poly", "Mono"], initial=0)),
         ("root", root),
     ]
     for k, (name, oid) in enumerate(glob):
@@ -410,6 +417,6 @@ if __name__ == "__main__":
     write_amxd(os.path.join(DIST, "Simplest.amxd"), dev)
     json.dump(dev, open(os.path.join(DIST, "Simplest.maxpat"), "w"), indent=1)
     json.dump(build_voice(), open(os.path.join(DIST, "simplest.voice.maxpat"), "w"), indent=1)
-    for f in ("simplest_brain.js", "simplest_view.js"):
+    for f in ("simplest_brain.js", "simplest_view.js", "simplest_curve.js"):
         shutil.copy(os.path.join(SRC, f), os.path.join(DIST, f))
     print("built ->", DIST)
