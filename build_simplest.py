@@ -258,8 +258,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=2,
-                  otypes=["", ""], varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=3,
+                  otypes=["", "", ""], varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -282,13 +282,21 @@ def build_device():
     # ---- MIDI -> poly~ -> out
     mi = p.obj("midiin", 20, 520, ins=1, outs=1, otypes=["int"])
     mp = p.obj("midiparse", 20, 555, ins=1, outs=8, otypes=[""] * 7 + ["int"])
-    pmn = p.obj("prepend midinote", 20, 590)
+    unp = p.obj("unpack 0 0", 20, 575, outs=2, otypes=["int", "int"])
+    cmap = p.obj("coll", 20, 605, ins=1, outs=4, otypes=["", "", "", "bang"])
+    itr = p.obj("iter", 20, 635, ins=1, outs=1)
+    pk = p.obj("pack 0 0", 20, 665, ins=2, outs=1)
+    pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
-    poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 625, ins=1, outs=2, otypes=["signal", "signal"])
+    poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
     gain = p.live("live.gain~", [20, 670, 40, 150], [924, 4, 42, 161], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0)
     out = p.obj("plugout~ 1 2", 20, 840, ins=2, outs=0)
-    c(mi, 0, mp, 0); c(mp, 0, pmn, 0); c(mp, 0, pni, 0)
+    c(mi, 0, mp, 0); c(mp, 0, unp, 0); c(mp, 0, pni, 0)
+    c(unp, 1, pk, 1)           # velocity first (cold inlet)
+    c(unp, 0, cmap, 0)         # note -> slices mapped to it
+    c(cmap, 0, itr, 0); c(itr, 0, pk, 0); c(pk, 0, pmn, 0)
+    c(brain, 2, cmap, 0)       # the brain keeps the map up to date
     c(pmn, 0, poly, 0); c(m_bufs, 0, poly, 0); c(pni, 0, brain, 0)
     c(poly, 0, gain, 0); c(poly, 1, gain, 1)
     c(gain, 0, out, 0); c(gain, 1, out, 1)
@@ -298,7 +306,11 @@ def build_device():
     div = menu([4, 130, 74, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
     bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", ptype=0, mn=0, mx=300, unit=9,
                  units="%.1f BPM", initial=0.0)
-    foll = text([4, 150, 152, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
+    foll = text([4, 150, 74, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
+    amap = text([82, 150, 74, 15], "B AutoMap", "Auto Map", "Auto Map", 0, invisible=2)
+    tba = p.obj("t b", 1300, 640, outs=1, otypes=["bang"])
+    mam = p.msg("automap", 1340, 640)
+    c(amap, 0, tba, 0); c(tba, 0, mam, 0); c(mam, 0, brain, 0)
     nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
@@ -320,8 +332,10 @@ def build_device():
         ("pitch", dial(388, 66, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
         ("gain", dial(434, 66, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(480, 66, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
-        ("choke", menu([388, 122, 138, 16], "S Choke", "Choke",
-                       ["No Choke"] + ["Choke Group %d" % g for g in range(1, 9)], invisible=H)),
+        ("choke", menu([388, 122, 58, 16], "S Choke", "Choke",
+                       ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
+        ("note", numbox([450, 122, 38, 16], "S Note", "Note", mn=0, mx=127, unit=8, invisible=H)),
+        ("learn", text([492, 122, 34, 16], "S Learn", "Learn", "Learn", 1, invisible=H)),
         # GRANULAR panel (Stretch mode)
         ("stretch", dial(542, 22, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
@@ -337,10 +351,11 @@ def build_device():
         ("dtype", tab([694, 108, 62, 48], "S Dist", "Dist", ["Soft", "Hard", "Fold"], vertical=True, invisible=H)),
     ]
     names = [n for n, _ in per] + ["slice"]
+    # Learn is a mode switch, not a stored slice value: it goes to the brain as "learn 0/1"
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=800)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
-        pp = p.obj("prepend p " + name, 400 + 60 * k, 520, w=56)
+        pp = p.obj(("prepend learn" if name == "learn" else "prepend p " + name), 400 + 60 * k, 520, w=56)
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
         c(rt, k, ps, 0); c(ps, 0, oid, 0)

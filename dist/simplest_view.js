@@ -1,8 +1,9 @@
 // Simplest view: waveform, slice markers, start handles, master marker, playheads, zoom.
 //
+//   mouse wheel                  zoom in / out around the mouse (smooth)
+//   shift + wheel / sideways     scroll
+//   drag empty space             scroll (any button: left, or hold the wheel button)
 //   click empty space            select a slice
-//   drag up / down               zoom in / out around the mouse (like Simpler)
-//   drag left / right            scroll (when zoomed in)
 //   − / + / Fit buttons          zoom (top right of the display)
 //   drag a slice marker          move that slice's boundary
 //   drag the master marker (M)   move where slicing begins (re-slices)
@@ -11,8 +12,8 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.6";
-var DEBUG = 0;           // 1 = print mouse events to the Max Console (set to 0 once everything works)
+var VERSION = "0.7";
+var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
 mgraphics.init();
@@ -22,25 +23,31 @@ mgraphics.autofill = 0;
 inlets = 1;
 outlets = 1;
 
-var COLS = 400;
+var COLS = 372;          // one column per pixel of the default display width
 var MAXV = 8;            // voices to show playheads for
 var GRAB = 4;            // px distance to grab a marker
 var HANDLE_ZONE = 12;    // bottom strip where start handles live
-var MAXZOOM = 256;
+var MAXZOOM = 512;
+var WHEEL_STEP = 1.18;   // zoom factor per wheel notch
 var buf = null, playBuf = null;
 var frames = 0;
 var starts = [];
 var offs = [];
+var notes = [];          // MIDI note per slice (for the labels)
+var custom = [];         // 1 = slice has a hand-set note
 var sel = 0;
-var pmin = null, pmax = null, peakKey = "";
 var pyr = null;          // peak pyramid, built once per sample
+var bins = null;         // {first, fpc, mn[], mx[]} peaks for the current view
 var layer = null, layerKey = "";   // cached waveform picture
 var infoText = "";
 var zoom = 1, viewStart = 0;
 var heads = [];
+var drag = null;         // {kind: "marker"|"master"|"start"|"pan"|"button", ...}
+var selfSelect = false;  // the view asked for this selection: don't move the view
 
-// mouse state
-var drag = null;         // {kind: "marker"|"master"|"start"|"view"|"button", ...}
+// smooth zoom target
+var zTarget = 1, zAnchor = 0, zRel = 0;
+var moving = false;      // view is changing: draw directly instead of caching
 
 // ---- colours (branding: lilac blue). Edit freely.
 var C_BG       = [0.075, 0.078, 0.10, 1];
@@ -55,22 +62,35 @@ var C_LINE_SEL = [0.80, 0.82, 1.00, 1];
 var C_MASTER   = [1.00, 0.85, 0.45, 1];    // master marker (warm, stands out)
 var C_DIM      = [0.0, 0.0, 0.0, 0.45];    // before the master marker / skipped by a start handle
 var C_TEXT     = [0.80, 0.82, 1.00, 0.75];
+var C_CUSTOM   = [1.00, 0.85, 0.45, 0.9];  // label colour for hand-mapped notes
 var C_CENTER   = [0.62, 0.65, 0.96, 0.15];
 var C_BTN      = [0.62, 0.65, 0.96, 0.18];
 var C_BTN_TXT  = [0.85, 0.87, 1.00, 0.9];
 
-var anim = new Task(poll, this);
+var NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function noteName(n) { return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2); }   // Live: 60 = C3
+
+// ---- tasks
+var anim = new Task(poll, this);           // playheads
 anim.interval = 33;
 var wasPlaying = false;
+var zoomTask = new Task(zoomStep, this);   // smooth zoom
+zoomTask.interval = 16;
+var settleTask = new Task(settle, this);   // rebuild the cached picture once movement stops
+settleTask.interval = 120;
 
-function buffer(name) { buf = new Buffer(name); pyr = null; bstate = null; pmin = null; }
+// ---------------------------------------------------------------- messages
+
+function buffer(name) { buf = new Buffer(name); resetAnalysis(); }
 function playbuf(name) { playBuf = new Buffer(name); anim.repeat(); }
-function reload() { pyr = null; bstate = null; pmin = null; layer = null; zoom = 1; viewStart = 0; }
+function reload() { resetAnalysis(); zoom = zTarget = 1; viewStart = 0; }
 function info() { infoText = arrayfromargs(arguments).join(" "); mgraphics.redraw(); }
+
+function resetAnalysis() { pyr = null; bstate = null; bins = null; layer = null; builder.cancel(); }
 
 function slices() {
 	var a = arrayfromargs(arguments);
-	if (a[0] !== frames) { zoom = 1; viewStart = 0; pyr = null; bstate = null; pmin = null; }
+	if (a[0] !== frames) { zoom = zTarget = 1; viewStart = 0; resetAnalysis(); }
 	frames = a[0];
 	starts = a.slice(1);
 	clampView();
@@ -80,32 +100,55 @@ function slices() {
 // "offsets o1 o2 ...": per-slice start offsets in frames
 function offsets() { offs = arrayfromargs(arguments); mgraphics.redraw(); }
 
+// "notes n1 c1 n2 c2 ...": MIDI note and custom flag per slice
+function notemap() {
+	var a = arrayfromargs(arguments);
+	notes = []; custom = [];
+	for (var i = 0; i + 1 < a.length; i += 2) { notes.push(a[i]); custom.push(a[i + 1]); }
+	mgraphics.redraw();
+}
+
 function select(n) {
 	sel = n;
-	if (zoom > 1 && starts.length > sel) {
+	// only follow the selection when it came from outside (number box, Last Played)
+	if (!selfSelect && zoom > 1 && starts.length > sel) {
 		var s = starts[sel];
-		if (s < viewStart || s > viewStart + viewLen()) centerOn(s);
+		if (s < viewStart || s > viewStart + viewLen()) { viewStart = s - viewLen() * 0.15; clampView(); }
 	}
 	mgraphics.redraw();
 }
 
-function zoomto(z) { setZoom(z, starts.length > sel ? starts[sel] : 0, 0.15); }
+function emitSelect(i) { selfSelect = true; outlet(0, "select", i + 1); selfSelect = false; }
+
+// ---------------------------------------------------------------- view maths
 
 function viewLen() { return Math.max(16, frames / zoom); }
 function clampView() { viewStart = clamp(viewStart, 0, Math.max(0, frames - viewLen())); }
-function centerOn(f) { viewStart = f - viewLen() * 0.15; clampView(); }
 function f2x(f, w) { return (f - viewStart) / viewLen() * w; }
 function x2f(x, w) { return viewStart + x / w * viewLen(); }
 function off(i) { return (i < offs.length && offs[i] > 0) ? offs[i] : 0; }
 function sliceEnd(i) { return i + 1 < starts.length ? starts[i + 1] : frames; }
 
-// zoom to z keeping frame `anchor` at the same relative x position (0..1)
-function setZoom(z, anchor, rel) {
-	zoom = clamp(z, 1, MAXZOOM);
-	viewStart = anchor - rel * viewLen();
+// animate towards zoom z, keeping frame `anchor` at relative x `rel` (0..1)
+function zoomTo(z, anchor, rel) {
+	zTarget = clamp(z, 1, MAXZOOM);
+	zAnchor = anchor; zRel = rel;
+	moving = true;
+	zoomTask.repeat();
+}
+
+function zoomStep() {
+	var lz = Math.log(zoom), lt = Math.log(zTarget);
+	var d = lt - lz;
+	if (Math.abs(d) < 0.01) { zoom = zTarget; zoomTask.cancel(); kickSettle(); }
+	else zoom = Math.exp(lz + d * 0.35);          // ease out
+	viewStart = zAnchor - zRel * viewLen();
 	clampView();
 	mgraphics.redraw();
 }
+
+function kickSettle() { moving = true; settleTask.cancel(); settleTask.schedule(120); }
+function settle() { moving = false; layer = null; mgraphics.redraw(); }
 
 function poll() {
 	if (!playBuf) return;
@@ -118,20 +161,16 @@ function poll() {
 	wasPlaying = heads.length > 0;
 }
 
-// ---- peak pyramid: min/max per block at several block sizes, built in ONE pass per sample.
-// Zooming/scrolling then only reads a few hundred numbers instead of the whole sample.
+// ---------------------------------------------------------------- peak pyramid
+// min/max per block at several block sizes, analysed once per sample in small background steps.
 var BASE = 32, STEP = 4, LEVELS = 6;   // block sizes 32, 128, 512, 2k, 8k, 32k frames
-
-// Built in small steps on a background Task so a long sample never freezes Live's UI.
 var builder = new Task(buildStep, this);
 builder.interval = 5;
 var bstate = null;
-var CHUNK = BASE * 4096;   // frames analysed per step
+var CHUNK = BASE * 4096;
 
 function startPyramid() {
-	pyr = null;
-	bstate = null;
-	builder.cancel();
+	pyr = null; bstate = null; builder.cancel();
 	if (!buf || frames <= 0) return;
 	var nb = Math.ceil(frames / BASE);
 	bstate = { start: 0, ch: buf.channelcount(), mn: new Array(nb), mx: new Array(nb) };
@@ -162,8 +201,7 @@ function buildStep() {
 	if (st.start >= frames) {
 		builder.cancel();
 		finishPyramid(st.mn, st.mx);
-		bstate = null;
-		pmin = null; layer = null;
+		bstate = null; bins = null; layer = null;
 		mgraphics.redraw();
 	}
 }
@@ -188,72 +226,81 @@ function finishPyramid(mn, mx) {
 	pyr = P2;
 }
 
-function computePeaks() {
-	pmin = []; pmax = [];
-	peakKey = frames + ":" + zoom + ":" + Math.round(viewStart);
-	for (var c = 0; c < COLS; c++) { pmin.push(0); pmax.push(0); }
-	if (!buf || frames <= 0) return;
-	if (!pyr) {
-		if (!bstate) startPyramid();
-		peakKey = "";      // not ready yet: recompute once the analysis finishes
-		return;
-	}
-	var fpc = viewLen() / COLS;   // frames per column
+// Peaks for the current view. Bins sit on a grid that is fixed to the SAMPLE (multiples of
+// frames-per-column), not to the screen, so scrolling slides the shape instead of re-binning it.
+function computeBins(w) {
+	if (!pyr) { if (!bstate) startPyramid(); return null; }
+	var cols = Math.max(32, Math.round(w));
+	var fpc = viewLen() / cols;
+	var first = Math.floor(viewStart / fpc) - 1;
+	var n = cols + 3;
+	if (bins && bins.fpc === fpc && bins.first === first && bins.n === n) return bins;
+	var mn = new Array(n), mx = new Array(n), i;
 	if (fpc < BASE) {
-		// deep zoom: read the few raw samples directly
+		// deep zoom: raw samples
 		var ch = buf.channelcount();
-		var v0 = Math.max(0, Math.floor(viewStart)), v1 = Math.min(frames, Math.ceil(viewStart + viewLen()) + 1);
-		var cnt = Math.max(1, v1 - v0);
-		var a = buf.peek(1, v0, cnt), b = ch > 1 ? buf.peek(2, v0, cnt) : null;
+		var f0 = Math.max(0, Math.floor(first * fpc)), f1 = Math.min(frames, Math.ceil((first + n) * fpc) + 1);
+		var cnt = Math.max(1, f1 - f0);
+		var a = buf.peek(1, f0, cnt), b = ch > 1 ? buf.peek(2, f0, cnt) : null;
 		if (typeof a === "number") a = [a];
 		if (b !== null && typeof b === "number") b = [b];
-		for (var cc = 0; cc < COLS; cc++) {
-			var f0 = Math.floor(viewStart + cc * fpc) - v0, f1 = Math.max(f0 + 1, Math.floor(viewStart + (cc + 1) * fpc) - v0 + 1);
-			var lo = 1, hi = -1;
-			for (var k = Math.max(0, f0); k < Math.min(cnt, f1); k++) {
+		for (i = 0; i < n; i++) {
+			var s0 = Math.floor((first + i) * fpc) - f0, s1 = Math.max(s0 + 1, Math.floor((first + i + 1) * fpc) - f0);
+			var lo = 0, hi = 0, seen = false;
+			for (var k = Math.max(0, s0); k < Math.min(cnt, s1); k++) {
 				var v = b ? 0.5 * (a[k] + b[k]) : a[k];
+				if (!seen) { lo = hi = v; seen = true; }
 				if (v < lo) lo = v;
 				if (v > hi) hi = v;
 			}
-			if (hi < lo) { lo = 0; hi = 0; }
-			pmin[cc] = Math.min(lo, 0) / pyr.peak; pmax[cc] = Math.max(hi, 0) / pyr.peak;
+			if (!seen && i > 0) { lo = mn[i - 1] * pyr.peak; hi = mx[i - 1] * pyr.peak; }
+			mn[i] = Math.min(lo, 0) / pyr.peak; mx[i] = Math.max(hi, 0) / pyr.peak;
 		}
-		return;
-	}
-	var L = 0;
-	while (L + 1 < pyr.sizes.length && pyr.sizes[L + 1] * 16 <= fpc) L++;
-	var size = pyr.sizes[L], mn = pyr.mins[L], mx = pyr.maxs[L];
-	for (var c2 = 0; c2 < COLS; c2++) {
-		var b0 = Math.floor((viewStart + c2 * fpc) / size);
-		var b1 = Math.max(b0 + 1, Math.ceil((viewStart + (c2 + 1) * fpc) / size));
-		var lo2 = 0, hi2 = 0;
-		for (var j = Math.max(0, b0); j < Math.min(mn.length, b1); j++) {
-			if (mn[j] < lo2) lo2 = mn[j];
-			if (mx[j] > hi2) hi2 = mx[j];
+	} else {
+		var L = 0;
+		while (L + 1 < pyr.sizes.length && pyr.sizes[L + 1] * 16 <= fpc) L++;
+		var size = pyr.sizes[L], pm = pyr.mins[L], px = pyr.maxs[L];
+		for (i = 0; i < n; i++) {
+			var b0 = Math.floor((first + i) * fpc / size);
+			var b1 = Math.max(b0 + 1, Math.ceil((first + i + 1) * fpc / size));
+			var lo2 = 0, hi2 = 0;
+			for (var j = Math.max(0, b0); j < Math.min(pm.length, b1); j++) {
+				if (pm[j] < lo2) lo2 = pm[j];
+				if (px[j] > hi2) hi2 = px[j];
+			}
+			mn[i] = lo2 / pyr.peak; mx[i] = hi2 / pyr.peak;
 		}
-		pmin[c2] = lo2 / pyr.peak; pmax[c2] = hi2 / pyr.peak;
 	}
+	bins = { fpc: fpc, first: first, n: n, mn: mn, mx: mx };
+	return bins;
 }
 
-// draw the background + waveform into g (either the screen or the cached picture)
-function drawWave(g, w, h) {
+// ---------------------------------------------------------------- drawing
+
+function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
+function grgba(g, c) { g.set_source_rgba(c[0], c[1], c[2], c[3]); }
+
+function drawWave(g, w, h, B) {
 	var mid = h / 2;
-	g.set_source_rgba(C_BG[0], C_BG[1], C_BG[2], C_BG[3]);
+	grgba(g, C_BG);
 	g.rectangle(0, 0, w, h);
 	g.fill();
-	g.set_source_rgba(C_CENTER[0], C_CENTER[1], C_CENTER[2], C_CENTER[3]);
+	grgba(g, C_CENTER);
 	g.set_line_width(1);
 	g.move_to(0, mid + 0.5);
 	g.line_to(w, mid + 0.5);
 	g.stroke();
+	if (!B) return;
 	var amp = (mid - 6) * 0.92;
-	g.move_to(0, mid - pmax[0] * amp);
-	for (var c = 1; c < COLS; c++) g.line_to(c / (COLS - 1) * w, mid - pmax[c] * amp);
-	for (var d = COLS - 1; d >= 0; d--) g.line_to(d / (COLS - 1) * w, mid - pmin[d] * amp);
+	var px0 = ((B.first * B.fpc) - viewStart) / viewLen() * w;   // x of the first bin (sub-pixel)
+	var dx = w / (viewLen() / B.fpc);
+	g.move_to(px0, mid - B.mx[0] * amp);
+	for (var c = 1; c < B.n; c++) g.line_to(px0 + c * dx, mid - B.mx[c] * amp);
+	for (var d = B.n - 1; d >= 0; d--) g.line_to(px0 + d * dx, mid - B.mn[d] * amp);
 	g.close_path();
-	g.set_source_rgba(C_FILL[0], C_FILL[1], C_FILL[2], C_FILL[3]);
+	grgba(g, C_FILL);
 	g.fill_preserve();
-	g.set_source_rgba(C_OUTLINE[0], C_OUTLINE[1], C_OUTLINE[2], C_OUTLINE[3]);
+	grgba(g, C_OUTLINE);
 	g.set_line_width(1);
 	g.stroke();
 }
@@ -261,29 +308,25 @@ function drawWave(g, w, h) {
 var useCache = true;   // falls back to direct drawing if offscreen images aren't available
 
 function paintWave(w, h) {
-	if (!pmin || peakKey !== frames + ":" + zoom + ":" + Math.round(viewStart)) computePeaks();
-	var key = frames + ":" + zoom.toFixed(4) + ":" + Math.round(viewStart) + ":" + w + "x" + h + ":" + (pyr ? 1 : 0);
-	if (useCache) {
-		try {
-			if (!layer || key !== layerKey) {
-				var g = new MGraphics(w, h);
-				g.relative_coords = 0;
-				g.autofill = 0;
-				drawWave(g, w, h);
-				layer = new Image(g);
-				layerKey = key;
-			}
-			mgraphics.image_surface_draw(layer);
-			return;
-		} catch (err) {
-			useCache = false;
-			post("Simplest view: no image cache (" + err + "), drawing directly\n");
+	var B = computeBins(w);
+	if (moving || !useCache || !B) { drawWave(mgraphics, w, h, B); return; }
+	var key = B.fpc + ":" + B.first + ":" + viewStart.toFixed(2) + ":" + w + "x" + h;
+	try {
+		if (!layer || key !== layerKey) {
+			var g = new MGraphics(w, h);
+			g.relative_coords = 0;
+			g.autofill = 0;
+			drawWave(g, w, h, B);
+			layer = new Image(g);
+			layerKey = key;
 		}
+		mgraphics.image_surface_draw(layer);
+	} catch (err) {
+		useCache = false;
+		post("Simplest view: no image cache (" + err + "), drawing directly\n");
+		drawWave(mgraphics, w, h, B);
 	}
-	drawWave(mgraphics, w, h);
 }
-
-function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 // zoom buttons: [label, x, y, w, h] from the top-right corner
 function buttons(w) {
@@ -292,13 +335,13 @@ function buttons(w) {
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	rgba(C_BG);
-	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
-	mgraphics.fill();
 	var mid = h / 2;
 	mgraphics.select_font_face("Arial");
 
 	if (!buf || frames <= 0) {
+		rgba(C_BG);
+		mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
+		mgraphics.fill();
 		rgba(C_TEXT);
 		mgraphics.set_font_size(12);
 		var t = "Drop a sample here";
@@ -316,6 +359,13 @@ function paint() {
 	var shownOff = [];
 	for (var o = 0; o < n; o++) shownOff.push(off(o));
 	if (drag && drag.kind === "start") shownOff[drag.i] = drag.f - starts[drag.i];
+
+	if (!pyr) {
+		rgba(C_TEXT);
+		mgraphics.set_font_size(10);
+		mgraphics.move_to(8, mid + 4);
+		mgraphics.show_text("Analysing… " + (bstate ? Math.round(100 * bstate.start / frames) : 0) + "%");
+	}
 
 	// selected slice tint
 	if (n > 0 && sel < n) {
@@ -344,51 +394,58 @@ function paint() {
 	for (var q = 0; q < n; q++) {
 		if (shownOff[q] > 0) {
 			var qa = f2x(shown[q], w), qb = f2x(shown[q] + shownOff[q], w);
+			if (qb < 0 || qa > w) continue;
 			mgraphics.rectangle(qa, 0, qb - qa, h);
 			mgraphics.fill();
 		}
 	}
 
-	// slice markers (marker 0 = master marker)
+	// slice markers (marker 0 = master marker) with the slice's MIDI note
 	mgraphics.set_font_size(9);
 	var lastLabel = -100;
 	for (var i = 0; i < n; i++) {
 		var sx = Math.floor(f2x(shown[i], w)) + 0.5;
-		if (sx < -1 || sx > w + 1) continue;
+		var nextX = f2x(i + 1 < n ? shown[i + 1] : frames, w);
+		if (nextX < 0 || sx > w + 1) continue;
 		var hot = (i === sel || (drag && drag.i === i));
+		var label = i < notes.length ? noteName(notes[i]) : String(i + 1);
+		var lx = Math.max(sx, 2);   // keep the label visible when the marker is off to the left
 		if (i === 0) {
-			rgba(C_MASTER);
-			mgraphics.set_line_width(2);
+			if (sx >= -1) {
+				rgba(C_MASTER);
+				mgraphics.set_line_width(2);
+				mgraphics.move_to(sx, 0);
+				mgraphics.line_to(sx, h - HANDLE_ZONE);
+				mgraphics.stroke();
+				mgraphics.rectangle(sx, 0, 11, 11);
+				mgraphics.fill();
+				rgba([0.1, 0.1, 0.1, 1]);
+				mgraphics.move_to(sx + 2, 9);
+				mgraphics.show_text("M");
+				lx = sx + 13;
+			}
+		} else if (sx >= -1) {
+			rgba(hot ? C_LINE_SEL : C_LINE);
+			mgraphics.set_line_width(hot ? 1.5 : 1);
 			mgraphics.move_to(sx, 0);
 			mgraphics.line_to(sx, h - HANDLE_ZONE);
 			mgraphics.stroke();
-			mgraphics.rectangle(sx, 0, 11, 11);
+			mgraphics.move_to(sx - 3, 0);
+			mgraphics.line_to(sx + 3, 0);
+			mgraphics.line_to(sx, 5);
+			mgraphics.close_path();
 			mgraphics.fill();
-			rgba([0.1, 0.1, 0.1, 1]);
-			mgraphics.move_to(sx + 2, 9);
-			mgraphics.show_text("M");
-			lastLabel = sx + 10;
-			continue;
+			lx = sx + 3;
 		}
-		rgba(hot ? C_LINE_SEL : C_LINE);
-		mgraphics.set_line_width(hot ? 1.5 : 1);
-		mgraphics.move_to(sx, 0);
-		mgraphics.line_to(sx, h - HANDLE_ZONE);
-		mgraphics.stroke();
-		mgraphics.move_to(sx - 3, 0);
-		mgraphics.line_to(sx + 3, 0);
-		mgraphics.line_to(sx, 5);
-		mgraphics.close_path();
-		mgraphics.fill();
-		if (sx - lastLabel > 14 || hot) {
-			rgba(hot ? C_LINE_SEL : C_TEXT);
-			mgraphics.move_to(sx + 3, 13);
-			mgraphics.show_text(String(i + 1));
-			lastLabel = sx;
+		if (lx - lastLabel > 22 || hot) {
+			rgba(custom[i] ? C_CUSTOM : (hot ? C_LINE_SEL : C_TEXT));
+			mgraphics.move_to(lx, i === 0 ? 9 : 13);
+			mgraphics.show_text(label);
+			lastLabel = lx;
 		}
 	}
 
-	// start handles (bottom edge): one per slice
+	// start handles (bottom edge)
 	for (var s = 0; s < n; s++) {
 		var hx2 = Math.floor(f2x(shown[s] + shownOff[s], w)) + 0.5;
 		if (hx2 < -6 || hx2 > w + 6) continue;
@@ -412,13 +469,14 @@ function paint() {
 	mgraphics.set_line_width(1);
 	for (var r = 0; r < heads.length; r++) {
 		var px = Math.floor(f2x(heads[r].pos, w)) + 0.5;
+		if (px < 0 || px > w) continue;
 		mgraphics.move_to(px, 0);
 		mgraphics.line_to(px, h);
 		mgraphics.stroke();
 	}
 
-	// overview bar (where the view sits in the whole sample)
-	if (zoom > 1) {
+	// overview bar
+	if (zoom > 1.001) {
 		rgba(C_BTN);
 		mgraphics.rectangle(0, h - 2, w, 2);
 		mgraphics.fill();
@@ -444,7 +502,7 @@ function paint() {
 	if (infoText) {
 		rgba(C_TEXT);
 		mgraphics.set_font_size(9);
-		var it = infoText + (zoom > 1 ? "  ·  " + zoom.toFixed(1) + "x" : "");
+		var it = infoText + (zoom > 1.001 ? "  ·  " + zoom.toFixed(1) + "x" : "");
 		var iw = mgraphics.text_measure(it)[0];
 		mgraphics.move_to(w - iw - 6, h - HANDLE_ZONE - 2);
 		mgraphics.show_text(it);
@@ -489,44 +547,40 @@ function hitButton(x, y, w) {
 	return null;
 }
 
-function onclick(x, y) {
-	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "frames", frames, "slices", starts.length, "\n");
+function handlePositions() {
+	var hp = [];
+	for (var k = 0; k < starts.length; k++) hp.push(starts[k] + off(k));
+	return hp;
+}
+
+function onclick(x, y, button) {
+	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "button", button, "\n");
 	if (frames <= 0 || starts.length === 0) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	var btn = hitButton(x, y, w);
 	if (btn) {
 		var centre = viewStart + viewLen() / 2;
-		if (btn === "+") setZoom(zoom * 2, centre, 0.5);
-		else if (btn === "−") setZoom(zoom / 2, centre, 0.5);
-		else setZoom(1, 0, 0);
+		if (btn === "+") zoomTo(zTarget * 2, centre, 0.5);
+		else if (btn === "−") zoomTo(zTarget / 2, centre, 0.5);
+		else zoomTo(1, 0, 0);
 		drag = { kind: "button" };
 		return;
 	}
 	var i;
 	if (y >= h - HANDLE_ZONE) {                          // start handles
-		var handles = [];
-		for (var k = 0; k < starts.length; k++) handles.push(starts[k] + off(k));
-		i = nearest(handles, x, w, GRAB + 2);
+		var hp = handlePositions();
+		i = nearest(hp, x, w, GRAB + 2);
 		if (i >= 0) {
-			drag = { kind: "start", i: i, f: handles[i], x0: x, moved: false };
-			outlet(0, "select", i + 1);
+			drag = { kind: "start", i: i, f: hp[i], x0: x, moved: false };
+			emitSelect(i);
 			return;
 		}
 	}
 	i = nearest(starts, x, w, GRAB);
-	if (i === 0) {
-		drag = { kind: "master", i: 0, f: starts[0], x0: x, moved: false };
-		outlet(0, "select", 1);
-		return;
-	}
-	if (i > 0) {
-		drag = { kind: "marker", i: i, f: starts[i], x0: x, moved: false };
-		outlet(0, "select", i + 1);
-		return;
-	}
-	// empty space: click selects; drag zooms (vertical) and scrolls (horizontal)
-	drag = { kind: "view", x0: x, y0: y, lastX: x, lastY: y, anchor: x2f(x, w), rel: x / w, moved: false };
-	outlet(0, "select", sliceAt(x2f(x, w)) + 1);
+	if (i === 0) { drag = { kind: "master", i: 0, f: starts[0], x0: x, moved: false }; emitSelect(0); return; }
+	if (i > 0) { drag = { kind: "marker", i: i, f: starts[i], x0: x, moved: false }; emitSelect(i); return; }
+	// empty space: select on release if the mouse didn't move; dragging scrolls
+	drag = { kind: "pan", x0: x, lastX: x, moved: false, pick: sliceAt(x2f(x, w)) };
 }
 onclick.local = 1;
 
@@ -534,9 +588,8 @@ function ondrag(x, y, button) {
 	if (!drag || frames <= 0) return;
 	var w = mgraphics.size[0];
 	var up = !button;
-	if (DEBUG && (up || !drag.logged)) { post("Simplest view: drag", drag.kind, up ? "release" : "start", "\n"); drag.logged = true; }
 	if (drag.kind === "button") { if (up) drag = null; return; }
-	if (Math.abs(x - drag.x0) > 2 || (drag.y0 !== undefined && Math.abs(y - drag.y0) > 2)) drag.moved = true;
+	if (Math.abs(x - drag.x0) > 2) drag.moved = true;
 
 	if (drag.kind === "marker") {
 		drag.f = clamp(Math.round(x2f(x, w)), starts[drag.i - 1] + 32, sliceEnd(drag.i) - 32);
@@ -547,23 +600,39 @@ function ondrag(x, y, button) {
 	} else if (drag.kind === "start") {
 		drag.f = clamp(Math.round(x2f(x, w)), starts[drag.i], sliceEnd(drag.i) - 64);
 		if (up && drag.moved) outlet(0, "startoff", drag.i, drag.f);
-	} else if (drag.kind === "view") {
-		var dy = y - drag.lastY, dx = x - drag.lastX;
-		drag.lastX = x; drag.lastY = y;
-		if (dy !== 0) {                                   // up = zoom in, down = zoom out
-			zoom = clamp(zoom * Math.pow(1.03, -dy), 1, MAXZOOM);
-			viewStart = drag.anchor - drag.rel * viewLen();
+	} else if (drag.kind === "pan") {
+		if (drag.moved && zoom > 1) {
+			viewStart -= (x - drag.lastX) / w * viewLen();
+			clampView();
+			zAnchor = viewStart; zRel = 0;
+			kickSettle();
 		}
-		if (dx !== 0 && zoom > 1) {
-			viewStart -= dx / w * viewLen();
-			drag.anchor = viewStart + drag.rel * viewLen();
-		}
-		clampView();
+		drag.lastX = x;
+		if (up && !drag.moved) emitSelect(drag.pick);
 	}
 	if (up) drag = null;
 	mgraphics.redraw();
 }
 ondrag.local = 1;
+
+// mouse wheel: zoom around the mouse; shift or sideways scrolling pans (needs Max 9's onwheel)
+function onwheel(x, y, sx, sy, mod1, shift) {
+	if (frames <= 0) return;
+	var w = mgraphics.size[0];
+	if (shift || Math.abs(sx) > Math.abs(sy)) {
+		var amt = (Math.abs(sx) > Math.abs(sy)) ? sx : sy;
+		viewStart -= amt * 0.08 * viewLen();
+		clampView();
+		zAnchor = viewStart; zRel = 0;
+		kickSettle();
+		mgraphics.redraw();
+		return;
+	}
+	if (!sy) return;
+	var notches = clamp(sy, -4, 4);
+	zoomTo(zTarget * Math.pow(WHEEL_STEP, notches), x2f(x, w), x / w);
+}
+onwheel.local = 1;
 
 function ondblclick(x, y) {
 	if (frames <= 0) return;
@@ -571,9 +640,7 @@ function ondblclick(x, y) {
 	drag = null;
 	if (hitButton(x, y, w)) return;
 	if (y >= h - HANDLE_ZONE) {                          // double-click a start handle: reset it
-		var handles = [];
-		for (var k = 0; k < starts.length; k++) handles.push(starts[k] + off(k));
-		var s = nearest(handles, x, w, GRAB + 2);
+		var s = nearest(handlePositions(), x, w, GRAB + 2);
 		if (s >= 0) { outlet(0, "startoff", s, starts[s]); return; }
 	}
 	var m = nearest(starts, x, w, GRAB);

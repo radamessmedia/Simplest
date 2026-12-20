@@ -3,20 +3,24 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 2;
+outlets = 3;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
+setoutletassist(2, "note map to [coll] (note -> slices)");
 
-var NP = 17;          // params per slice (must match the gen~ voice)
+var NP = 18;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
-             "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset"];
+             "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note"];
 var DEF   = [0, 1, 0, 0, 0, 0, 0, 20000,
-             0, 0, 0, 0, 60, 0, 100, 0, 0];
-var SOFF = 16;        // index of the per-slice start offset (frames after the slice marker)
+             0, 0, 0, 0, 60, 0, 100, 0, 0, -1];
+var SOFF = 16;
+var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
+var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
+var learnOn = 0;        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
 var GLOB = { root: 36, attack: 1, release: 60, mono: 0 };
@@ -143,7 +147,47 @@ function commitSlices() {
 	outlet(1, ["slices", frames].concat(starts));
 	sendOffsets();
 	sendInfo();
+	sendMap();
 	pushUI();
+}
+
+// ---------------------------------------------------------------- note mapping
+// Each slice plays on its own note (hand-set) or on Root + slice number (automatic).
+// Several slices may share a note: they all play together. The map goes to a [coll]
+// that sits in the MIDI path in front of poly~, so playback timing never waits for js.
+
+function noteOf(i) {
+	var n = P[i * NP + NOTE];
+	if (n >= 0) return Math.round(n);
+	var a = Math.round(GLOB.root) + i;
+	return a <= 127 ? a : -1;
+}
+
+function sendMap() {
+	var map = {}, i;
+	for (i = 0; i < starts.length; i++) {
+		var n = noteOf(i);
+		if (n < 0) continue;
+		if (!map[n]) map[n] = [];
+		map[n].push(i);
+	}
+	outlet(2, "clear");
+	for (var key in map) outlet(2, ["store", Number(key)].concat(map[key]));
+	var lab = [];
+	for (i = 0; i < starts.length; i++) lab.push(noteOf(i), P[i * NP + NOTE] >= 0 ? 1 : 0);
+	outlet(1, ["notemap"].concat(lab));
+}
+
+// Learn: the next note you play is assigned to the selected slice
+function learn(v) { learnOn = v ? 1 : 0; }
+
+// Auto Map: every slice back to Root + slice number
+function automap() {
+	for (var s = 0; s < MAXS; s++) P[s * NP + NOTE] = -1;
+	writeAllParams();
+	sendMap();
+	pushUI();
+	notifyclients();
 }
 
 function regionStarts() {
@@ -309,7 +353,7 @@ function sendInfo() {
 
 function pushUI() {
 	var b = sel * NP;
-	for (var i = 0; i < NP; i++) outlet(0, NAMES[i], P[b + i]);
+	for (var i = 0; i < NP; i++) outlet(0, NAMES[i], i === NOTE ? Math.max(0, noteOf(sel)) : P[b + i]);
 	outlet(0, "slice", sel + 1);
 	outlet(1, "select", sel);
 }
@@ -320,6 +364,7 @@ function p(name, v) {
 	if (i < 0) return;
 	P[sel * NP + i] = v;
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
+	if (i === NOTE) sendMap();
 	notifyclients();
 }
 
@@ -329,6 +374,7 @@ function g(name, v) {
 	GLOB[name] = v;
 	writeGlobals();
 	if (name === "mono") sendInfo();
+	if (name === "root") { sendMap(); pushUI(); }
 }
 
 // select n (1-based)
@@ -342,9 +388,21 @@ function select(n) {
 function follow(v) { followOn = v ? 1 : 0; }
 
 function notein(pitch, vel) {
-	if (!followOn || vel <= 0) return;
-	var s = Math.round(pitch - GLOB.root);
-	if (s >= 0 && s < starts.length && s !== sel) select(s + 1);
+	if (vel <= 0) return;
+	if (learnOn) {
+		P[sel * NP + NOTE] = Math.round(pitch);
+		if (prmBuf) prmBuf.poke(1, sel * NP + NOTE, P[sel * NP + NOTE]);
+		learnOn = 0;
+		outlet(0, "learn", 0);
+		sendMap();
+		pushUI();
+		notifyclients();
+		return;
+	}
+	if (!followOn) return;
+	for (var s = 0; s < starts.length; s++) {
+		if (noteOf(s) === Math.round(pitch)) { if (s !== sel) select(s + 1); return; }
+	}
 }
 
 // zoom from the view's mouse wheel -> update the Zoom box
@@ -354,7 +412,7 @@ function copyall() {
 	var b = sel * NP;
 	for (var s = 0; s < MAXS; s++) {
 		if (s === sel) continue;
-		for (var i = 0; i < NP; i++) P[s * NP + i] = P[b + i];
+		for (var i = 0; i < NP; i++) if (NO_COPY.indexOf(i) < 0) P[s * NP + i] = P[b + i];
 	}
 	writeAllParams();
 	notifyclients();
@@ -363,6 +421,7 @@ function copyall() {
 function resetslice() {
 	for (var i = 0; i < NP; i++) P[sel * NP + i] = DEF[i];
 	writeAllParams();
+	sendMap();
 	pushUI();
 	notifyclients();
 }
@@ -370,6 +429,7 @@ function resetslice() {
 function resetall() {
 	resetAllParams();
 	writeAllParams();
+	sendMap();
 	pushUI();
 	notifyclients();
 }
@@ -416,6 +476,7 @@ function setvalueof() {
 		}
 	}
 	writeAllParams();
+	sendMap();
 	pushUI();
 }
 

@@ -19,13 +19,22 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - **Transient:** detects hits, with a **Sensitivity** control.
 
 **Waveform:**
-- **Click** empty space to select a slice.
-- **Zoom** like Simpler: drag up or down on the waveform to zoom around the mouse, and left or right to scroll. The **− / + / Fit** buttons are in the top right.
+- **Mouse wheel:** zooms in and out around the mouse, with a smooth glide. Shift+wheel or sideways scrolling moves left and right. The wheel needs Max 9.
+- **Drag empty space** to scroll. Any mouse button works, including holding the wheel button.
+- **Click** empty space to select a slice. The view no longer jumps when you click while zoomed in.
+- **− / + / Fit** buttons are in the top right.
 - **Slice markers:** drag one to move a slice boundary. **Double-click** empty space to add a marker, or a marker to delete it.
-- **Master marker (M, yellow):** the first marker. Slicing begins here, and dragging it re-slices from the new point. Everything before it is dimmed.
-- **Start handles (▲ along the bottom edge):** one per slice. Drag one to fine-tune where that slice starts playing without moving the slice boundary; the skipped part is dimmed. Double-click a handle to reset it.
+- **Labels:** each slice shows the **MIDI note** that plays it. Hand-set notes are shown in yellow.
+- **Master marker (M, yellow):** the first marker. Slicing begins here, and dragging it re-slices from the new point.
+- **Start handles (▲ along the bottom edge):** fine-tune where each slice starts playing. Double-click a handle to reset it.
 - Playing slices show a **scanning highlight** and a playhead.
-- Changing a slicing setting (mode, count, sensitivity, division, BPM, master) rebuilds the markers and clears the start handles. Hand edits are saved with the set.
+
+**Note mapping:**
+- **Automatic (default):** Root plays slice 1, and each slice after it takes the next semitone.
+- **Note** (in the SLICE panel) sets the selected slice's note by hand. **Learn** assigns the next note you play to the selected slice.
+- Mapping several slices to the **same note** makes them play together, as layers.
+- **Auto Map** puts every slice back to Root + slice number.
+- The map lives in a [coll] in the MIDI path, so note timing never waits for JavaScript.
 
 **Voices:** **Poly** plays up to 8 slices at once. **Mono** lets only one sound at a time, so each new note cuts the last one with a 4 ms fade.
 **Choke groups (per slice, 1–8):** slices in the same group cut each other off in Poly mode, like an open and closed hi-hat.
@@ -53,7 +62,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 
-Buffer layout: `---params` holds 17 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset), and the globals start at index 2176 (sample rate, slice count, root, attack, release, mono). `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
+Buffer layout: `---params` holds 18 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset, note), and the globals start at index 2304 (sample rate, slice count, root, attack, release, mono). poly~ receives *slice numbers* as its note numbers. The [coll] in front of it translates incoming MIDI notes into slice numbers. `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
 
 ## Known limits / ideas for next steps
 - The per-slice controls can't be automated in Live, because they only show the selected slice.
