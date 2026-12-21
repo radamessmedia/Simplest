@@ -14,19 +14,21 @@ setoutletassist(5, "to envelope display");
 setoutletassist(6, "to icon buttons (locks, play mode)");
 setoutletassist(7, "to thispatcher: show/hide the slicing controls");
 
-var NP = 30;          // params per slice (must match the gen~ voice)
+var NP = 35;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
              "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note",
              "dshape", "dbias", "dmix",
-             "attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
+             "attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt",
+             "pattack", "pdecay", "psustain", "prelease", "pamt"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 0, 0, 0, 0, DJ, DJ_CENTRE,
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
              30, 0, 100,
-             1, 300, 1, 60, 1, 300, 0, 200, 0];   // envelopes (per slice): ms, sustain 0-1, famt in %
+             1, 300, 1, 60, 1, 300, 0, 200, 0,    // envelopes (per slice): ms, sustain 0-1, famt in %
+             1, 300, 0, 200, 0];                 // pitch envelope: ms, sustain 0-1, amount in semitones
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -50,18 +52,29 @@ var COPYSETS = [
 var P = [];
 var GLOB = { root: 36, mono: 0 };
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
-var envTarget = 0;    // envelope display: 0 = amp, 1 = filter
+var envTarget = 0;    // envelope display: 0 = amp, 1 = filter, 2 = pitch
+var ENVPRE = ["", "f", "p"];                        // parameter name prefix per envelope
+var ENVLOCK = ["envamp", "envflt", "envpitch"];     // lock group per envelope
 
 // Module locks: a locked module is skipped by Copy all / Reset / Reset all / Randomize all.
+// Locks: a locked group is skipped by Copy, Paste, Copy to all and Randomize all.
+// (Choke, start handle and MIDI note belong to no group: they are never copied or randomized.)
 var LOCKGROUPS = {
-	play:   ["mode", "algo", "gate", "pitch", "gain", "pan", "choke", "soffset"],
-	env:    ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"],
-	grain:  ["stretch", "speed", "grain", "spray"],
-	filter: ["ftype", "cutoff", "res"],
-	dist:   ["dtype", "drive", "dshape", "dbias", "dmix"]
+	play:     ["mode", "algo", "gate"],
+	pitch:    ["pitch"],
+	gain:     ["gain"],
+	pan:      ["pan"],
+	grain:    ["stretch", "speed", "grain", "spray"],
+	filter:   ["ftype", "cutoff", "res"],
+	dist:     ["dtype", "drive", "dshape", "dbias", "dmix"],
+	envamp:   ["attack", "decay", "sustain", "release"],
+	envflt:   ["fattack", "fdecay", "fsustain", "frelease", "famt"],
+	envpitch: ["pattack", "pdecay", "psustain", "prelease", "pamt"]
 };
-var locks = { play: 0, grain: 0, filter: 0, dist: 0, env: 0 };   // env lock: Reset all / Randomize all skip the envelopes
-var LOCKKEYS = ["play", "grain", "filter", "dist", "env"];
+var locks = { play: 0, pitch: 1, gain: 1, pan: 1, grain: 0, filter: 0, dist: 0,   // pitch/gain/pan locked by default
+              envamp: 0, envflt: 0, envpitch: 0 };
+var LOCKKEYS = ["play", "grain", "filter", "dist", "envamp", "envflt", "envpitch", "pitch", "gain", "pan"];
+var clip = null;      // Copy / Paste clipboard (one slice's settings)
 
 
 var smpBuf = null, slcBuf = null, prmBuf = null;
@@ -426,7 +439,8 @@ function p(name, v) {
 	if (name === "mode") outlet(6, "modestate", v);
 	if (CURVE.indexOf(name) >= 0) sendCurve();
 	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
-	if (LOCKGROUPS.env.indexOf(name) >= 0) sendEnv();
+	if (LOCKGROUPS.envamp.indexOf(name) >= 0 || LOCKGROUPS.envflt.indexOf(name) >= 0 ||
+	    LOCKGROUPS.envpitch.indexOf(name) >= 0) sendEnv();
 	notifyclients();
 }
 
@@ -446,25 +460,29 @@ function sendFilter() {
 function ev(key) { return P[sel * NP + NAMES.indexOf(key)]; }
 
 function sendEnv() {
-	outlet(0, "famt", ev("famt"));                            // Amt knob (percent)
-	var pre = envTarget ? "f" : "";                           // the A/D/S/R knobs show the chosen envelope
+	var pre = ENVPRE[envTarget];                              // the A/D/S/R knobs show the chosen envelope
 	outlet(0, "eatt", ev(pre + "attack"));
 	outlet(0, "edec", ev(pre + "decay"));
 	outlet(0, "esus", Math.round(ev(pre + "sustain") * 1000) / 10);
 	outlet(0, "erel", ev(pre + "release"));
-	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"),
-	       ev("famt") / 100);
-	outlet(6, "lockstate", "env", locks.env);
+	outlet(0, "famt", ev("famt"));                            // filter amount knob (percent)
+	outlet(0, "pamt", ev("pamt"));                            // pitch amount knob (semitones)
+	// the two amount knobs share one spot: show the one for the open envelope (none for AMP)
+	outlet(7, "script", envTarget === 1 ? "show" : "hide", "EFAmt");
+	outlet(7, "script", envTarget === 2 ? "show" : "hide", "EPAmt");
+	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"));
+	for (var t = 0; t < 3; t++) outlet(5, "lockstate", ENVLOCK[t], locks[ENVLOCK[t]]);
 }
 
-function envtarget(v) { envTarget = v ? 1 : 0; sendEnv(); }
+// envtarget 0/1/2 (AMP / FILTER / PITCH)
+function envtarget(v) { envTarget = Math.max(0, Math.min(2, Math.round(v))); sendEnv(); }
 
 // esetpct <stage> <percent>: from the Sustain knob
 function esetpct(stage, v) { eset(stage, v / 100); }
 
 // eset <stage> <value> from the display or the knobs: stage = attack|decay|sustain|release
 function eset(stage, v) {
-	var key = (envTarget ? "f" : "") + stage;
+	var key = ENVPRE[envTarget] + stage;
 	if (NAMES.indexOf(key) < 0) return;
 	p(key, v);
 	sendEnv();
@@ -565,6 +583,7 @@ function lock(group, v) {
 	if (!locks.hasOwnProperty(group)) return;
 	locks[group] = v ? 1 : 0;
 	outlet(6, "lockstate", group, locks[group]);
+	if (ENVLOCK.indexOf(group) >= 0) outlet(5, "lockstate", group, locks[group]);
 	notifyclients();
 }
 
@@ -611,7 +630,12 @@ var RANDOM = {
 	fdecay:  function () { return Math.round(rnd(50, 2000)); },
 	fsustain: function () { return Math.round(rnd(0, 100)) / 100; },
 	frelease: function () { return Math.round(rnd(20, 1500)); },
-	famt:    function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-50, 80)); }
+	famt:    function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-50, 80)); },
+	pattack: function () { return Math.round(Math.exp(rnd(Math.log(0.5), Math.log(100))) * 10) / 10; },
+	pdecay:  function () { return Math.round(rnd(20, 800)); },
+	psustain: function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(0, 100)) / 100; },
+	prelease: function () { return Math.round(rnd(20, 800)); },
+	pamt:    function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(-12, 12)); }
 };
 
 function randomizeall() {
@@ -625,6 +649,20 @@ function randomizeall() {
 			}
 		}
 	}
+	writeAllParams();
+	pushUI();
+	notifyclients();
+}
+
+// Copy: remember the selected slice's settings.  Paste: put them on the selected slice (locks respected).
+function copy() {
+	clip = P.slice(sel * NP, sel * NP + NP);
+}
+
+function paste() {
+	if (!clip) return;
+	var idx = unlockedIndices(false);
+	for (var q = 0; q < idx.length; q++) P[sel * NP + idx[q]] = clip[idx[q]];
 	writeAllParams();
 	pushUI();
 	notifyclients();
@@ -678,7 +716,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [6, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk);
+	var out = [7, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -687,8 +725,8 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 6)) {
-		var oldNP = a[0] <= 5 ? 21 : NP;   // older sets had 21 params per slice: same order, envelopes were global
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 7)) {
+		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : NP);   // params per slice in older versions (same order)
 		var n = Math.round(a[1]);
 		var k = 2;
 		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) if (a[k + 1] < oldNP) setP(a[k], a[k + 1], a[k + 2]);
@@ -704,7 +742,12 @@ function setvalueof() {
 		}
 		if (a[0] >= 5) {                      // module locks
 			var nl = Math.round(a[k + 2]);
-			for (var li = 0; li < nl && li < LOCKKEYS.length; li++) locks[LOCKKEYS[li]] = a[k + 3 + li] ? 1 : 0;
+			var keys = a[0] >= 7 ? LOCKKEYS : ["play", "grain", "filter", "dist", "env"];
+			for (var li = 0; li < nl && li < keys.length; li++) {
+				var on = a[k + 3 + li] ? 1 : 0;
+				if (keys[li] === "env") { locks.envamp = locks.envflt = locks.envpitch = on; }
+				else locks[keys[li]] = on;
+			}
 			k += 1 + nl;
 		}
 		var ed = a[k + 2];

@@ -45,6 +45,8 @@ History h_dyr(0);
 History h_ast(0);    // amp envelope stage: 0 attack, 1 decay, 2 sustain, 3 release
 History h_fenv(0);   // filter envelope value
 History h_fst(0);    // filter envelope stage
+History h_penv(0);   // pitch envelope value
+History h_pst(0);    // pitch envelope stage
 History h_fl11(0);   // formant band states: f<band><L|R><1|2>
 History h_fl12(0);
 History h_fl21(0);
@@ -64,8 +66,9 @@ History h_fr32(0);
 // 15 choke group (0 = none, 1-8)   16 start offset (frames from the slice marker)   17 MIDI note (used by the js)
 // 18 dist shape (0-100)   19 dist bias (-100..100)   20 dist mix (0-100)
 // 21-24 amp A/D/S/R (ms, sustain 0-1)   25-28 filter A/D/S/R   29 filter env amount (%)
-NP = 30;
-G = 3840;
+// 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
+NP = 35;
+G = 4480;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -93,6 +96,8 @@ fast = h_fast;
 ast = h_ast;
 fenv = h_fenv;
 fst = h_fst;
+penv = h_penv;
+pst = h_pst;
 
 sl = 0;
 st = 0;
@@ -139,6 +144,8 @@ if (ptrig != lasttrig) {
 				ast = 0;
 				fenv = 0;
 				fst = 0;
+				penv = 0;
+				pst = 0;
 				// choke: claim the group; any other voice in it fades out
 				id = ptrig * 16 + pvoice + 1;
 				eg = (mono > 0.5) ? 17 : floor(peek(prm, sl * NP + 15, 0) + 0.5);
@@ -179,6 +186,11 @@ fdec = max(peek(prm, b + 26, 0), 1);
 fsus = clamp(peek(prm, b + 27, 0), 0, 1);
 frel = max(peek(prm, b + 28, 0), 5);
 famt = clamp(peek(prm, b + 29, 0) * 0.01, -1, 1);   // filter envelope amount: +-100% = +-6 octaves
+patt = max(peek(prm, b + 30, 0), 0.5);
+pdec = max(peek(prm, b + 31, 0), 1);
+psus = clamp(peek(prm, b + 32, 0), 0, 1);
+prel = max(peek(prm, b + 33, 0), 5);
+pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in semitones
 
 granular = (algo > 0.5) ? 1 : 0;
 spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
@@ -222,6 +234,7 @@ if (active > 0.5 && eg > 0 && fresh < 0.5) {
 if (rel > 0.5) {
 	ast = 3;
 	fst = 3;
+	pst = 3;
 }
 if (ast < 0.5) {
 	env = env + 1 / (attms * 0.001 * samplerate);
@@ -266,6 +279,24 @@ if (fst < 0.5) {
 	fenv = max(fenv - 1 / (frel * 0.001 * samplerate), 0);
 }
 
+if (pst < 0.5) {
+	penv = penv + 1 / (patt * 0.001 * samplerate);
+	if (penv >= 1) {
+		penv = 1;
+		pst = 1;
+	}
+} else if (pst < 1.5) {
+	penv = penv - (1 - psus) / (pdec * 0.001 * samplerate);
+	if (penv <= psus) {
+		penv = psus;
+		pst = 2;
+	}
+} else if (pst < 2.5) {
+	penv = psus;
+} else {
+	penv = max(penv - 1 / (prel * 0.001 * samplerate), 0);
+}
+
 // ---------- playback
 L = 0;
 R = 0;
@@ -273,7 +304,7 @@ efade = 1;
 adv = 0;
 remain = 1000000;
 if (active > 0.5) {
-	ratio = pow(2, pitch / 12);
+	ratio = pow(2, (pitch + pamt * penv) / 12);     // pitch + pitch envelope
 	if (granular < 0.5) {
 		// Repitch: pitch changes speed (classic sampler)
 		adv = srr * ratio;
@@ -521,3 +552,5 @@ h_fast = fast;
 h_ast = ast;
 h_fenv = fenv;
 h_fst = fst;
+h_penv = penv;
+h_pst = pst;

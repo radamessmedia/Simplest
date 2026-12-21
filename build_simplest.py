@@ -261,7 +261,6 @@ INFO = {
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
-    "S Learn": "Turn on, then play a note: it is assigned to this slice.",
     "S Pitch": "Transpose this slice in semitones.",
     "S Gain": "Volume of this slice.",
     "S Pan": "Stereo position of this slice.",
@@ -275,15 +274,16 @@ INFO = {
     "S Bias": "Offsets the signal into the curve: asymmetry and even harmonics.",
     "S Mix": "Dry/wet balance of the distortion.",
     "S Filter": "Filter type: LP, HP, BP, Comb (tuned to Cutoff) or Formant (vowels).",
-    "B Copy": "Copy this slice's settings to every slice. Locked modules are skipped.",
-    "B Reset": "Reset this slice. Locked modules are skipped.",
-    "B ResetAll": "Reset every slice. Locked modules are skipped.",
-    "B Random": "Randomize every slice. Locked modules are skipped.",
-    "E Attack": "This slice's envelope attack (the envelope shown above: AMP or FILTER).",
-    "E Decay": "This slice's envelope decay (the envelope shown above: AMP or FILTER).",
-    "E Sustain": "This slice's envelope sustain level (the envelope shown above: AMP or FILTER).",
-    "E Release": "This slice's envelope release (the envelope shown above: AMP or FILTER).",
+    "B Copy1": "Copy this slice's settings (to paste onto another slice).",
+    "B Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
+    "B Copy": "Copy this slice's settings to every slice. Locked parts are skipped.",
+    "B Random": "Randomize every slice. Locked parts are skipped.",
+    "E Attack": "This slice's envelope attack (the envelope shown above: AMP, FILTER or PITCH).",
+    "E Decay": "This slice's envelope decay (the envelope shown above: AMP, FILTER or PITCH).",
+    "E Sustain": "This slice's envelope sustain level (the envelope shown above: AMP, FILTER or PITCH).",
+    "E Release": "This slice's envelope release (the envelope shown above: AMP, FILTER or PITCH).",
     "E Amt": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
+    "E PAmt": "This slice's pitch envelope amount in semitones (up to +-48).",
 }
 JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
@@ -293,9 +293,14 @@ JSUI_INFO = {
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
-    "env": ("Envelope", "AMP/FILTER button: choose the envelope. Drag the points (or use the knobs below): "
-            "Attack, Decay/Sustain, Release, for the selected slice. Padlock (bottom left): Copy all / Reset / Randomize all skip the envelopes."),
-    "lock": ("Lock", "Locked modules are skipped by Copy all, Reset, Reset all and Randomize all."),
+    "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
+            "below): Attack, Decay/Sustain, Release, for the selected slice. The Amt knob shows the filter or pitch "
+            "amount. Padlock (bottom left): locks the open envelope only."),
+    "lock": ("Lock", "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. "
+                     "The Slice lock covers play mode, Gate and Repitch/Stretch."),
+    "lockpitch": ("Lock Pitch", "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default)."),
+    "lockgain": ("Lock Gain", "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default)."),
+    "lockpan": ("Lock Pan", "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
     "mode1": ("Loop", "Loops the slice while the key is held."),
@@ -313,8 +318,9 @@ def build_device():
     def panel(rect, title, tx=4):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               bgcolor=PANEL_BG, rounded=6, border=1, bordercolor=[0.62, 0.65, 0.96, 0.25])
-        p.comment(title, [rect[0] + tx, rect[1] + 1, 60, 14], pres=[rect[0] + tx, rect[1] + 1, 60, 14],
-                  fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
+        if title:
+            p.comment(title, [rect[0] + tx, rect[1] + 1, 60, 16], pres=[rect[0] + tx, rect[1] + 1, 60, 16],
+                      fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
 
     def L(maxclass, pres, ln, sn, ins, outs, otypes, **kw):
         return p.live(maxclass, [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, ins, outs,
@@ -361,7 +367,7 @@ def build_device():
     panel([380, 4, 150, 161], "SLICE", tx=18)
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
     panel([708, 4, 216, 161], "")          # ENV: display on top, knobs below
-    panel([928, 4, 58, 161], "OUT")
+    panel([928, 4, 58, 161], "")           # OUT (no title: Poly sits at the top)
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -419,7 +425,7 @@ def build_device():
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
-    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [183, 102, 13, 13])):
+    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [180, 152, 13, 13])):
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
     for m, x in ((0, 386), (1, 408), (2, 430)):
         icons.append(jsui("simplest_icon.js", [x, 22, 20, 16], "mode%d" % m, ["mode", m]))
@@ -436,7 +442,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [936, 58, 42, 104], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [936, 42, 42, 118], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -454,8 +460,8 @@ def build_device():
     smode = tab([8, 104, 62, 57], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
     nsl = dial(78, 110, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(78, 110, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    div = menu([74, 114, 52, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([74, 134, 52, 16], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    div = menu([74, 114, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([74, 134, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM"):
@@ -467,34 +473,33 @@ def build_device():
     to_brain(root, "g root", 760, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([932, 20, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    mono = text([932, 6, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([932, 38, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
+    foll = text([932, 23, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
     to_brain(foll, "follow", 1960, 1000)
 
     # ---- per-slice controls
-    slicenum = numbox([476, 5, 50, 14], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
+    slicenum = numbox([474, 5.5, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
     per = [
         # SLICE panel (mode icons at 386-450)
         ("algo", text([454, 22, 70, 16], "S Algo", "Algo", "Repitch", 1, texton="Stretch", invisible=H)),
         ("gate", text([386, 42, 36, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
-        ("choke", menu([426, 42, 58, 16], "S Choke", "Choke",
+        ("choke", menu([426, 42, 58, 15], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
-        ("note", numbox([488, 42, 36, 16], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
+        ("note", numbox([488, 42, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
         ("pitch", dial(386, 62, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
         ("gain", dial(432, 62, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(478, 62, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
-        ("learn", text([386, 114, 46, 16], "S Learn", "Learn", "Learn", 1, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("stretch", dial(184, 115, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("stretch", dial(185, 108, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(230, 115, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(276, 115, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(322, 115, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(231, 108, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(277, 108, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(323, 108, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
     ]
-    direct = ("learn",)   # actions, not stored slice values
+    direct = ()           # actions, not stored slice values
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     envk = [
@@ -503,7 +508,13 @@ def build_device():
         ("esus", dial(796, 112, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
         ("erel", dial(838, 112, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
         ("famt", dial(880, 112, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(880, 112, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
+    for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
+        if name in ("famt", "pamt"):
+            box = [b["box"] for b in p.boxes if b["box"]["id"] == oid][0]
+            box["varname"] = "EFAmt" if name == "famt" else "EPAmt"
+            box["hidden"] = 1
     names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)
     c(brain, 0, rt, 0)
@@ -521,17 +532,20 @@ def build_device():
 
     # ---- SLICE panel buttons
     for k, (oid, msgtxt) in enumerate((
-            (text([436, 114, 88, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
-                  invisible=H), "randomizeall"),
-            (text([386, 136, 44, 16], "B Copy", "Copy all", "Copy all", 0, fontsize=8.5, invisible=H), "copyall"),
-            (text([434, 136, 40, 16], "B Reset", "Reset", "Reset", 0, fontsize=8.5, invisible=H), "resetslice"),
-            (text([478, 136, 46, 16], "B ResetAll", "Reset all", "Reset all", 0, fontsize=8.5, invisible=H),
-             "resetall"))):
+            (text([386, 114, 36, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
+            (text([426, 114, 38, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
+            (text([468, 114, 56, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
+             "copyall"),
+            (text([386, 136, 138, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
+                  invisible=H), "randomizeall"))):
         tb = p.obj("t b", 1300, 640 + 30 * k, outs=1, otypes=["bang"])
         mm = p.msg(msgtxt, 1340, 640 + 30 * k)
         c(oid, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
-    p.comment("Locked modules are skipped", [1000, 1340, 140, 14],
-              pres=[386, 153, 140, 12], fontsize=7.0, textcolor=[0.75, 0.77, 0.9, 0.5])
+
+    # small padlocks on Pitch, Gain and Pan (locked by default)
+    for grp, x in (("pitch", 419), ("gain", 465), ("pan", 511)):
+        ic = jsui("simplest_icon.js", [x, 63, 11, 11], "lock" + grp, ["lock", grp])
+        c(brain, 6, ic, 0); c(ic, 0, brain, 0)
 
     params = dict(p.params)
     params["parameterbanks"] = {}
