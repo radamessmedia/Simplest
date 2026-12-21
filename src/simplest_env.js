@@ -1,6 +1,6 @@
 // Simplest envelope display: the selected slice's ADSR for the amp, the filter or the pitch.
 //
-//   AMP / FILTER / PITCH buttons (top)       choose which envelope you edit
+//   AMP / FILTER / PITCH buttons (below the plot)   choose which envelope you edit
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
 //   drag the end point               Release (left/right)
@@ -44,7 +44,7 @@ function lockstate(g, v) {
 	locked = lockOn[LOCKGROUP];
 	mgraphics.redraw();
 }
-function lockRect(h) { return [4, h - 17, 13, 13]; }
+function lockRect(h) { return [4, h - BTN_ROW - 17, 13, 13]; }   // bottom-left of the plot
 function drawLock(h) {
 	var lr = lockRect(h);
 	if (locked) mgraphics.set_source_rgba(0.62, 0.65, 0.96, 1); else mgraphics.set_source_rgba(0.11, 0.115, 0.14, 1);
@@ -83,13 +83,14 @@ function env(t, a, d, s, r) {
 }
 
 // layout
-// three equal buttons spread across the top
+// the plot fills the top (same height as the Filter display); the buttons sit in a row under it
+var BTN_ROW = 22;
 function btnRects(w) {
-	var gap = 4, bw = (w - 8 - 2 * gap) / 3, out = [];
-	for (var i = 0; i < 3; i++) out.push([4 + i * (bw + gap), 3, bw, 15]);
+	var h = mgraphics.size[1], gap = 4, bw = (w - 8 - 2 * gap) / 3, out = [];
+	for (var i = 0; i < 3; i++) out.push([4 + i * (bw + gap), h - BTN_ROW + 4, bw, 15]);
 	return out;
 }
-function plotRect(w, h) { return [4, 24, w - 8, h - 28]; }      // margin under the button
+function plotRect(w, h) { return [0, 0, w, h - BTN_ROW]; }      // full-bleed, like the Filter display
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
 // time -> width: square-root scale, so short and long times both stay usable
@@ -117,7 +118,7 @@ function paint() {
 	mgraphics.fill();
 	var r = plotRect(w, h);
 	rgba(C_PLOT);
-	mgraphics.rectangle_rounded(r[0], r[1], r[2], r[3], 4, 4);
+	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
 	mgraphics.fill();
 	rgba(C_GRID);
 	mgraphics.set_line_width(1);

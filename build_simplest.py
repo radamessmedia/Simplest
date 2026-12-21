@@ -441,7 +441,7 @@ def build_device():
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 172, 85], "curve", 3),
                                        ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
-                                       ("simplest_env.js", [702, 0, 220, 108], "env", 5)):
+                                       ("simplest_env.js", [702, 0, 220, 106], "env", 5)):   # plot 0-84 = Filter
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
         c(brain, 6, d, 0)       # its padlock state
@@ -530,12 +530,12 @@ def build_device():
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     envk = [
-        ("eatt", dial(707, 114, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
-        ("edec", dial(749, 114, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
-        ("esus", dial(791, 114, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
-        ("erel", dial(833, 114, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
-        ("famt", dial(875, 114, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
-        ("pamt", dial(875, 114, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
+        ("eatt", dial(707, 108, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
+        ("edec", dial(749, 108, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
+        ("esus", dial(791, 108, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
+        ("erel", dial(833, 108, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
+        ("famt", dial(875, 108, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(875, 108, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
     for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
         if name in ("famt", "pamt"):
