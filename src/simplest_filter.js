@@ -123,17 +123,6 @@ function paint() {
 	mgraphics.rectangle(0, 0, W, H);
 	mgraphics.fill();
 
-	// grid: 100 Hz, 1 kHz, 10 kHz and 0 dB
-	rgba(C_GRID);
-	mgraphics.set_line_width(1);
-	var marks = [100, 1000, 10000];
-	for (var m = 0; m < marks.length; m++) {
-		var gx = Math.floor(f2x(marks[m], w)) + 0.5;
-		mgraphics.move_to(gx, 0); mgraphics.line_to(gx, h);
-	}
-	var y0 = h * DBMAX / (DBMAX - DBMIN);
-	mgraphics.move_to(0, y0); mgraphics.line_to(w, y0);
-	mgraphics.stroke();
 
 	var N = Math.max(40, Math.round(w)), pts = [];
 	for (var i = 0; i <= N; i++) {

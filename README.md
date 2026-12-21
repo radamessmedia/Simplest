@@ -4,7 +4,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 | Module | What's in it |
 |---|---|
-| **Slicing** (under the waveform) | Region / Beat / Transient selector. One knob area shows only the controls for the current mode: **Slices** (Region), **Division + BPM** (Beat, BPM 0 = auto) or **Sensitivity** (Transient). Plus **Root** |
+| **Slicing** (under the waveform) | Region / Beat / Transient selector. One knob area shows only the controls for the current mode: **Slices** (Region), **Division + BPM** (Beat) or **Sensitivity** (Transient). Plus **Root**. In Beat mode the BPM is **linked to the Live set's tempo** by default. Click the chain button (or type a BPM) to unlink and set your own (0 = guess it from the sample length) |
 | **Grain** (under the waveform) | **Stretch** button (on = granular: pitch and time independent; off = classic repitch), Stretch amount, Speed (bipolar, 0 = freeze), Grain, Spray |
 | **Slice** | Header: padlock, play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), slice number. Then Gate, Choke group, MIDI Note, Pitch, Gain and Pan (each with a padlock underneath, locked by default), **Copy / Paste / Copy to all**, **Randomize all** |
 | **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
@@ -14,10 +14,10 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 **Waveform:**
 - **Drop** a sample anywhere on the waveform.
-- **Mouse wheel** zooms in and out around the mouse (Max 9). Shift+wheel or sideways scrolling moves left and right. **Drag empty space** to scroll. The **− / + / Fit** buttons are in the top right.
+- **Mouse wheel** zooms in and out around the mouse (Max 9). Shift+wheel or sideways scrolling moves left and right. **Drag empty space** to scroll. The **− / + / Fit** buttons sit in the bottom-right corner.
 - **Click** empty space to select a slice.
 - **Slice markers** light up neon green when the mouse is over them, which means a click grabs the marker instead of scrolling. Drag one to move that slice's start. **Double-click** empty space to add a marker, or a marker to delete it.
-- **Master marker (neon green):** the first marker. Slicing begins here, and dragging it re-slices from the new point.
+- **Master marker (neon green):** the first marker. Slicing begins here. While you drag it, green ghost lines show where the new slices will land, and they are applied when you let go.
 - **Start handles (▲ along the bottom edge):** fine-tune where each slice starts playing. Double-click a handle to reset it.
 - **Labels** show each slice's MIDI note (hand-set notes in yellow). Playing slices show a scanning highlight and a playhead.
 

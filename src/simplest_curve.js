@@ -99,16 +99,6 @@ function paint() {
 	mgraphics.fill();
 	var cy = py + ph / 2;
 
-	rgba(C_GRID);
-	mgraphics.set_line_width(1);
-	for (var g = 1; g < 4; g++) {
-		mgraphics.move_to(px + pw * g / 4, py); mgraphics.line_to(px + pw * g / 4, py + ph);
-		mgraphics.move_to(px, py + ph * g / 4); mgraphics.line_to(px + pw, py + ph * g / 4);
-	}
-	mgraphics.stroke();
-	rgba(C_DIAG);
-	mgraphics.move_to(px, py + ph); mgraphics.line_to(px + pw, py);
-	mgraphics.stroke();
 
 	var N = Math.max(32, Math.round(pw)), pts = [];
 	for (var i = 0; i <= N; i++) {

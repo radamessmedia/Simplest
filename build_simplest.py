@@ -270,7 +270,8 @@ INFO = {
     "Sample": "Drop a sample on the waveform to load it.",
     "Slice By": "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits.",
     "Division": "Beat mode: the grid size, from 1 bar down to 1/32.",
-    "Sample BPM": "Beat mode: the sample's tempo. 0 = guess it from the sample length and Live's tempo.",
+    "Sample BPM": "Beat mode: the sample's tempo. While linked (chain button) it follows the Live set's tempo. "
+                  "Unlinked: type your own (0 = guess it from the sample length).",
     "Show Last Played": "When on, the slice controls jump to the last slice you played.",
     "Slices": "Region mode: how many equal slices.",
     "Sensitivity": "Transient mode: higher finds more, quieter hits.",
@@ -308,8 +309,11 @@ INFO = {
     "E PAmt": "This slice's pitch envelope amount in semitones (up to +-48).",
 }
 JSUI_INFO = {
+    "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
+                         "Typing a BPM also turns the link off."),
+    "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
     "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
-             "Double-click: add/delete a marker. Green marker: where slicing starts. Bottom triangles: slice start points."),
+             "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "Click the type name: next curve (Soft, Hard, Fold, Tube, Rectify, Crush). "
               "Drag up/down: Drive. Padlock (bottom left): lock the module."),
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
@@ -486,14 +490,20 @@ def build_device():
     # ---- under the waveform: slicing setup (saved with the set)
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
     sx = spread([62, 52, 44], x0=6, width=164)      # Slice By | knob area | Root
+    # Slice By: a hidden live.tab stores the value (saved with the set); a gapless jsui selector shows it
     smode = tab([sx[0], KNOB_Y, 62, 48], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    p.boxes[-1]["box"]["hidden"] = 1
+    seg = jsui("simplest_seg.js", [sx[0], KNOB_Y, 62, 48], "seg", ["Region", "Beat", "Transient"])
+    c(seg, 0, smode, 0); c(smode, 0, seg, 0)
     nsl = dial(sx[1] + 4, KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(sx[1] + 4, KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     div = menu([sx[1], KNOB_Y + 6, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([sx[1], KNOB_Y + 26, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    bpm = numbox([sx[1], KNOB_Y + 26, 37, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
+    link = jsui("simplest_icon.js", [sx[1] + 38, KNOB_Y + 26, 14, 15], "link", ["link"])   # BPM link (on by default)
+    p.boxes[-1]["box"]["varname"] = "BPMLink"
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
-        if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM"):
+        if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
             b["box"]["hidden"] = 1
     root = dial(sx[2], KNOB_Y, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
@@ -548,7 +558,7 @@ def build_device():
             box = [b["box"] for b in p.boxes if b["box"]["id"] == oid][0]
             box["varname"] = "EFAmt" if name == "famt" else "EPAmt"
             box["hidden"] = 1
-    names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk]
+    names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk] + ["samplebpm"]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
@@ -562,6 +572,9 @@ def build_device():
         to_brain(oid, msg, 1400 + 120 * k, 520)
         ps = p.obj("prepend set", 400 + 60 * (len(per) + 1 + k), 620, w=56)
         c(rt, len(per) + 1 + k, ps, 0); c(ps, 0, oid, 0)
+    ps = p.obj("prepend set", 400 + 60 * (len(per) + 1 + len(envk)), 620, w=56)   # BPM box shows the set's tempo
+    c(rt, len(per) + 1 + len(envk), ps, 0); c(ps, 0, bpm, 0)
+    c(brain, 6, link, 0); c(link, 0, brain, 0)
 
     # ---- SLICE panel buttons
     bx = spread([40, 40, 52])
@@ -606,6 +619,7 @@ if __name__ == "__main__":
     write_amxd(os.path.join(DIST, "Simplest.amxd"), dev)
     json.dump(dev, open(os.path.join(DIST, "Simplest.maxpat"), "w"), indent=1)
     json.dump(build_voice(), open(os.path.join(DIST, "simplest.voice.maxpat"), "w"), indent=1)
-    for f in ("simplest_brain.js", "simplest_view.js", "simplest_curve.js", "simplest_filter.js", "simplest_env.js", "simplest_icon.js"):
-        shutil.copy(os.path.join(SRC, f), os.path.join(DIST, f))
+    for f in sorted(os.listdir(SRC)):          # every script in src/ goes into dist/
+        if f.endswith(".js"):
+            shutil.copy(os.path.join(SRC, f), os.path.join(DIST, f))
     print("built ->", DIST)

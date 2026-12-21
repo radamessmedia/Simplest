@@ -120,10 +120,6 @@ function paint() {
 	rgba(C_PLOT);
 	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
 	mgraphics.fill();
-	rgba(C_GRID);
-	mgraphics.set_line_width(1);
-	for (var g = 1; g < 4; g++) { mgraphics.move_to(r[0], r[1] + r[3] * g / 4); mgraphics.line_to(r[0] + r[2], r[1] + r[3] * g / 4); }
-	mgraphics.stroke();
 
 	var p = points(w, h), col = CURVES[target];
 	mgraphics.move_to(p.x0, p.bot);

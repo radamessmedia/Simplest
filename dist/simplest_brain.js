@@ -85,7 +85,8 @@ var sensVal = 50;
 var beatDiv = 4;      // index into DIVS
 var DIVS = [4, 2, 1, 0.5, 0.25, 0.125];   // beats per slice: 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32
 var DIVNAMES = ["1 bar", "1/2", "1/4", "1/8", "1/16", "1/32"];
-var sampleBpm = 0;    // 0 = auto (guess from length and Live's tempo)
+var sampleBpm = 0;    // 0 = auto (guess from length and Live's tempo); only used when the BPM is unlinked
+var bpmLink = 1;      // 1 = Beat slicing uses the Live set's tempo (default); 0 = use the BPM box
 var liveTempo = 120;
 var followOn = 0;
 var starts = [], ends = [];
@@ -137,14 +138,44 @@ function slicemode(v) { smode = clampi(Math.round(v), 0, 2); showSliceControls()
 
 // only the controls the current slicing mode uses are visible (they share one spot)
 function showSliceControls() {
-	var vis = { "Slices": smode === 0, "Division": smode === 1, "SampleBPM": smode === 1, "Sensitivity": smode === 2 };
+	var vis = { "Slices": smode === 0, "Division": smode === 1, "SampleBPM": smode === 1, "BPMLink": smode === 1,
+	            "Sensitivity": smode === 2 };
 	for (var k in vis) outlet(7, "script", vis[k] ? "show" : "hide", k);
 }
 function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) userRebuild(); }
 function sens(v) { sensVal = v; if (smode === 2) userRebuild(); }
 function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) userRebuild(); }
-function samplebpm(v) { sampleBpm = Math.max(0, v); if (smode === 1) userRebuild(); }
-function tempo(v) { if (v > 0) { liveTempo = v; if (smode === 1 && sampleBpm <= 0 && !edited) rebuild(); } }
+function samplebpm(v) {
+	// typing a BPM while linked means "I want my own BPM": unlink (ignored while a set is loading)
+	if (ready && bpmLink && Math.abs(v - liveTempo) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); notifyclients(); }
+	sampleBpm = Math.max(0, v);
+	if (smode === 1 && !bpmLink) userRebuild();
+}
+function tempo(v) {
+	if (v <= 0) return;
+	liveTempo = v;
+	if (bpmLink) outlet(0, "samplebpm", Math.round(v * 10) / 10);    // the BPM box shows the set's tempo
+	if (smode === 1 && (bpmLink || sampleBpm <= 0) && !edited) rebuild();
+}
+// bpmlink 0/1 (from the link button)
+function bpmlink(v) {
+	bpmLink = v ? 1 : 0;
+	outlet(6, "linkstate", bpmLink);
+	if (bpmLink) outlet(0, "samplebpm", Math.round(liveTempo * 10) / 10);
+	else if (sampleBpm > 0) outlet(0, "samplebpm", sampleBpm);
+	notifyclients();
+	if (smode === 1) userRebuild();
+}
+
+// masterpreview <frame>: where the slices would go for this master position (nothing is changed)
+function masterpreview(f) {
+	if (frames <= 0) return;
+	var saved = masterStart;
+	masterStart = clampi(Math.round(f), 0, Math.max(0, frames - 64));
+	var st = computeStarts();
+	masterStart = saved;
+	outlet(1, ["preview"].concat(st));
+}
 
 // master marker (dragged in the view): slicing begins here
 function masterstart(f) {
@@ -258,6 +289,7 @@ function regionStarts() {
 }
 
 function currentBpm() {
+	if (bpmLink) return liveTempo;
 	if (sampleBpm > 0) return sampleBpm;
 	var lenSec = (frames - masterStart) / bufSR;
 	if (lenSec <= 0) return 120;
@@ -589,6 +621,7 @@ function lock(group, v) {
 
 function sendIcons() {
 	for (var gname in locks) outlet(6, "lockstate", gname, locks[gname]);
+	outlet(6, "linkstate", bpmLink);
 	outlet(6, "modestate", P[sel * NP + 3]);
 }
 
@@ -716,7 +749,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [7, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk);
+	var out = [8, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [1, bpmLink]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -725,7 +758,7 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 7)) {
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 8)) {
 		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : NP);   // params per slice in older versions (same order)
 		var n = Math.round(a[1]);
 		var k = 2;
@@ -749,6 +782,11 @@ function setvalueof() {
 				else locks[keys[li]] = on;
 			}
 			k += 1 + nl;
+		}
+		if (a[0] >= 8) {                      // flags: BPM link
+			var nf = Math.round(a[k + 2]);
+			if (nf >= 1) bpmLink = a[k + 3] ? 1 : 0;
+			k += 1 + nf;
 		}
 		var ed = a[k + 2];
 		if (fr > 0) {

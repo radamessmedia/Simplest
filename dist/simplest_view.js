@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.20";
+var VERSION = "0.21";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -45,6 +45,7 @@ var zoom = 1, viewStart = 0;
 var heads = [];
 var drag = null;         // {kind: "marker"|"master"|"start"|"pan"|"button", ...}
 var selfSelect = false;
+var pvStarts = null;     // slice positions while the master marker is being dragged
 var hover = null;        // {kind: "marker"|"start", i} under the mouse (not dragging)  // the view asked for this selection: don't move the view
 
 // smooth zoom target
@@ -67,8 +68,10 @@ var C_DIM      = [0.0, 0.0, 0.0, 0.45];    // before the master marker / skipped
 var C_TEXT     = [0.80, 0.82, 1.00, 0.75];
 var C_CUSTOM   = [1.00, 0.85, 0.45, 0.9];  // label colour for hand-mapped notes
 var C_CENTER   = [0.62, 0.65, 0.96, 0.15];
-var C_BTN      = [0.62, 0.65, 0.96, 0.18];
-var C_BTN_TXT  = [0.85, 0.87, 1.00, 0.9];
+var C_BTN      = [0.24, 0.25, 0.35, 1];    // zoom buttons: fully opaque
+var C_BTN_TXT  = [0.88, 0.90, 1.00, 1];
+var C_BAR      = [0.62, 0.65, 0.96, 0.18];    // overview bar background
+var C_PREVIEW  = [0.22, 1.00, 0.08, 0.55];    // where the slices will land while you drag the master marker
 
 var NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 function noteName(n) { return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2); }   // Live: 60 = C3
@@ -100,6 +103,8 @@ function slices() {
 	mgraphics.redraw();
 }
 
+// "preview s1 s2 ...": where the slices would go for the master position being dragged
+function preview() { pvStarts = arrayfromargs(arguments); mgraphics.redraw(); }
 // "offsets o1 o2 ...": per-slice start offsets in frames
 function offsets() { offs = arrayfromargs(arguments); mgraphics.redraw(); }
 
@@ -331,11 +336,10 @@ function paintWave(w, h) {
 	}
 }
 
-// zoom buttons: [label, x, y, w, h] in the bottom-right corner, just above the start-handle strip
-// (keeps the top free for the MIDI note names)
+// zoom buttons: [label, x, y, w, h], snapped flush into the bottom-right corner
 function buttons(w) {
-	var y = mgraphics.size[1] - HANDLE_ZONE - 15;
-	return [["−", w - 66, y, 16, 13], ["+", w - 48, y, 16, 13], ["Fit", w - 30, y, 26, 13]];
+	var h = mgraphics.size[1], bh = 14;
+	return [["−", w - 62, h - bh, 18, bh], ["+", w - 44, h - bh, 18, bh], ["Fit", w - 26, h - bh, 26, bh]];
 }
 
 function paint() {
@@ -412,6 +416,7 @@ function paint() {
 		var sx = Math.floor(f2x(shown[i], w)) + 0.5;
 		var nextX = f2x(i + 1 < n ? shown[i + 1] : frames, w);
 		if (nextX < 0 || sx > w + 1) continue;
+		if (i > 0 && pvStarts && drag && drag.kind === "master") continue;   // showing the preview instead
 		var hov = (hover && hover.kind === "marker" && hover.i === i);
 		var hot = (i === sel || hov || (drag && drag.i === i));
 		var label = i < notes.length ? noteName(notes[i]) : String(i + 1);
@@ -451,6 +456,19 @@ function paint() {
 		}
 	}
 
+	// master drag: ghost lines where the new slices will be
+	if (pvStarts && drag && drag.kind === "master") {
+		rgba(C_PREVIEW);
+		mgraphics.set_line_width(1);
+		for (var pv = 1; pv < pvStarts.length; pv++) {
+			var gx2 = Math.floor(f2x(pvStarts[pv], w)) + 0.5;
+			if (gx2 < 0 || gx2 > w) continue;
+			mgraphics.move_to(gx2, 0);
+			mgraphics.line_to(gx2, h - HANDLE_ZONE);
+		}
+		mgraphics.stroke();
+	}
+
 	// start handles (bottom edge)
 	for (var s = 0; s < n; s++) {
 		var hx2 = Math.floor(f2x(shown[s] + shownOff[s], w)) + 0.5;
@@ -484,7 +502,7 @@ function paint() {
 
 	// overview bar
 	if (zoom > 1.001) {
-		rgba(C_BTN);
+		rgba(C_BAR);
 		mgraphics.rectangle(0, h - 2, w, 2);
 		mgraphics.fill();
 		rgba(C_OUTLINE);
@@ -498,7 +516,10 @@ function paint() {
 	for (var bi = 0; bi < bs.length; bi++) {
 		var bb = bs[bi];
 		rgba(C_BTN);
-		mgraphics.rectangle_rounded(bb[1], bb[2], bb[3], bb[4], 3, 3);
+		mgraphics.rectangle(bb[1], bb[2], bb[3], bb[4]);
+		mgraphics.fill();
+		mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1);      // thin dividers between the buttons
+		mgraphics.rectangle(bb[1], bb[2], 1, bb[4]);
 		mgraphics.fill();
 		rgba(C_BTN_TXT);
 		var bw = mgraphics.text_measure(bb[0])[0];
@@ -608,6 +629,8 @@ function ondrag(x, y, button) {
 		if (up && drag.moved) outlet(0, "move", drag.i, drag.f);
 	} else if (drag.kind === "master") {
 		drag.f = clamp(Math.round(x2f(x, w)), 0, Math.max(0, frames - 64));
+		if (!up && drag.moved) outlet(0, "masterpreview", drag.f);     // instant feedback
+		if (up) pvStarts = null;
 		if (up && drag.moved) outlet(0, "masterstart", drag.f);
 	} else if (drag.kind === "start") {
 		drag.f = clamp(Math.round(x2f(x, w)), starts[drag.i], sliceEnd(drag.i) - 64);
