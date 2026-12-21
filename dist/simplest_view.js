@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.15";
+var VERSION = "0.16";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -507,12 +507,7 @@ function paint() {
 	border(w, h);
 }
 
-function border(w, h) {
-	rgba(C_BORDER);
-	mgraphics.set_line_width(1);
-	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 6, 6);
-	mgraphics.stroke();
-}
+function border(w, h) { }   // no outline: modules are separated by space, not lines
 
 // ---------------------------------------------------------------- mouse
 

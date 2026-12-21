@@ -257,7 +257,7 @@ INFO = {
     "Voices": "Poly plays up to 8 slices at once. Mono lets only one sound at a time.",
     "Volume": "Output volume.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
-    "S Algo": "Repitch: pitch changes speed (classic sampler). Stretch: granular, so pitch and time are independent.",
+    "S Algo": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed.",
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
@@ -317,7 +317,7 @@ def build_device():
 
     def panel(rect, title, tx=4):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
-              bgcolor=PANEL_BG, rounded=6, border=1, bordercolor=[0.62, 0.65, 0.96, 0.25])
+              bgcolor=PANEL_BG, rounded=6, border=0)     # no outlines: modules are separated by space
         if title:
             p.comment(title, [rect[0] + tx, rect[1] + 1, 60, 16], pres=[rect[0] + tx, rect[1] + 1, 60, 16],
                       fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
@@ -326,9 +326,9 @@ def build_device():
         return p.live(maxclass, [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, ins, outs,
                       otypes, info=INFO.get(ln), **kw)
 
-    def dial(px, py, ln, sn, dw=44, **kw):
+    def dial(px, py, ln, sn, dw=44, dh=48, **kw):
         ex = dict(tint); ex.update(kw.pop("extra", {}) or {})
-        return L("live.dial", [px, py, dw, 48], ln, sn, 1, 2, ["", "float"], extra=ex, **kw)
+        return L("live.dial", [px, py, dw, dh], ln, sn, 1, 2, ["", "float"], extra=ex, **kw)
 
     def tab(pres, ln, sn, enum, lines=1, **kw):
         ex = {"num_lines_patching": lines, "num_lines_presentation": lines}
@@ -363,8 +363,8 @@ def build_device():
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
     panel([4, 100, 172, 65], "")
-    panel([180, 100, 196, 65], "GRAIN", tx=18)
-    panel([380, 4, 150, 161], "SLICE", tx=18)
+    panel([180, 100, 196, 65], "")         # GRAIN (no title: the Stretch button sits up there)
+    panel([380, 4, 150, 161], "")          # SLICE (header row: lock, play modes, slice number)
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
     panel([708, 4, 216, 161], "")          # ENV: display on top, knobs below
     panel([928, 4, 58, 161], "")           # OUT (no title: Poly sits at the top)
@@ -425,10 +425,10 @@ def build_device():
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
-    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [180, 152, 13, 13])):
+    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [182, 150, 13, 13])):
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
-    for m, x in ((0, 386), (1, 408), (2, 430)):
-        icons.append(jsui("simplest_icon.js", [x, 22, 20, 16], "mode%d" % m, ["mode", m]))
+    for m, x in ((0, 402), (1, 422), (2, 442)):     # play modes, in the header row next to the slice number
+        icons.append(jsui("simplest_icon.js", [x, 5, 18, 15], "mode%d" % m, ["mode", m]))
     for ic in icons:
         c(brain, 6, ic, 0); c(ic, 0, brain, 0)
 
@@ -483,20 +483,20 @@ def build_device():
                       units="Slice %d", invisible=H)
     per = [
         # SLICE panel (mode icons at 386-450)
-        ("algo", text([454, 22, 70, 16], "S Algo", "Algo", "Repitch", 1, texton="Stretch", invisible=H)),
-        ("gate", text([386, 42, 36, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
-        ("choke", menu([426, 42, 58, 15], "S Choke", "Choke",
+        ("gate", text([386, 24, 36, 15], "S Gate", "Gate", "Gate", 1, invisible=H)),
+        ("choke", menu([426, 24, 58, 15], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
-        ("note", numbox([488, 42, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
-        ("pitch", dial(386, 62, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
-        ("gain", dial(432, 62, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
-        ("pan", dial(478, 62, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("note", numbox([488, 24, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
+        ("pitch", dial(386, 44, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
+        ("gain", dial(432, 44, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
+        ("pan", dial(478, 44, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("stretch", dial(185, 108, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("algo", text([198, 106, 44, 14], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
+        ("stretch", dial(198, 120, "S Stretch", "Stretch", extra={"showname": 0}, dh=36, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(231, 108, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(277, 108, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(323, 108, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(242, 108, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(286, 108, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(330, 108, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
     ]
     direct = ()           # actions, not stored slice values
@@ -532,19 +532,19 @@ def build_device():
 
     # ---- SLICE panel buttons
     for k, (oid, msgtxt) in enumerate((
-            (text([386, 114, 36, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
-            (text([426, 114, 38, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
-            (text([468, 114, 56, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
+            (text([386, 112, 36, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
+            (text([426, 112, 38, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
+            (text([468, 112, 56, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
              "copyall"),
-            (text([386, 136, 138, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
+            (text([386, 132, 138, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
                   invisible=H), "randomizeall"))):
         tb = p.obj("t b", 1300, 640 + 30 * k, outs=1, otypes=["bang"])
         mm = p.msg(msgtxt, 1340, 640 + 30 * k)
         c(oid, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
 
     # small padlocks on Pitch, Gain and Pan (locked by default)
-    for grp, x in (("pitch", 419), ("gain", 465), ("pan", 511)):
-        ic = jsui("simplest_icon.js", [x, 63, 11, 11], "lock" + grp, ["lock", grp])
+    for grp, x in (("pitch", 402), ("gain", 448), ("pan", 494)):     # centred under each knob
+        ic = jsui("simplest_icon.js", [x, 93, 12, 12], "lock" + grp, ["lock", grp])
         c(brain, 6, ic, 0); c(ic, 0, brain, 0)
 
     params = dict(p.params)

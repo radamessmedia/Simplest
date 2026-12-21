@@ -180,10 +180,6 @@ function paint() {
 	mgraphics.show_text(lab);
 
 	drawLock(h);
-	rgba(C_BORDER);
-	mgraphics.set_line_width(1);
-	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 6, 6);
-	mgraphics.stroke();
 }
 
 function typeRect() { return [4, 3, 58, 13]; }

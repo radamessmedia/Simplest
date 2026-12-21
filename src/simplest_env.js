@@ -1,6 +1,6 @@
 // Simplest envelope display: the selected slice's ADSR for the amp, the filter or the pitch.
 //
-//   AMP / FILTER / PITCH button (top left)   switch which envelope you edit
+//   AMP / FILTER / PITCH buttons (top)       choose which envelope you edit
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
 //   drag the end point               Release (left/right)
@@ -83,7 +83,12 @@ function env(t, a, d, s, r) {
 }
 
 // layout
-function btnRect() { return [4, 3, 54, 14]; }
+// three equal buttons spread across the top
+function btnRects(w) {
+	var gap = 4, bw = (w - 8 - 2 * gap) / 3, out = [];
+	for (var i = 0; i < 3; i++) out.push([4 + i * (bw + gap), 3, bw, 15]);
+	return out;
+}
 function plotRect(w, h) { return [4, 24, w - 8, h - 28]; }      // margin under the button
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
@@ -141,16 +146,19 @@ function paint() {
 	for (var i = 0; i < dots.length; i++) { mgraphics.ellipse(dots[i][0] - 3, dots[i][1] - 3, 6, 6); mgraphics.fill(); }
 
 	mgraphics.select_font_face("Arial");
-	// AMP / FILTER button
-	var b = btnRect();
-	rgba(col);
-	mgraphics.rectangle_rounded(b[0], b[1], b[2], b[3], 3, 3);
-	mgraphics.fill();
+	// AMP / FILTER / PITCH buttons
 	mgraphics.set_font_size(8.5);
-	rgba([0.08, 0.08, 0.1, 1]);
-	var bl = NAMES[target], bw = mgraphics.text_measure(bl)[0];
-	mgraphics.move_to(b[0] + (b[2] - bw) / 2, b[1] + 10);
-	mgraphics.show_text(bl);
+	var bs = btnRects(w);
+	for (var k = 0; k < 3; k++) {
+		var r2 = bs[k], on = (k === target);
+		if (on) rgba(CURVES[k]); else mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.14);
+		mgraphics.rectangle_rounded(r2[0], r2[1], r2[2], r2[3], 3, 3);
+		mgraphics.fill();
+		if (on) mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1); else rgba(C_TEXT);
+		var tw2 = mgraphics.text_measure(NAMES[k])[0];
+		mgraphics.move_to(r2[0] + (r2[2] - tw2) / 2, r2[1] + 10.5);
+		mgraphics.show_text(NAMES[k]);
+	}
 	drawLock(h);
 }
 
@@ -158,13 +166,16 @@ function onclick(x, y) {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	drag = null;
 	if (clickLock(x, y, h)) return;
-	if (inRect(x, y, btnRect())) {
-		target = (target + 1) % 3;
-		LOCKGROUP = LOCKS[target];
-		locked = lockOn[LOCKGROUP];
-		outlet(0, "envtarget", target);
-		mgraphics.redraw();
-		return;
+	var bs = btnRects(w);
+	for (var k = 0; k < 3; k++) {
+		if (inRect(x, y, bs[k])) {
+			target = k;
+			LOCKGROUP = LOCKS[target];
+			locked = lockOn[LOCKGROUP];
+			outlet(0, "envtarget", target);
+			mgraphics.redraw();
+			return;
+		}
 	}
 	if (!inRect(x, y, plotRect(w, h))) return;
 	var p = points(w, h);

@@ -5,11 +5,11 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | Module | What's in it |
 |---|---|
 | **Slicing** (under the waveform) | Region / Beat / Transient selector. One knob area shows only the controls for the current mode: **Slices** (Region), **Division + BPM** (Beat, BPM 0 = auto) or **Sensitivity** (Transient). Plus **Root** |
-| **Grain** (under the waveform, Stretch mode) | Stretch, Speed (bipolar, 0 = freeze), Grain, Spray |
-| **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch, Gate, Choke group, MIDI Note, Pitch, Gain and Pan (each with its own small padlock, locked by default), **Copy / Paste / Copy to all**, **Randomize all** |
+| **Grain** (under the waveform) | **Stretch** button (on = granular: pitch and time independent; off = classic repitch), Stretch amount, Speed (bipolar, 0 = freeze), Grain, Spray |
+| **Slice** | Header: padlock, play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), slice number. Then Gate, Choke group, MIDI Note, Pitch, Gain and Pan (each with a padlock underneath, locked by default), **Copy / Paste / Copy to all**, **Randomize all** |
 | **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
 | **Dist** | Just the curve and a type button: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush) and drag up/down for Drive. Padlock in the bottom-left corner |
-| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. One button cycles **AMP → FILTER (neon green) → PITCH (pink)**. Drag the points or use the knobs: Attack, Decay, Sustain, Release, plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
+| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. Three buttons across the top pick **AMP**, **FILTER** (neon green) or **PITCH** (pink). Drag the points or use the knobs: Attack, Decay, Sustain, Release, plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
@@ -21,7 +21,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - **Start handles (▲ along the bottom edge):** fine-tune where each slice starts playing. Double-click a handle to reset it.
 - **Labels** show each slice's MIDI note (hand-set notes in yellow). Playing slices show a scanning highlight and a playhead.
 
-**Locks:** a locked part is skipped by **Copy/Paste**, **Copy to all** and **Randomize all**. The **Slice** padlock covers play mode, Gate and Repitch/Stretch. **Pitch, Gain and Pan** each have their own padlock and are locked by default. Grain, Filter and Dist have one padlock each, and each envelope has its own. Choke, MIDI notes and start handles are never copied or randomized. Locks are saved with the set.
+**Locks:** a locked part is skipped by **Copy/Paste**, **Copy to all** and **Randomize all**. The **Slice** padlock covers play mode, Gate and the Stretch button. **Pitch, Gain and Pan** each have their own padlock and are locked by default. Grain, Filter and Dist have one padlock each, and each envelope has its own. Choke, MIDI notes and start handles are never copied or randomized. Locks are saved with the set.
 
 **Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
 
