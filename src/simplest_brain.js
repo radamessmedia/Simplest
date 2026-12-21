@@ -14,17 +14,19 @@ setoutletassist(5, "to envelope display");
 setoutletassist(6, "to icon buttons (locks, play mode)");
 setoutletassist(7, "to thispatcher: show/hide the slicing controls");
 
-var NP = 21;          // params per slice (must match the gen~ voice)
+var NP = 30;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
              "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note",
-             "dshape", "dbias", "dmix"];
+             "dshape", "dbias", "dmix",
+             "attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 0, 0, 0, 0, DJ, DJ_CENTRE,
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
-             30, 0, 100];
+             30, 0, 100,
+             1, 300, 1, 60, 1, 300, 0, 200, 0];   // envelopes (per slice): ms, sustain 0-1, famt in %
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -46,21 +48,21 @@ var COPYSETS = [
 ];        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
-var GLOB = { root: 36, attack: 1, release: 60, mono: 0, decay: 300, sustain: 1,
-             fattack: 1, fdecay: 300, fsustain: 0, frelease: 200, famt: 0 };
+var GLOB = { root: 36, mono: 0 };
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var envTarget = 0;    // envelope display: 0 = amp, 1 = filter
 
 // Module locks: a locked module is skipped by Copy all / Reset / Reset all / Randomize all.
 var LOCKGROUPS = {
 	play:   ["mode", "algo", "gate", "pitch", "gain", "pan", "choke", "soffset"],
+	env:    ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"],
 	grain:  ["stretch", "speed", "grain", "spray"],
 	filter: ["ftype", "cutoff", "res"],
 	dist:   ["dtype", "drive", "dshape", "dbias", "dmix"]
 };
 var locks = { play: 0, grain: 0, filter: 0, dist: 0, env: 0 };   // env lock: Reset all / Randomize all skip the envelopes
 var LOCKKEYS = ["play", "grain", "filter", "dist", "env"];
-var ENV_DEF = { attack: 1, decay: 300, sustain: 1, release: 60, fattack: 1, fdecay: 300, fsustain: 0, frelease: 200, famt: 0 };
+
 
 var smpBuf = null, slcBuf = null, prmBuf = null;
 var sel = 0;
@@ -372,8 +374,7 @@ function writeSlices() {
 
 function writeGlobals() {
 	if (!prmBuf) return;
-	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, GLOB.attack, GLOB.release, GLOB.mono,
-	                   GLOB.decay, GLOB.sustain, GLOB.fattack, GLOB.fdecay, GLOB.fsustain, GLOB.frelease, GLOB.famt]);
+	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, 0, 0, GLOB.mono]);
 }
 
 function writeAllParams() {
@@ -405,6 +406,7 @@ function pushUI() {
 	sendCurve();
 	sendFilter();
 	sendIcons();
+	sendEnv();
 }
 
 // p <name> <value>: per-slice control changed
@@ -424,6 +426,7 @@ function p(name, v) {
 	if (name === "mode") outlet(6, "modestate", v);
 	if (CURVE.indexOf(name) >= 0) sendCurve();
 	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
+	if (LOCKGROUPS.env.indexOf(name) >= 0) sendEnv();
 	notifyclients();
 }
 
@@ -439,15 +442,19 @@ function sendFilter() {
 }
 
 // envelope display: "env target attack decay sustain release amount"
+// envelope display + knobs show the SELECTED slice's envelopes
+function ev(key) { return P[sel * NP + NAMES.indexOf(key)]; }
+
 function sendEnv() {
-	outlet(0, "famt", Math.round(GLOB.famt * 1000) / 10);   // keep the Amt knob in step (percent)
-	var pre = envTarget ? "f" : "";                           // the A/D/S/R knobs show the selected envelope
-	outlet(0, "eatt", GLOB[pre + "attack"]);
-	outlet(0, "edec", GLOB[pre + "decay"]);
-	outlet(0, "esus", Math.round(GLOB[pre + "sustain"] * 1000) / 10);
-	outlet(0, "erel", GLOB[pre + "release"]);
-	if (envTarget) outlet(5, "env", 1, GLOB.fattack, GLOB.fdecay, GLOB.fsustain, GLOB.frelease, GLOB.famt);
-	else outlet(5, "env", 0, GLOB.attack, GLOB.decay, GLOB.sustain, GLOB.release, GLOB.famt);
+	outlet(0, "famt", ev("famt"));                            // Amt knob (percent)
+	var pre = envTarget ? "f" : "";                           // the A/D/S/R knobs show the chosen envelope
+	outlet(0, "eatt", ev(pre + "attack"));
+	outlet(0, "edec", ev(pre + "decay"));
+	outlet(0, "esus", Math.round(ev(pre + "sustain") * 1000) / 10);
+	outlet(0, "erel", ev(pre + "release"));
+	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"),
+	       ev("famt") / 100);
+	outlet(6, "lockstate", "env", locks.env);
 }
 
 function envtarget(v) { envTarget = v ? 1 : 0; sendEnv(); }
@@ -455,14 +462,12 @@ function envtarget(v) { envTarget = v ? 1 : 0; sendEnv(); }
 // esetpct <stage> <percent>: from the Sustain knob
 function esetpct(stage, v) { eset(stage, v / 100); }
 
-// eset <stage> <value> from the envelope display: stage = attack|decay|sustain|release
+// eset <stage> <value> from the display or the knobs: stage = attack|decay|sustain|release
 function eset(stage, v) {
 	var key = (envTarget ? "f" : "") + stage;
-	if (!GLOB.hasOwnProperty(key)) return;
-	GLOB[key] = v;
-	writeGlobals();
+	if (NAMES.indexOf(key) < 0) return;
+	p(key, v);
 	sendEnv();
-	notifyclients();
 }
 
 function sendCurve() {
@@ -501,12 +506,10 @@ function resetmenu(k) {
 // g <name> <value>: global control changed
 function g(name, v) {
 	if (!GLOB.hasOwnProperty(name)) return;
-	if (name === "famt") { v = v / 100; sendEnv(); }
 	GLOB[name] = v;
 	writeGlobals();
 	if (name === "mono") sendInfo();
 	if (name === "root") { sendMap(); pushUI(); }
-	if (name === "famt") { notifyclients(); sendEnv(); }
 }
 
 // select n (1-based)
@@ -599,25 +602,19 @@ var RANDOM = {
 	drive:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(10, 70)); },
 	dshape:  function () { return 30; },     // Shape / Bias / Mix have no controls: keep them neutral
 	dbias:   function () { return 0; },
-	dmix:    function () { return 100; }
+	dmix:    function () { return 100; },
+	attack:  function () { return Math.round(Math.exp(rnd(Math.log(0.5), Math.log(40))) * 10) / 10; },
+	decay:   function () { return Math.round(rnd(50, 1500)); },
+	sustain: function () { return Math.random() < 0.5 ? 1 : Math.round(rnd(0, 100)) / 100; },
+	release: function () { return Math.round(rnd(20, 1200)); },
+	fattack: function () { return Math.round(Math.exp(rnd(Math.log(0.5), Math.log(200))) * 10) / 10; },
+	fdecay:  function () { return Math.round(rnd(50, 2000)); },
+	fsustain: function () { return Math.round(rnd(0, 100)) / 100; },
+	frelease: function () { return Math.round(rnd(20, 1500)); },
+	famt:    function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-50, 80)); }
 };
 
-function randomizeEnv() {
-	GLOB.attack = Math.round(Math.exp(rnd(Math.log(0.5), Math.log(40))) * 10) / 10;
-	GLOB.decay = Math.round(rnd(50, 1500));
-	GLOB.sustain = Math.random() < 0.5 ? 1 : Math.round(rnd(0, 100)) / 100;
-	GLOB.release = Math.round(rnd(20, 1200));
-	GLOB.fattack = Math.round(Math.exp(rnd(Math.log(0.5), Math.log(200))) * 10) / 10;
-	GLOB.fdecay = Math.round(rnd(50, 2000));
-	GLOB.fsustain = Math.round(rnd(0, 100)) / 100;
-	GLOB.frelease = Math.round(rnd(20, 1500));
-	GLOB.famt = Math.random() < 0.5 ? 0 : Math.round(rnd(-50, 80)) / 100;
-	writeGlobals();
-	sendEnv();
-}
-
 function randomizeall() {
-	if (!locks.env) randomizeEnv();
 	for (var gname in LOCKGROUPS) {
 		if (locks[gname]) continue;
 		var names = LOCKGROUPS[gname];
@@ -653,7 +650,6 @@ function resetslice() {
 }
 
 function resetall() {
-	if (!locks.env) { for (var ek in ENV_DEF) GLOB[ek] = ENV_DEF[ek]; writeGlobals(); sendEnv(); }
 	var idx = unlockedIndices(true);
 	for (var s = 0; s < MAXS; s++) for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = DEF[idx[q]];
 	writeAllParams();
@@ -680,11 +676,9 @@ function getvalueof() {
 			if (Math.abs(v - DEF[i]) > 1e-6) trip.push(s, i, v);
 		}
 	}
-	var env = [];
-	for (var e = 0; e < ENVKEYS.length; e++) env.push(GLOB[ENVKEYS[e]]);
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [5, trip.length / 3].concat(trip, [frames, masterStart, env.length], env, [lk.length], lk);
+	var out = [6, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -693,17 +687,20 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 5)) {
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 6)) {
+		var oldNP = a[0] <= 5 ? 21 : NP;   // older sets had 21 params per slice: same order, envelopes were global
 		var n = Math.round(a[1]);
 		var k = 2;
-		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) setP(a[k], a[k + 1], a[k + 2]);
+		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) if (a[k + 1] < oldNP) setP(a[k], a[k + 1], a[k + 2]);
 		var fr = a[k], ms = a[k + 1] || 0;
-		if (a[0] >= 4) {                      // envelope globals
+		if (a[0] >= 4) {                      // envelope block (older sets only): apply to every slice
 			var ne = Math.round(a[k + 2]);
-			for (var e = 0; e < ne && e < ENVKEYS.length; e++) GLOB[ENVKEYS[e]] = a[k + 3 + e];
+			for (var e = 0; e < ne && e < ENVKEYS.length; e++) {
+				var ei = NAMES.indexOf(ENVKEYS[e]), val = a[k + 3 + e];
+				if (ENVKEYS[e] === "famt") val = val * 100;      // was a fraction, now percent
+				for (var sl = 0; sl < MAXS; sl++) P[sl * NP + ei] = val;
+			}
 			k += 1 + ne;
-			writeGlobals();
-			sendEnv();
 		}
 		if (a[0] >= 5) {                      // module locks
 			var nl = Math.round(a[k + 2]);

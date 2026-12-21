@@ -9,7 +9,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, Randomize all, Copy all / Reset / Reset all |
 | **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
 | **Dist** | Just the curve and a type button: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush) and drag up/down for Drive. Padlock in the bottom-left corner |
-| **Env** | ADSR display (the filter envelope is drawn in neon green) with one **AMP / FILTER** button. Drag the points, or use the knobs below: **Attack, Decay, Sustain, Release** (for the envelope shown) and **Flt Amt** (filter envelope depth, ±6 octaves). Padlock (bottom left) keeps Reset all and Randomize all away from the envelopes |
+| **Env** (per slice) | Each slice has its own amp and filter envelopes. ADSR display (the filter envelope is drawn in neon green) with one **AMP / FILTER** button. Drag the points, or use the knobs below: **Attack, Decay, Sustain, Release** (for the envelope shown) and **Flt Amt** (filter envelope depth, ±6 octaves). Its padlock keeps Copy all, Reset and Randomize all away from the envelopes |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
@@ -46,7 +46,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 
-Buffer layout: `---params` holds 21 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset, note, dist shape, dist bias, dist mix), and the globals start at index 2688 (sample rate, slice count, root, amp attack, amp release, mono, amp decay, amp sustain, filter A/D/S/R, filter env amount). poly~ receives *slice numbers* as its note numbers. The [coll] in front of it translates incoming MIDI notes into slice numbers. `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
+Buffer layout: `---params` holds 30 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset, note, dist shape, dist bias, dist mix, amp A/D/S/R, filter A/D/S/R, filter env amount), and the globals start at index 3840 (sample rate, slice count, root, -, -, mono). poly~ receives *slice numbers* as its note numbers. The [coll] in front of it translates incoming MIDI notes into slice numbers. `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
 
 ## Known limits / ideas for next steps
 - The per-slice controls can't be automated in Live, because they only show the selected slice.

@@ -673,7 +673,7 @@
       "float",
       "bang"
      ],
-     "text": "buffer~ ---params 100 1"
+     "text": "buffer~ ---params 200 1"
     }
    },
    {
@@ -935,7 +935,7 @@
      ],
      "filename": "simplest_env.js",
      "parameter_enable": 0,
-     "annotation": "AMP/FILTER button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay/Sustain, Release. Padlock (bottom left): Reset all / Randomize all leave the envelopes alone.",
+     "annotation": "AMP/FILTER button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay/Sustain, Release, for the selected slice. Padlock (bottom left): Copy all / Reset / Randomize all skip the envelopes.",
      "annotation_name": "Envelope"
     }
    },
@@ -2642,7 +2642,7 @@
        "parameter_exponent": 4.0
       }
      },
-     "annotation": "Envelope attack. Edits the envelope shown above (AMP or FILTER).",
+     "annotation": "This slice's envelope attack (the envelope shown above: AMP or FILTER).",
      "annotation_name": "Attack",
      "activedialcolor": [
       0.62,
@@ -2696,7 +2696,7 @@
        "parameter_exponent": 3.0
       }
      },
-     "annotation": "Envelope decay. Edits the envelope shown above (AMP or FILTER).",
+     "annotation": "This slice's envelope decay (the envelope shown above: AMP or FILTER).",
      "annotation_name": "Decay",
      "activedialcolor": [
       0.62,
@@ -2749,7 +2749,7 @@
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "Envelope sustain level. Edits the envelope shown above (AMP or FILTER).",
+     "annotation": "This slice's envelope sustain level (the envelope shown above: AMP or FILTER).",
      "annotation_name": "Sustain",
      "activedialcolor": [
       0.62,
@@ -2803,7 +2803,7 @@
        "parameter_exponent": 3.0
       }
      },
-     "annotation": "Envelope release. Edits the envelope shown above (AMP or FILTER).",
+     "annotation": "This slice's envelope release (the envelope shown above: AMP or FILTER).",
      "annotation_name": "Release",
      "activedialcolor": [
       0.62,
@@ -2856,7 +2856,7 @@
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "Filter envelope amount: how far the filter envelope moves the cutoff (up to +-6 octaves).",
+     "annotation": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
      "annotation_name": "Flt Amt",
      "activedialcolor": [
       0.62,
@@ -3535,7 +3535,7 @@
      "outlettype": [
       ""
      ],
-     "text": "prepend g famt"
+     "text": "prepend p famt"
     }
    },
    {

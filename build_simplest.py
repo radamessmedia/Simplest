@@ -279,11 +279,11 @@ INFO = {
     "B Reset": "Reset this slice. Locked modules are skipped.",
     "B ResetAll": "Reset every slice. Locked modules are skipped.",
     "B Random": "Randomize every slice. Locked modules are skipped.",
-    "E Attack": "Envelope attack. Edits the envelope shown above (AMP or FILTER).",
-    "E Decay": "Envelope decay. Edits the envelope shown above (AMP or FILTER).",
-    "E Sustain": "Envelope sustain level. Edits the envelope shown above (AMP or FILTER).",
-    "E Release": "Envelope release. Edits the envelope shown above (AMP or FILTER).",
-    "E Amt": "Filter envelope amount: how far the filter envelope moves the cutoff (up to +-6 octaves).",
+    "E Attack": "This slice's envelope attack (the envelope shown above: AMP or FILTER).",
+    "E Decay": "This slice's envelope decay (the envelope shown above: AMP or FILTER).",
+    "E Sustain": "This slice's envelope sustain level (the envelope shown above: AMP or FILTER).",
+    "E Release": "This slice's envelope release (the envelope shown above: AMP or FILTER).",
+    "E Amt": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
 }
 JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
@@ -294,7 +294,7 @@ JSUI_INFO = {
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP/FILTER button: choose the envelope. Drag the points (or use the knobs below): "
-            "Attack, Decay/Sustain, Release. Padlock (bottom left): Reset all / Randomize all leave the envelopes alone."),
+            "Attack, Decay/Sustain, Release, for the selected slice. Padlock (bottom left): Copy all / Reset / Randomize all skip the envelopes."),
     "lock": ("Lock", "Locked modules are skipped by Copy all, Reset, Reset all and Randomize all."),
     "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
@@ -384,7 +384,7 @@ def build_device():
     prep = p.obj("prepend replace", 700, 95)
     bsmp = p.obj("buffer~ ---sample", 700, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
-    p.obj("buffer~ ---params 100 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---params 200 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---play 2 2", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---choke 2 1", 1380, 130, ins=1, outs=2, otypes=["float", "bang"])
     m_loaded = p.msg("loaded", 700, 165)
@@ -502,7 +502,7 @@ def build_device():
         ("edec", dial(754, 112, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
         ("esus", dial(796, 112, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
         ("erel", dial(838, 112, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
-        ("famt", dial(880, 112, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "g famt"),
+        ("famt", dial(880, 112, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
     ]
     names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)

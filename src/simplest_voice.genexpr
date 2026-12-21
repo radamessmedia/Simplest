@@ -63,8 +63,9 @@ History h_fr32(0);
 //  8 res    9 drive   10 dtype 11 pan  12 grain 13 spray 14 speed
 // 15 choke group (0 = none, 1-8)   16 start offset (frames from the slice marker)   17 MIDI note (used by the js)
 // 18 dist shape (0-100)   19 dist bias (-100..100)   20 dist mix (0-100)
-NP = 21;
-G = 2688;
+// 21-24 amp A/D/S/R (ms, sustain 0-1)   25-28 filter A/D/S/R   29 filter env amount (%)
+NP = 30;
+G = 3840;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -103,15 +104,6 @@ fresh = 0;
 bsr = peek(prm, G, 0);
 srr = (bsr > 0) ? bsr / samplerate : 1;
 nsl = peek(prm, G + 1, 0);
-attms = max(peek(prm, G + 3, 0), 0.5);
-relms = max(peek(prm, G + 4, 0), 5);
-decms = max(peek(prm, G + 6, 0), 1);
-susl = clamp(peek(prm, G + 7, 0), 0, 1);
-fatt = max(peek(prm, G + 8, 0), 0.5);
-fdec = max(peek(prm, G + 9, 0), 1);
-fsus = clamp(peek(prm, G + 10, 0), 0, 1);
-frel = max(peek(prm, G + 11, 0), 5);
-famt = clamp(peek(prm, G + 12, 0), -1, 1);   // filter envelope amount: +-1 = +-6 octaves
 mono = peek(prm, G + 5, 0);
 blen = dim(smp);
 rch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)
@@ -178,6 +170,15 @@ panv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);
 grainms = clamp(peek(prm, b + 12, 0), 10, 400);
 sprayms = clamp(peek(prm, b + 13, 0), 0, 500);
 speed = clamp(peek(prm, b + 14, 0) * 0.01, -4, 4);
+attms = max(peek(prm, b + 21, 0), 0.5);       // envelopes: per slice
+decms = max(peek(prm, b + 22, 0), 1);
+susl = clamp(peek(prm, b + 23, 0), 0, 1);
+relms = max(peek(prm, b + 24, 0), 5);
+fatt = max(peek(prm, b + 25, 0), 0.5);
+fdec = max(peek(prm, b + 26, 0), 1);
+fsus = clamp(peek(prm, b + 27, 0), 0, 1);
+frel = max(peek(prm, b + 28, 0), 5);
+famt = clamp(peek(prm, b + 29, 0) * 0.01, -1, 1);   // filter envelope amount: +-100% = +-6 octaves
 
 granular = (algo > 0.5) ? 1 : 0;
 spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
