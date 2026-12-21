@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.21";
+var VERSION = "0.22";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 

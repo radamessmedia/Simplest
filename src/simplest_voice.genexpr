@@ -47,6 +47,7 @@ History h_fenv(0);   // filter envelope value
 History h_fst(0);    // filter envelope stage
 History h_penv(0);   // pitch envelope value
 History h_pst(0);    // pitch envelope stage
+History h_fmph(0);   // FM modulator phase
 History h_fl11(0);   // formant band states: f<band><L|R><1|2>
 History h_fl12(0);
 History h_fl21(0);
@@ -67,8 +68,9 @@ History h_fr32(0);
 // 18 dist shape (0-100)   19 dist bias (-100..100)   20 dist mix (0-100)
 // 21-24 amp A/D/S/R (ms, sustain 0-1)   25-28 filter A/D/S/R   29 filter env amount (%)
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
-NP = 35;
-G = 4480;
+// 35 FM wave (0 sine, 1 tri, 2 saw, 3 square)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
+NP = 39;
+G = 4992;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -98,6 +100,7 @@ fenv = h_fenv;
 fst = h_fst;
 penv = h_penv;
 pst = h_pst;
+fmph = h_fmph;
 
 sl = 0;
 st = 0;
@@ -146,6 +149,7 @@ if (ptrig != lasttrig) {
 				fst = 0;
 				penv = 0;
 				pst = 0;
+				fmph = 0;
 				// choke: claim the group; any other voice in it fades out
 				id = ptrig * 16 + pvoice + 1;
 				eg = (mono > 0.5) ? 17 : floor(peek(prm, sl * NP + 15, 0) + 0.5);
@@ -191,6 +195,9 @@ pdec = max(peek(prm, b + 31, 0), 1);
 psus = clamp(peek(prm, b + 32, 0), 0, 1);
 prel = max(peek(prm, b + 33, 0), 5);
 pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in semitones
+fmwave = floor(peek(prm, b + 35, 0) + 0.5);
+fmst = clamp(peek(prm, b + 36, 0), -48, 48) + clamp(peek(prm, b + 37, 0), -100, 100) * 0.01;
+fmamt = clamp(peek(prm, b + 38, 0) * 0.01, 0, 1);
 
 granular = (algo > 0.5) ? 1 : 0;
 spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
@@ -305,9 +312,25 @@ adv = 0;
 remain = 1000000;
 if (active > 0.5) {
 	ratio = pow(2, (pitch + pamt * penv) / 12);     // pitch + pitch envelope
+	// FM: a modulator (tracking the slice's pitch, from C3) wobbles the playback rate at audio rate.
+	// Amount 100% = +-2 octaves of deviation.
+	fmmul = 1;
+	if (fmamt > 0.0005) {
+		fmfreq = 261.6256 * pow(2, (pitch + pamt * penv + fmst) / 12);
+		fmph = wrap(fmph + fmfreq / samplerate, 0, 1);
+		fmo = sin(2 * pi * fmph);
+		if (fmwave > 0.5 && fmwave < 1.5) {
+			fmo = 1 - 4 * abs(fmph - 0.5);
+		} else if (fmwave > 1.5 && fmwave < 2.5) {
+			fmo = 2 * fmph - 1;
+		} else if (fmwave > 2.5) {
+			fmo = (fmph < 0.5) ? 1 : -1;
+		}
+		fmmul = pow(2, fmo * fmamt * 2);
+	}
 	if (granular < 0.5) {
 		// Repitch: pitch changes speed (classic sampler)
-		adv = srr * ratio;
+		adv = srr * ratio * fmmul;
 		i0 = floor(pos);
 		fr = pos - i0;
 		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);
@@ -317,7 +340,7 @@ if (active > 0.5) {
 		// Read head moves at Speed / Stretch (bipolar, 0 = freeze); grains play forward at Pitch.
 		adv = srr * spd / stretch;
 		glen = grainms * 0.001 * samplerate;
-		grr = srr * ratio;
+		grr = srr * ratio * fmmul;
 		sprayf = sprayms * 0.001 * samplerate * srr;
 		pha = gph;
 		phb = wrap(gph + 0.5, 0, 1);
@@ -554,3 +577,4 @@ h_fenv = fenv;
 h_fst = fst;
 h_penv = penv;
 h_pst = pst;
+h_fmph = fmph;

@@ -301,6 +301,10 @@ INFO = {
     "B Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
     "B Copy": "Copy this slice's settings to every slice. Locked parts are skipped.",
     "B Random": "Randomize every slice. Locked parts are skipped.",
+    "S FM Wave": "FM modulator waveform: Sine, Tri, Saw or Square.",
+    "S FM Pitch": "FM modulator pitch in semitones, relative to the slice (it tracks the slice's pitch).",
+    "S FM Fine": "FM modulator fine tuning in cents.",
+    "S FM Amount": "How much the modulator bends the playback pitch (100% = +-2 octaves at audio rate).",
     "E Attack": "This slice's envelope attack (the envelope shown above: AMP, FILTER or PITCH).",
     "E Decay": "This slice's envelope decay (the envelope shown above: AMP, FILTER or PITCH).",
     "E Sustain": "This slice's envelope sustain level (the envelope shown above: AMP, FILTER or PITCH).",
@@ -315,7 +319,7 @@ JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "Click the type name: next curve (Soft, Hard, Fold, Tube, Rectify, Crush). "
-              "Drag up/down: Drive. Padlock (bottom left): lock the module."),
+              "Drag up/down: Drive. Padlock (bottom left): lock the module. FM (bottom right): show the FM module."),
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
@@ -324,6 +328,9 @@ JSUI_INFO = {
             "amount. Padlock (bottom left): locks the open envelope only."),
     "lock": ("Lock", "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. "
                      "The Slice lock covers play mode, Gate and Repitch/Stretch."),
+    "fm": ("FM", "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Click the wave name to "
+                 "change it, drag up/down for Amount. Padlock (bottom left): lock the FM module."),
+    "fmback": ("DIST", "Show the Distortion module here (FM keeps running)."),
     "lockpitch": ("Lock Pitch", "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockgain": ("Lock Gain", "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockpan": ("Lock Pan", "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default)."),
@@ -394,6 +401,7 @@ def build_device():
                         ([176, ROW_Y, 202, 169 - ROW_Y], GRAIN_BG),   # GRAIN: darker shade
                         ([378, 0, 152, 169], PANEL_BG),          # SLICE
                         ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),   # ENV knob row (the env display covers 0-102)
+                        ([616, 84, 86, 85], PANEL_BG),           # FM knobs (right half of the Dist/FM spot)
                         ([922, 0, DEVICE_W - 922, 169], GRAIN_BG)):   # OUT: darker shade
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               ignoreclick=1, rounded=0, border=0, **fill(color))
@@ -427,8 +435,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=8,
-                  otypes=[""] * 8, varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=9,
+                  otypes=[""] * 9, varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -452,6 +460,16 @@ def build_device():
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
         c(brain, 6, d, 0)       # its padlock state
+        if key == "curve":
+            p.boxes[-1]["box"]["varname"] = "DistView"
+
+    # FM module: same spot as Dist (the FM / DIST corner buttons switch). Left half: display.
+    fmd = jsui("simplest_fm.js", [530, 84, 86, 85], "fm")
+    p.boxes[-1]["box"].update({"varname": "FMView", "hidden": 1})
+    c(brain, 8, fmd, 0); c(fmd, 0, brain, 0)
+    fmback = jsui("simplest_icon.js", [672, 155, 30, 14], "fmback", ["view", 0, "DIST"])
+    p.boxes[-1]["box"].update({"varname": "FMBack", "hidden": 1})
+    c(fmback, 0, brain, 0)
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
@@ -512,7 +530,7 @@ def build_device():
     to_brain(root, "g root", 760, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1)   # mono by default
     to_brain(mono, "g mono", 1840, 1000)
     foll = text([926, 26, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
     to_brain(foll, "follow", 1960, 1000)
@@ -540,7 +558,19 @@ def build_device():
         ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=42, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
         ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
+        # FM knobs (right half of the FM module; hidden while Dist is shown)
+        ("fmwave", dial(618, 86, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10,
+                        dw=42, dh=33, invisible=H)),
+        ("fmpitch", dial(660, 86, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=42, dh=33, invisible=H)),
+        ("fmfine", dial(618, 121, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=42, dh=33,
+                        invisible=H)),
+        ("fmamt", dial(660, 121, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=42, dh=33, invisible=H)),
     ]
+    for name, oid in per:                       # FM knobs: named for show/hide, start hidden
+        if name.startswith("fm"):
+            box = [bb["box"] for bb in p.boxes if bb["box"]["id"] == oid][0]
+            box["varname"] = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt"}[name]
+            box["hidden"] = 1
     direct = ()           # actions, not stored slice values
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)

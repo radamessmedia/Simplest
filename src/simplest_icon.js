@@ -3,6 +3,7 @@
 //   lock <group>        padlock toggle for a module (play, grain, dist, filter)
 //   mode <0|1|2>        play mode button: 0 one shot, 1 loop, 2 thru
 //   link                BPM link: on = Beat slicing follows the Live set's tempo
+//   view <n> <label>    text button: sends "fxview n" (e.g. back to the Dist module)
 //
 // Messages in (from the brain, sent to every icon; each one picks out its own):
 //   lockstate <group> <0/1>
@@ -47,7 +48,18 @@ function paint() {
 	rgba(on ? C_ICON_ON : C_ICON);
 	var cx = w / 2, cy = h / 2, s = Math.min(w, h);
 	mgraphics.set_line_width(1.2);
-	if (kind === "link") {                   // two chain links
+	if (kind === "view") {                   // text button, square corners, fully opaque
+		mgraphics.set_source_rgba(0.24, 0.25, 0.35, 1);
+		mgraphics.rectangle(0, 0, w, h);
+		mgraphics.fill();
+		mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
+		mgraphics.select_font_face("Arial");
+		mgraphics.set_font_size(9);
+		var lab = jsarguments.length > 3 ? String(jsarguments[3]) : "DIST", lw0 = mgraphics.text_measure(lab)[0];
+		mgraphics.move_to((w - lw0) / 2, h / 2 + 3.5);
+		mgraphics.show_text(lab);
+		return;
+	} else if (kind === "link") {                   // two chain links
 		mgraphics.set_line_width(1.4);
 		var lw = s * 0.34, lh = s * 0.22;
 		mgraphics.rectangle_rounded(cx - lw * 1.15, cy - lh / 2 - 1, lw, lh, lh, lh);
@@ -89,6 +101,7 @@ function paint() {
 }
 
 function onclick() {
+	if (kind === "view") { outlet(0, "fxview", Math.round(arg)); return; }
 	if (kind === "link") { on = on ? 0 : 1; outlet(0, "bpmlink", on); }
 	else if (kind === "lock") { on = on ? 0 : 1; outlet(0, "lock", arg, on); }
 	else { on = 1; outlet(0, "pset", "mode", Math.round(arg)); }
