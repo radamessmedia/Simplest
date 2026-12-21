@@ -8,11 +8,11 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Grain** (under the waveform, Stretch mode) | Stretch, Speed (bipolar, 0 = freeze), Grain, Spray |
 | **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, Randomize all, Copy all / Reset / Reset all |
 | **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
-| **Dist** | All in the display: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush). Drag the curve up/down for Drive and left/right for Bias. Drag **Drive / Shape / Mix** on the right up/down |
-| **Env** | Large ADSR display: **AMP / FLT** tabs, drag the points, and in FLT drag **Amt**. Its padlock keeps Reset all and Randomize all away from the envelopes |
+| **Dist** | Just the curve and a type button: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush) and drag up/down for Drive. Padlock in the bottom-left corner |
+| **Env** | Large ADSR display: one **AMP / FILTER** button switches envelopes, drag the points, and in FILTER drag **Amt** (bottom right). Padlock (bottom left) keeps Reset all and Randomize all away from the envelopes |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
-**Locks:** the padlock on each module (Slice, Grain, Dist, Env at the top left; Filter inside its display) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
+**Locks:** the padlock on each module (top left on Slice and Grain; bottom left inside the Filter, Dist and Env displays) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
 
 **Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
 

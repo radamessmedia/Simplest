@@ -283,13 +283,14 @@ INFO = {
 JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts. Bottom triangles: slice start points."),
-    "curve": ("Distortion", "Click the type name: next curve. Drag up/down: Drive. Drag left/right: Bias. "
-              "Drag Shape / Mix (bottom) up/down."),
+    "curve": ("Distortion", "Click the type name: next curve (Soft, Hard, Fold, Tube, Rectify, Crush). "
+              "Drag up/down: Drive. Padlock (bottom left): lock the module."),
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
-    "env": ("Envelope", "AMP/FLT: choose the envelope. Drag the points: Attack, Decay/Sustain, Release. "
-            "FLT: drag Amt up/down for the filter envelope depth."),
+    "env": ("Envelope", "AMP/FILTER button: choose the envelope. Drag the points: Attack, Decay/Sustain, Release. "
+            "FILTER: drag Amt (bottom right) up/down for the depth. Padlock (bottom left): Reset all / "
+            "Randomize all leave the envelopes alone."),
     "lock": ("Lock", "Locked modules are skipped by Copy all, Reset, Reset all and Randomize all."),
     "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
@@ -354,9 +355,7 @@ def build_device():
     panel([4, 100, 172, 65], "")
     panel([180, 100, 196, 65], "GRAIN", tx=18)
     panel([380, 4, 150, 161], "SLICE", tx=18)
-    panel([534, 4, 170, 78], "FILTER")
-    panel([534, 86, 170, 79], "DIST", tx=18)
-    panel([708, 4, 170, 161], "ENV", tx=18)
+    # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
     panel([882, 4, 58, 161], "OUT")
 
     # ---- init / buffers
@@ -406,19 +405,17 @@ def build_device():
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
-    for fname, pres, key, outlet_n in (("simplest_curve.js", [538, 102, 162, 60], "curve", 3),
-                                       ("simplest_filter.js", [538, 18, 162, 60], "filter", 4),
-                                       ("simplest_env.js", [712, 20, 162, 141], "env", 5)):
+    for fname, pres, key, outlet_n in (("simplest_curve.js", [534, 86, 170, 79], "curve", 3),
+                                       ("simplest_filter.js", [534, 4, 170, 78], "filter", 4),
+                                       ("simplest_env.js", [708, 4, 170, 161], "env", 5)):
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
-        if key == "filter":
-            c(brain, 6, d, 0)   # its padlock state
+        c(brain, 6, d, 0)       # its padlock state
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
-    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [183, 102, 13, 13]),
-                      ("dist", [537, 88, 13, 13]), ("env", [711, 6, 13, 13])):
-        icons.append(jsui("simplest_icon.js", pres, "lockenv" if grp == "env" else "lock", ["lock", grp]))
+    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [183, 102, 13, 13])):
+        icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
     for m, x in ((0, 386), (1, 408), (2, 430)):
         icons.append(jsui("simplest_icon.js", [x, 22, 20, 16], "mode%d" % m, ["mode", m]))
     for ic in icons:

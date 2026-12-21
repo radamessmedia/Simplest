@@ -589,9 +589,9 @@ var RANDOM = {
 	res:     function () { return Math.round(rnd(0, 70)); },
 	dtype:   function () { return Math.floor(rnd(0, 6)); },
 	drive:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(10, 70)); },
-	dshape:  function () { return Math.round(rnd(0, 100)); },
-	dbias:   function () { return Math.random() < 0.6 ? 0 : Math.round(rnd(-40, 40)); },
-	dmix:    function () { return Math.round(rnd(50, 100)); }
+	dshape:  function () { return 30; },     // Shape / Bias / Mix have no controls: keep them neutral
+	dbias:   function () { return 0; },
+	dmix:    function () { return 100; }
 };
 
 function randomizeEnv() {

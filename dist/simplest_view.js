@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.11";
+var VERSION = "0.12";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -25,7 +25,7 @@ outlets = 1;
 
 var COLS = 372;          // one column per pixel of the default display width
 var MAXV = 8;            // voices to show playheads for
-var GRAB = 4;            // px distance to grab a marker
+var GRAB = 6;            // px distance to grab a marker (and to highlight it on hover)
 var HANDLE_ZONE = 12;    // bottom strip where start handles live
 var MAXZOOM = 512;
 var WHEEL_STEP = 1.7;    // zoom factor per wheel notch (raise for faster zoom)
@@ -44,7 +44,8 @@ var infoText = "";
 var zoom = 1, viewStart = 0;
 var heads = [];
 var drag = null;         // {kind: "marker"|"master"|"start"|"pan"|"button", ...}
-var selfSelect = false;  // the view asked for this selection: don't move the view
+var selfSelect = false;
+var hover = null;        // {kind: "marker"|"start", i} under the mouse (not dragging)  // the view asked for this selection: don't move the view
 
 // smooth zoom target
 var zTarget = 1, zAnchor = 0, zRel = 0;
@@ -60,6 +61,7 @@ var C_SCAN     = [0.80, 0.82, 1.00, 0.22]; // scanning highlight
 var C_HEAD     = [1.00, 1.00, 1.00, 0.95]; // playhead line
 var C_LINE     = [0.62, 0.65, 0.96, 0.30];
 var C_LINE_SEL = [0.80, 0.82, 1.00, 1];
+var C_HOVER    = [1.00, 1.00, 1.00, 1];    // marker under the mouse: grab it here
 var C_MASTER   = [0.22, 1.00, 0.08, 1];    // master marker: neon green accent
 var C_DIM      = [0.0, 0.0, 0.0, 0.45];    // before the master marker / skipped by a start handle
 var C_TEXT     = [0.80, 0.82, 1.00, 0.75];
@@ -408,13 +410,14 @@ function paint() {
 		var sx = Math.floor(f2x(shown[i], w)) + 0.5;
 		var nextX = f2x(i + 1 < n ? shown[i + 1] : frames, w);
 		if (nextX < 0 || sx > w + 1) continue;
-		var hot = (i === sel || (drag && drag.i === i));
+		var hov = (hover && hover.kind === "marker" && hover.i === i);
+		var hot = (i === sel || hov || (drag && drag.i === i));
 		var label = i < notes.length ? noteName(notes[i]) : String(i + 1);
 		var lx = Math.max(sx, 2);   // keep the label visible when the marker is off to the left
 		if (i === 0) {
 			if (sx >= -1) {
 				rgba(C_MASTER);
-				mgraphics.set_line_width(1.5);
+				mgraphics.set_line_width(hov ? 3 : 1.5);
 				mgraphics.move_to(sx, 0);
 				mgraphics.line_to(sx, h - HANDLE_ZONE);
 				mgraphics.stroke();
@@ -426,8 +429,8 @@ function paint() {
 				lx = sx + 3;
 			}
 		} else if (sx >= -1) {
-			rgba(hot ? C_LINE_SEL : C_LINE);
-			mgraphics.set_line_width(hot ? 1.5 : 1);
+			rgba(hov ? C_HOVER : (hot ? C_LINE_SEL : C_LINE));
+			mgraphics.set_line_width(hov ? 3 : (hot ? 1.5 : 1));
 			mgraphics.move_to(sx, 0);
 			mgraphics.line_to(sx, h - HANDLE_ZONE);
 			mgraphics.stroke();
@@ -450,8 +453,9 @@ function paint() {
 	for (var s = 0; s < n; s++) {
 		var hx2 = Math.floor(f2x(shown[s] + shownOff[s], w)) + 0.5;
 		if (hx2 < -6 || hx2 > w + 6) continue;
-		var hotS = (s === sel || (drag && drag.kind === "start" && drag.i === s));
-		rgba(hotS ? C_LINE_SEL : C_LINE);
+		var hovS = (hover && hover.kind === "start" && hover.i === s);
+		var hotS = (s === sel || hovS || (drag && drag.kind === "start" && drag.i === s));
+		rgba(hovS ? C_HOVER : (hotS ? C_LINE_SEL : C_LINE));
 		mgraphics.move_to(hx2 - 4, h - 1);
 		mgraphics.line_to(hx2 + 4, h - 1);
 		mgraphics.line_to(hx2, h - 8);
@@ -500,18 +504,6 @@ function paint() {
 		mgraphics.show_text(bb[0]);
 	}
 
-	if (infoText) {
-		rgba(C_TEXT);
-		mgraphics.set_font_size(9);
-		var it = infoText + (zoom > 1.001 ? "  ·  " + zoom.toFixed(1) + "x" : "");
-		var iw = mgraphics.text_measure(it)[0];
-		mgraphics.move_to(w - iw - 6, h - HANDLE_ZONE - 2);
-		mgraphics.show_text(it);
-	}
-	rgba([0.62, 0.65, 0.96, 0.35]);
-	mgraphics.set_font_size(8);
-	mgraphics.move_to(4, h - HANDLE_ZONE - 2);
-	mgraphics.show_text("v" + VERSION);
 	border(w, h);
 }
 
@@ -554,7 +546,29 @@ function handlePositions() {
 	return hp;
 }
 
+// hover: light up the marker / start handle that a click would grab
+function hitTest(x, y) {
+	var w = mgraphics.size[0], h = mgraphics.size[1];
+	if (frames <= 0 || starts.length === 0 || hitButton(x, y, w)) return null;
+	if (y >= h - HANDLE_ZONE) {
+		var hs = nearest(handlePositions(), x, w, GRAB + 2);
+		if (hs >= 0) return { kind: "start", i: hs };
+	}
+	var m = nearest(starts, x, w, GRAB);
+	return m >= 0 ? { kind: "marker", i: m } : null;
+}
+
+function onidle(x, y) {
+	var hv = hitTest(x, y);
+	var same = (!hv && !hover) || (hv && hover && hv.kind === hover.kind && hv.i === hover.i);
+	if (!same) { hover = hv; mgraphics.redraw(); }
+}
+onidle.local = 1;
+function onidleout() { if (hover) { hover = null; mgraphics.redraw(); } }
+onidleout.local = 1;
+
 function onclick(x, y, button) {
+	hover = null;
 	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "button", button, "\n");
 	if (frames <= 0 || starts.length === 0) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1];

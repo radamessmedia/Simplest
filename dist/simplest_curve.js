@@ -1,11 +1,10 @@
-// Simplest curve: Roar-style distortion display for the selected slice.
+// Simplest distortion display (fills the Dist module).
 //
-//   click the type name (top left)   next curve type
+//   click the type name (top left)   next curve type (Soft, Hard, Fold, Tube, Rectify, Crush)
 //   drag up / down                   Drive
-//   drag left / right                Bias (asymmetry)
-//   drag Drive / Shape / Mix (right)  up / down to change them
+//   padlock (bottom left)            lock the module
 //
-// The curve maths must match shaper() in simplest_voice.genexpr.
+// The curve maths must match the SHAPER template in build_simplest.py.
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
@@ -17,15 +16,49 @@ outlets = 1;
 var TYPES = ["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"];
 var dtype = 0, drive = 0, dshape = 30, dbias = 0, dmix = 100;   // UI units (0-100, -100..100)
 var drag = null;
+var LOCKGROUP = "dist";
 
 // ---- colours (lilac blue branding). Edit freely.
-var C_BG     = [0.075, 0.078, 0.10, 1];
+var C_BG     = [0.16, 0.165, 0.19, 1];
+var C_PLOT   = [0.075, 0.078, 0.10, 1];
 var C_GRID   = [0.62, 0.65, 0.96, 0.12];
 var C_DIAG   = [0.62, 0.65, 0.96, 0.25];
 var C_CURVE  = [0.66, 0.69, 1.00, 1];
 var C_FILL   = [0.30, 0.32, 0.58, 0.55];
-var C_TEXT   = [0.80, 0.82, 1.00, 0.8];
-var C_BORDER = [0.62, 0.65, 0.96, 0.55];
+var C_TEXT   = [0.80, 0.82, 1.00, 0.85];
+var C_BORDER = [0.62, 0.65, 0.96, 0.25];
+
+// ---- padlock (bottom left): lock this module
+var locked = 0;
+function lockstate(g, v) { if (String(g) === LOCKGROUP) { locked = v ? 1 : 0; mgraphics.redraw(); } }
+function lockRect(h) { return [4, h - 17, 13, 13]; }
+function drawLock(h) {
+	var lr = lockRect(h);
+	if (locked) mgraphics.set_source_rgba(0.62, 0.65, 0.96, 1); else mgraphics.set_source_rgba(0.11, 0.115, 0.14, 1);
+	mgraphics.rectangle_rounded(lr[0], lr[1], lr[2], lr[3], 3, 3);
+	mgraphics.fill();
+	mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.6);
+	mgraphics.set_line_width(1);
+	mgraphics.rectangle_rounded(lr[0], lr[1], lr[2], lr[3], 3, 3);
+	mgraphics.stroke();
+	if (locked) mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1); else mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.8);
+	var cx = lr[0] + lr[2] / 2, cy = lr[1] + lr[3] / 2;
+	mgraphics.rectangle(cx - 3.5, cy - 0.5, 7, 4.5);
+	mgraphics.fill();
+	mgraphics.set_line_width(1.2);
+	mgraphics.arc(cx, cy - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
+	mgraphics.stroke();
+}
+function clickLock(x, y, h) {
+	var r = lockRect(h);
+	if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) {
+		locked = locked ? 0 : 1;
+		outlet(0, "lock", LOCKGROUP, locked);
+		mgraphics.redraw();
+		return true;
+	}
+	return false;
+}
 
 // "curve type drive shape bias mix" from the brain
 function curve(t, d, s, b, m) {
@@ -55,36 +88,37 @@ function transfer(x) {
 }
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
+function typeRect() { return [4, 3, 58, 13]; }
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	var pad = 4, gw = w - 70, top = 17, gh = h - top - 4;   // curve on the left, readouts on the right
-	var cx = pad + gw / 2, cy = top + gh / 2;
 	rgba(C_BG);
-	mgraphics.rectangle_rounded(0, 0, w, h, 5, 5);
+	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
 	mgraphics.fill();
 
-	// grid + unity diagonal
+	var px = 4, py = 20, pw = w - 8, ph = h - 24;
+	rgba(C_PLOT);
+	mgraphics.rectangle_rounded(px, py, pw, ph, 4, 4);
+	mgraphics.fill();
+	var cy = py + ph / 2;
+
 	rgba(C_GRID);
 	mgraphics.set_line_width(1);
 	for (var g = 1; g < 4; g++) {
-		mgraphics.move_to(pad + gw * g / 4, top); mgraphics.line_to(pad + gw * g / 4, top + gh);
-		mgraphics.move_to(pad, top + gh * g / 4); mgraphics.line_to(pad + gw, top + gh * g / 4);
+		mgraphics.move_to(px + pw * g / 4, py); mgraphics.line_to(px + pw * g / 4, py + ph);
+		mgraphics.move_to(px, py + ph * g / 4); mgraphics.line_to(px + pw, py + ph * g / 4);
 	}
 	mgraphics.stroke();
 	rgba(C_DIAG);
-	mgraphics.move_to(pad, top + gh); mgraphics.line_to(pad + gw, top);
-	mgraphics.stroke();
-	rgba([0.62, 0.65, 0.96, 0.25]);
-	mgraphics.rectangle(pad + 0.5, top + 0.5, gw - 1, gh - 1);
+	mgraphics.move_to(px, py + ph); mgraphics.line_to(px + pw, py);
 	mgraphics.stroke();
 
-	// curve: input -1..1 across, output -1..1 up
-	var N = Math.max(32, Math.round(gw)), pts = [];
+	var N = Math.max(32, Math.round(pw)), pts = [];
 	for (var i = 0; i <= N; i++) {
 		var x = -1 + 2 * i / N;
 		var y = Math.max(-1.1, Math.min(1.1, transfer(x)));
-		pts.push([pad + gw * i / N, cy - y * gh / 2]);
+		pts.push([px + pw * i / N, cy - y * (ph - 4) / 2]);
 	}
 	mgraphics.move_to(pts[0][0], cy);
 	for (var k = 0; k < pts.length; k++) mgraphics.line_to(pts[k][0], pts[k][1]);
@@ -98,80 +132,47 @@ function paint() {
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
 
+	// header: type button (left), drive (right)
 	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(9);
-	// type button (top left)
 	var tr = typeRect();
 	rgba([0.62, 0.65, 0.96, 0.22]);
 	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
 	mgraphics.fill();
 	rgba(C_TEXT);
-	mgraphics.move_to(tr[0] + 4, tr[1] + 9);
+	mgraphics.move_to(tr[0] + 4, tr[1] + 9.5);
 	mgraphics.show_text(TYPES[Math.max(0, Math.min(5, Math.round(dtype)))] + " ▾");
-	// bias readout next to the type button
-	if (Math.round(dbias)) {
-		mgraphics.move_to(tr[0] + tr[2] + 5, tr[1] + 9);
-		mgraphics.show_text("Bias " + Math.round(dbias));
-	}
-	// drive / shape / mix readouts (right column): drag up/down
-	var rr = readoutRects(w, h), txt = ["Drive " + Math.round(drive) + "%", "Shape " + Math.round(dshape) + "%", "Mix " + Math.round(dmix) + "%"];
-	for (var q = 0; q < 3; q++) {
-		rgba(q === 0 ? [0.62, 0.65, 0.96, 0.28] : [0.62, 0.65, 0.96, 0.14]);
-		mgraphics.rectangle_rounded(rr[q][0], rr[q][1], rr[q][2], rr[q][3], 3, 3);
-		mgraphics.fill();
-		rgba(C_TEXT);
-		mgraphics.move_to(rr[q][0] + 4, rr[q][1] + 9.5);
-		mgraphics.show_text(txt[q]);
-	}
+	var dv = "Drive " + Math.round(drive) + "%";
+	var dw = mgraphics.text_measure(dv)[0];
+	mgraphics.move_to(w - dw - 5, 12.5);
+	mgraphics.show_text(dv);
 
+	drawLock(h);
 	rgba(C_BORDER);
 	mgraphics.set_line_width(1);
-	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 5, 5);
+	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 6, 6);
 	mgraphics.stroke();
 }
 
-function typeRect() { return [3, 2, 54, 12]; }
-function readoutRects(w, h) {
-	var x = w - 63, bw = 60, rh = 13, gap = Math.max(1, (h - 17 - 3 * rh - 3) / 2);
-	return [[x, 17, bw, rh], [x, 17 + rh + gap, bw, rh], [x, 17 + 2 * (rh + gap), bw, rh]];
-}
-function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
-
 function onclick(x, y) {
-	var w = mgraphics.size[0], h = mgraphics.size[1];
+	var h = mgraphics.size[1];
+	drag = null;
+	if (clickLock(x, y, h)) return;
 	if (inRect(x, y, typeRect())) {
 		dtype = (Math.round(dtype) + 1) % TYPES.length;
 		outlet(0, "pset", "dtype", dtype);
 		mgraphics.redraw();
-		drag = null;
 		return;
 	}
-	var rr = readoutRects(w, h);
-	if (inRect(x, y, rr[0])) { drag = { k: "drive", y: y, v: drive }; return; }
-	if (inRect(x, y, rr[1])) { drag = { k: "shape", y: y, v: dshape }; return; }
-	if (inRect(x, y, rr[2])) { drag = { k: "mix", y: y, v: dmix }; return; }
-	drag = { k: "xy", x: x, y: y, drive: drive, bias: dbias };
+	drag = { y: y, drive: drive };
 }
 onclick.local = 1;
 
 function ondrag(x, y, button) {
 	if (!drag) return;
-	if (drag.k === "shape" || drag.k === "mix" || drag.k === "drive") {
-		var nv = Math.max(0, Math.min(100, drag.v - (y - drag.y) * 0.8));
-		if (drag.k === "drive") { drive = nv; outlet(0, "pset", "drive", Math.round(nv * 10) / 10); }
-		else if (drag.k === "shape") { dshape = nv; outlet(0, "pset", "dshape", Math.round(nv * 10) / 10); }
-		else { dmix = nv; outlet(0, "pset", "dmix", Math.round(nv * 10) / 10); }
-		mgraphics.redraw();
-		if (!button) drag = null;
-		return;
-	}
 	var nd = Math.max(0, Math.min(100, drag.drive - (y - drag.y) * 0.6));
-	var nb = Math.max(-100, Math.min(100, drag.bias + (x - drag.x) * 1.2));
-	if (Math.round(nd * 10) !== Math.round(drive * 10)) { drive = nd; outlet(0, "pset", "drive", nd); }
-	if (Math.round(nb * 10) !== Math.round(dbias * 10)) { dbias = nb; outlet(0, "pset", "dbias", nb); }
+	if (Math.round(nd * 10) !== Math.round(drive * 10)) { drive = nd; outlet(0, "pset", "drive", Math.round(nd * 10) / 10); }
 	mgraphics.redraw();
 	if (!button) drag = null;
 }
 ondrag.local = 1;
-
-
