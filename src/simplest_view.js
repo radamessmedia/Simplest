@@ -4,7 +4,7 @@
 //   shift + wheel / sideways     scroll
 //   drag empty space             scroll (any button: left, or hold the wheel button)
 //   click empty space            select a slice
-//   − / + / Fit buttons          zoom (top right of the display)
+//   − / + / Fit buttons          zoom (bottom right of the display)
 //   drag a slice marker          move that slice's boundary
 //   drag the master marker       (neon green, first marker) move where slicing begins (re-slices)
 //   drag a start handle (▲)      fine-tune where that slice starts playing (bottom edge)
@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.17";
+var VERSION = "0.18";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -331,9 +331,11 @@ function paintWave(w, h) {
 	}
 }
 
-// zoom buttons: [label, x, y, w, h] from the top-right corner
+// zoom buttons: [label, x, y, w, h] in the bottom-right corner, just above the start-handle strip
+// (keeps the top free for the MIDI note names)
 function buttons(w) {
-	return [["−", w - 66, 3, 16, 13], ["+", w - 48, 3, 16, 13], ["Fit", w - 30, 3, 26, 13]];
+	var y = mgraphics.size[1] - HANDLE_ZONE - 15;
+	return [["−", w - 66, y, 16, 13], ["+", w - 48, y, 16, 13], ["Fit", w - 30, y, 26, 13]];
 }
 
 function paint() {

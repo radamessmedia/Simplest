@@ -236,6 +236,7 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
+GRAIN_BG = [0.13, 0.135, 0.158, 1.0]
 DEVICE_W = 980.0
 #
 # Layout: modules tile the device edge to edge (no gaps, no lines):
@@ -298,7 +299,7 @@ INFO = {
     "E PAmt": "This slice's pitch envelope amount in semitones (up to +-48).",
 }
 JSUI_INFO = {
-    "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
+    "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts. Bottom triangles: slice start points."),
     "curve": ("Distortion", "Click the type name: next curve (Soft, Hard, Fold, Tube, Rectify, Crush). "
               "Drag up/down: Drive. Padlock (bottom left): lock the module."),
@@ -375,6 +376,8 @@ def build_device():
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
     panel([0, 0, DEVICE_W, 169], "")       # one continuous background: modules sit edge to edge
+    p.add("panel", [176, 98, 202, 71], ins=1, outs=0, otypes=[], pres=[176, 98, 202, 71], background=1,
+          bgcolor=GRAIN_BG, rounded=0, border=0)   # GRAIN: a slightly darker shade so it reads as its own module
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
 
     # ---- init / buffers
