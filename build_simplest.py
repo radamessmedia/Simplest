@@ -301,6 +301,10 @@ INFO = {
     "B Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
     "B Copy": "Copy this slice's settings to every slice. Locked parts are skipped.",
     "B Random": "Randomize every slice. Locked parts are skipped.",
+    "S Dist Type": "Distortion curve: Soft, Hard, Fold, Tube, Rectify or Crush.",
+    "S Dist Amount": "Distortion drive (0 = off).",
+    "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
+    "S Dist Mix": "Dry/wet balance of the distortion.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw or Square.",
     "S FM Pitch": "FM modulator pitch in semitones, relative to the slice (it tracks the slice's pitch).",
     "S FM Fine": "FM modulator fine tuning in cents.",
@@ -318,8 +322,8 @@ JSUI_INFO = {
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
     "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
-    "curve": ("Distortion", "Click the type name: next curve (Soft, Hard, Fold, Tube, Rectify, Crush). "
-              "Drag up/down: Drive. Padlock (bottom left): lock the module. FM (bottom right): show the FM module."),
+    "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
+              "module. FM (top left): show the FM module here (Distortion keeps running)."),
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
@@ -328,9 +332,8 @@ JSUI_INFO = {
             "amount. Padlock (bottom left): locks the open envelope only."),
     "lock": ("Lock", "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. "
                      "The Slice lock covers play mode, Gate and Repitch/Stretch."),
-    "fm": ("FM", "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Click the wave name to "
-                 "change it, drag up/down for Amount. Padlock (bottom left): lock the FM module."),
-    "fmback": ("DIST", "Show the Distortion module here (FM keeps running)."),
+    "fm": ("FM", "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. "
+                 "Padlock (bottom left): lock the FM module. DIST (top left): show the Distortion module here."),
     "lockpitch": ("Lock Pitch", "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockgain": ("Lock Gain", "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockpan": ("Lock Pan", "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default)."),
@@ -454,7 +457,7 @@ def build_device():
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
-    for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 172, 85], "curve", 3),
+    for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 86, 85], "curve", 3),
                                        ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
                                        ("simplest_env.js", [702, 0, 220, ROW_Y], "env", 5)):   # plot 0-84 = Filter, buttons 84-102
         d = jsui(fname, pres, key)
@@ -467,9 +470,6 @@ def build_device():
     fmd = jsui("simplest_fm.js", [530, 84, 86, 85], "fm")
     p.boxes[-1]["box"].update({"varname": "FMView", "hidden": 1})
     c(brain, 8, fmd, 0); c(fmd, 0, brain, 0)
-    fmback = jsui("simplest_icon.js", [672, 155, 30, 14], "fmback", ["view", 0, "DIST"])
-    p.boxes[-1]["box"].update({"varname": "FMBack", "hidden": 1})
-    c(fmback, 0, brain, 0)
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
@@ -559,21 +559,30 @@ def build_device():
         ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
         # FM knobs (right half of the FM module; hidden while Dist is shown)
-        # small knobs: name only (their values are shown in the FM display on the left)
+        # Dist knobs (right half of the Dist module): Type, Amount / Bias, Mix
+        ("dtype", dial(619, 86, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"],
+                       unit=10, dw=40, dh=34, extra={"shownumber": 0})),
+        ("drive", dial(659, 86, "S Dist Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
+        ("dbias", dial(619, 120, "S Dist Bias", "Bias", mn=-100, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
+        ("dmix", dial(659, 120, "S Dist Mix", "Mix", mn=0, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
+        # FM knobs (same spot, hidden while Dist is shown): Wave, Amount / Pitch, Fine
         ("fmwave", dial(619, 86, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10,
                         dw=40, dh=34, invisible=H, extra={"shownumber": 0})),
-        ("fmpitch", dial(659, 86, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=34, invisible=H,
-                         extra={"shownumber": 0})),
-        ("fmfine", dial(619, 120, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=34,
-                        invisible=H, extra={"shownumber": 0})),
-        ("fmamt", dial(659, 120, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, invisible=H,
+        ("fmamt", dial(659, 86, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, invisible=H,
                        extra={"shownumber": 0})),
+        ("fmpitch", dial(619, 120, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=34, invisible=H,
+                         extra={"shownumber": 0})),
+        ("fmfine", dial(659, 120, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=34,
+                        invisible=H, extra={"shownumber": 0})),
     ]
-    for name, oid in per:                       # FM knobs: named for show/hide, start hidden
-        if name.startswith("fm"):
+    VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
+          "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix"}
+    for name, oid in per:                       # Dist/FM knobs: named for show/hide; FM starts hidden
+        if name in VN:
             box = [bb["box"] for bb in p.boxes if bb["box"]["id"] == oid][0]
-            box["varname"] = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt"}[name]
-            box["hidden"] = 1
+            box["varname"] = VN[name]
+            if name.startswith("fm"):
+                box["hidden"] = 1
     direct = ()           # actions, not stored slice values
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)

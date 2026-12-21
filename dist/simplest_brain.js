@@ -538,8 +538,9 @@ function sendFM() {
 // fxview 0/1: show the Dist module or the FM module (same spot; both keep running)
 function fxview(v) {
 	fxView = v ? 1 : 0;
-	outlet(7, "script", fxView ? "hide" : "show", "DistView");
-	var fm = ["FMView", "FMWave", "FMPitch", "FMFine", "FMAmt", "FMBack"];
+	var dist = ["DistView", "DistType", "DistAmt", "DistBias", "DistMix"];
+	for (var d = 0; d < dist.length; d++) outlet(7, "script", fxView ? "hide" : "show", dist[d]);
+	var fm = ["FMView", "FMWave", "FMPitch", "FMFine", "FMAmt"];
 	for (var i = 0; i < fm.length; i++) outlet(7, "script", fxView ? "show" : "hide", fm[i]);
 }
 

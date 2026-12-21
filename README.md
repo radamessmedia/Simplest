@@ -37,8 +37,9 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - Click a slice in the waveform, or use the **Sl** number box, to edit it. All the slice controls show and edit only the selected slice.
 - **Copy**, **Paste** and **Copy to all** move the selected slice's settings around; the padlocks keep a module's settings out of Copy / Paste / Copy to all / Randomize all.
 - Gate is on for new slices and the device starts in Mono.
-- **FM / DIST** (bottom-right corner of the distortion module) switches that spot between Distortion and FM. Both always run; the button only changes which one you see.
-- **FM**: a per-slice modulator that wobbles the playback pitch at audio rate (like Sampler's FM). Left: the modulator wave (click its name to change it, drag up/down for Amount). Right: Wave, Pitch (semitones, tracks the slice's pitch), Fine (cents) and Amount (100% = +-2 octaves).
+- **FM / DIST** (top-left corner of the module) switches that spot between Distortion and FM. Both always run; the button only changes which one you see.
+- **Distortion**: left half is the curve (drag up/down for Amount); right half has Type, Amount, Bias and Mix knobs.
+- **FM**: a per-slice modulator that wobbles the playback pitch at audio rate (like Sampler's FM). Left half shows the modulator wave (drag up/down for Amount); right half has Wave, Amount (100% = +-2 octaves), Pitch (semitones, tracks the slice's pitch) and Fine (cents).
 - The per-slice settings are saved with your Live set (through `pattr slicedata`).
 
 ## How it's built (all of it is editable)

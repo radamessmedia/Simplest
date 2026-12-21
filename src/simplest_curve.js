@@ -1,9 +1,8 @@
 // Simplest distortion display (fills the Dist module).
 //
-//   click the type name (top left)   next curve type (Soft, Hard, Fold, Tube, Rectify, Crush)
+//   FM (top left)                    switch this spot to the FM module   next curve type (Soft, Hard, Fold, Tube, Rectify, Crush)
 //   drag up / down                   Drive
 //   padlock (bottom left)            lock the module
-//   FM button (bottom right)         show the FM module in this spot (Dist keeps running)
 //
 // The curve maths must match the SHAPER template in build_simplest.py.
 
@@ -119,41 +118,43 @@ function paint() {
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
 
-	// header: type button (left), drive (right)
+	// drive (top right), type (bottom right); the knobs on the right edit type, amount, bias and mix
 	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(9);
-	var tr = typeRect();
-	rgba([0.62, 0.65, 0.96, 0.22]);
-	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
-	mgraphics.fill();
+	mgraphics.set_font_size(8.5);
 	rgba(C_TEXT);
-	mgraphics.move_to(tr[0] + 4, tr[1] + 9.5);
-	mgraphics.show_text(TYPES[Math.max(0, Math.min(5, Math.round(dtype)))] + " ▾");
-	var dv = "Drive " + Math.round(drive) + "%";
-	var dw = mgraphics.text_measure(dv)[0];
-	mgraphics.move_to(w - dw - 5, 12.5);
+	var dv = Math.round(drive) + "%", dw = mgraphics.text_measure(dv)[0];
+	mgraphics.move_to(w - dw - 4, 10.5);
 	mgraphics.show_text(dv);
+	var tn = TYPES[Math.max(0, Math.min(5, Math.round(dtype)))], tnw = mgraphics.text_measure(tn)[0];
+	mgraphics.move_to(w - tnw - 4, h - 6);
+	mgraphics.show_text(tn);
 
 	drawLock(h);
-	// FM button, snapped into the bottom-right corner
-	var fr = fmRect(w, h);
+	drawToggle("FM");
+}
+
+// FM / DIST toggle, snapped into the top-left corner (opaque, square)
+function togRect() { return [0, 0, 30, 14]; }
+function drawToggle(label) {
+	var r = togRect();
 	mgraphics.set_source_rgba(0.24, 0.25, 0.35, 1);
-	mgraphics.rectangle(fr[0], fr[1], fr[2], fr[3]);
+	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
 	mgraphics.fill();
 	mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
-	mgraphics.set_font_size(9);
-	var fw = mgraphics.text_measure("FM")[0];
-	mgraphics.move_to(fr[0] + (fr[2] - fw) / 2, fr[1] + 10);
-	mgraphics.show_text("FM");
+	mgraphics.select_font_face("Arial");
+	mgraphics.set_font_size(8.5);
+	var tw = mgraphics.text_measure(label)[0];
+	mgraphics.move_to(Math.round(r[0] + (r[2] - tw) / 2), Math.round(r[1] + (r[3] + 8.5 * 0.7) / 2));
+	mgraphics.show_text(label);
 }
-function fmRect(w, h) { return [w - 30, h - 14, 30, 14]; }
+
 
 function onclick(x, y) {
 	var h = mgraphics.size[1];
 	drag = null;
 	if (clickLock(x, y, h)) return;
-	if (inRect(x, y, fmRect(mgraphics.size[0], h))) { outlet(0, "fxview", 1); return; }
-	if (inRect(x, y, typeRect())) {
+	if (inRect(x, y, togRect())) { outlet(0, "fxview", 1); return; }
+	if (0) {
 		dtype = (Math.round(dtype) + 1) % TYPES.length;
 		outlet(0, "pset", "dtype", dtype);
 		mgraphics.redraw();

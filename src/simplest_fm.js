@@ -1,6 +1,6 @@
 // Simplest FM display (left half of the FM module): the selected slice's modulator.
 //
-//   click the wave name (top left)   next wave (Sine, Tri, Saw, Square)
+//   DIST (top left)                  switch this spot back to the Distortion module
 //   drag up / down                   Amount
 //   padlock (bottom left)            lock the FM module
 //
@@ -70,19 +70,12 @@ function paint() {
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
 
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(9);
-	var tr = typeRect();
-	mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.22);
-	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
-	mgraphics.fill();
-	rgba(C_TEXT);
-	mgraphics.move_to(tr[0] + 4, tr[1] + 9.5);
-	mgraphics.show_text(WAVES[wave] + " ▾");
 	// values of the knobs on the right (they show names only): Amount top right, Pitch/Fine bottom right
+	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(8.5);
+	rgba(C_TEXT);
 	var al = Math.round(amt) + "%", aw = mgraphics.text_measure(al)[0];
-	mgraphics.move_to(w - aw - 4, tr[1] + 9.5);
+	mgraphics.move_to(w - aw - 4, 10.5);
 	mgraphics.show_text(al);
 	var pl = (fpitch > 0 ? "+" : "") + Math.round(fpitch) + "st " + (fine > 0 ? "+" : "") + Math.round(fine) + "ct";
 	var pw = mgraphics.text_measure(pl)[0];
@@ -105,13 +98,30 @@ function paint() {
 	mgraphics.set_line_width(1.2);
 	mgraphics.arc(cx, cyl - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
 	mgraphics.stroke();
+	drawToggle("DIST");
 }
+
+// FM / DIST toggle, snapped into the top-left corner (opaque, square)
+function togRect() { return [0, 0, 30, 14]; }
+function drawToggle(label) {
+	var r = togRect();
+	mgraphics.set_source_rgba(0.24, 0.25, 0.35, 1);
+	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
+	mgraphics.fill();
+	mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
+	mgraphics.select_font_face("Arial");
+	mgraphics.set_font_size(8.5);
+	var tw = mgraphics.text_measure(label)[0];
+	mgraphics.move_to(Math.round(r[0] + (r[2] - tw) / 2), Math.round(r[1] + (r[3] + 8.5 * 0.7) / 2));
+	mgraphics.show_text(label);
+}
+
 
 function onclick(x, y) {
 	var h = mgraphics.size[1];
 	drag = null;
 	if (inRect(x, y, lockRect(h))) { locked = locked ? 0 : 1; outlet(0, "lock", LOCKGROUP, locked); mgraphics.redraw(); return; }
-	if (inRect(x, y, typeRect())) { wave = (wave + 1) % WAVES.length; outlet(0, "pset", "fmwave", wave); mgraphics.redraw(); return; }
+	if (inRect(x, y, togRect())) { outlet(0, "fxview", 0); return; }
 	drag = { y: y, v: amt };
 }
 onclick.local = 1;
