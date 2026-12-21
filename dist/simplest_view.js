@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.12";
+var VERSION = "0.13";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -61,7 +61,7 @@ var C_SCAN     = [0.80, 0.82, 1.00, 0.22]; // scanning highlight
 var C_HEAD     = [1.00, 1.00, 1.00, 0.95]; // playhead line
 var C_LINE     = [0.62, 0.65, 0.96, 0.30];
 var C_LINE_SEL = [0.80, 0.82, 1.00, 1];
-var C_HOVER    = [1.00, 1.00, 1.00, 1];    // marker under the mouse: grab it here
+var C_HOVER    = [0.22, 1.00, 0.08, 1];    // marker under the mouse (neon green): grab it here
 var C_MASTER   = [0.22, 1.00, 0.08, 1];    // master marker: neon green accent
 var C_DIM      = [0.0, 0.0, 0.0, 0.45];    // before the master marker / skipped by a start handle
 var C_TEXT     = [0.80, 0.82, 1.00, 0.75];
@@ -417,7 +417,7 @@ function paint() {
 		if (i === 0) {
 			if (sx >= -1) {
 				rgba(C_MASTER);
-				mgraphics.set_line_width(hov ? 3 : 1.5);
+				mgraphics.set_line_width(hov ? 2.5 : 1.5);
 				mgraphics.move_to(sx, 0);
 				mgraphics.line_to(sx, h - HANDLE_ZONE);
 				mgraphics.stroke();
@@ -430,7 +430,7 @@ function paint() {
 			}
 		} else if (sx >= -1) {
 			rgba(hov ? C_HOVER : (hot ? C_LINE_SEL : C_LINE));
-			mgraphics.set_line_width(hov ? 3 : (hot ? 1.5 : 1));
+			mgraphics.set_line_width(hov ? 2 : (hot ? 1.5 : 1));
 			mgraphics.move_to(sx, 0);
 			mgraphics.line_to(sx, h - HANDLE_ZONE);
 			mgraphics.stroke();

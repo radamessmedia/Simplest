@@ -118,16 +118,10 @@ function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 function paint() {
 	var W = mgraphics.size[0], H = mgraphics.size[1];
-	rgba(C_BG);
+	var w = W, h = H;                                // the plot is the whole box
+	rgba(C_PLOT);
 	mgraphics.rectangle_rounded(0, 0, W, H, 6, 6);
 	mgraphics.fill();
-	rgba(C_PLOT);
-	mgraphics.rectangle_rounded(4, 20, W - 8, H - 24, 4, 4);
-	mgraphics.fill();
-	// plot area: everything below is drawn in plot coordinates
-	mgraphics.save();
-	mgraphics.translate(4, 20);
-	var w = W - 8, h = H - 24;
 
 	// grid: 100 Hz, 1 kHz, 10 kHz and 0 dB
 	rgba(C_GRID);
@@ -170,9 +164,7 @@ function paint() {
 		mgraphics.fill();
 	}
 
-	mgraphics.restore();
-	w = W; h = H;
-	// header: type button (left), values (right)
+	// header (drawn over the plot): type button (left), values (right)
 	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(9);
 	var tr = typeRect();
@@ -221,7 +213,7 @@ onclick.local = 1;
 
 function ondrag(x, y, button) {
 	if (!drag) return;
-	var w = mgraphics.size[0] - 8;
+	var w = mgraphics.size[0];
 	var nc = x2f(f2x(drag.c, w) + (x - drag.x), w);
 	var nr = Math.max(0, Math.min(100, drag.r - (y - drag.y) * 0.8));
 	if (Math.abs(nc - cutoff) > 0.01) { cutoff = nc; outlet(0, "pset", "cutoff", Math.round(nc * 10) / 10); }

@@ -236,10 +236,10 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 944.0
+DEVICE_W = 990.0
 #
 # Layout:  waveform 4-376 (SLICING + GRAIN underneath) | SLICE 380-530 | FILTER / DIST 534-704 |
-#          ENV 708-878 (full height) | OUT 882-940
+#          ENV 708-924 (display + knobs) | OUT 928-986
 #
 WAVE = [4, 4, 372, 94]
 
@@ -279,6 +279,11 @@ INFO = {
     "B Reset": "Reset this slice. Locked modules are skipped.",
     "B ResetAll": "Reset every slice. Locked modules are skipped.",
     "B Random": "Randomize every slice. Locked modules are skipped.",
+    "E Attack": "Envelope attack. Edits the envelope shown above (AMP or FILTER).",
+    "E Decay": "Envelope decay. Edits the envelope shown above (AMP or FILTER).",
+    "E Sustain": "Envelope sustain level. Edits the envelope shown above (AMP or FILTER).",
+    "E Release": "Envelope release. Edits the envelope shown above (AMP or FILTER).",
+    "E Amt": "Filter envelope amount: how far the filter envelope moves the cutoff (up to +-6 octaves).",
 }
 JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
@@ -288,9 +293,8 @@ JSUI_INFO = {
     "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
-    "env": ("Envelope", "AMP/FILTER button: choose the envelope. Drag the points: Attack, Decay/Sustain, Release. "
-            "FILTER: drag Amt (bottom right) up/down for the depth. Padlock (bottom left): Reset all / "
-            "Randomize all leave the envelopes alone."),
+    "env": ("Envelope", "AMP/FILTER button: choose the envelope. Drag the points (or use the knobs below): "
+            "Attack, Decay/Sustain, Release. Padlock (bottom left): Reset all / Randomize all leave the envelopes alone."),
     "lock": ("Lock", "Locked modules are skipped by Copy all, Reset, Reset all and Randomize all."),
     "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
@@ -316,9 +320,9 @@ def build_device():
         return p.live(maxclass, [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, ins, outs,
                       otypes, info=INFO.get(ln), **kw)
 
-    def dial(px, py, ln, sn, **kw):
+    def dial(px, py, ln, sn, dw=44, **kw):
         ex = dict(tint); ex.update(kw.pop("extra", {}) or {})
-        return L("live.dial", [px, py, 44, 48], ln, sn, 1, 2, ["", "float"], extra=ex, **kw)
+        return L("live.dial", [px, py, dw, 48], ln, sn, 1, 2, ["", "float"], extra=ex, **kw)
 
     def tab(pres, ln, sn, enum, lines=1, **kw):
         ex = {"num_lines_patching": lines, "num_lines_presentation": lines}
@@ -356,7 +360,8 @@ def build_device():
     panel([180, 100, 196, 65], "GRAIN", tx=18)
     panel([380, 4, 150, 161], "SLICE", tx=18)
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
-    panel([882, 4, 58, 161], "OUT")
+    panel([708, 4, 216, 161], "")          # ENV: display on top, knobs below
+    panel([928, 4, 58, 161], "OUT")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -407,7 +412,7 @@ def build_device():
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [534, 86, 170, 79], "curve", 3),
                                        ("simplest_filter.js", [534, 4, 170, 78], "filter", 4),
-                                       ("simplest_env.js", [708, 4, 170, 161], "env", 5)):
+                                       ("simplest_env.js", [709, 5, 214, 104], "env", 5)):
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
         c(brain, 6, d, 0)       # its padlock state
@@ -431,7 +436,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [890, 58, 42, 104], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [936, 58, 42, 104], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -462,9 +467,9 @@ def build_device():
     to_brain(root, "g root", 760, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([886, 20, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    mono = text([932, 20, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([886, 38, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
+    foll = text([932, 38, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
     to_brain(foll, "follow", 1960, 1000)
 
     # ---- per-slice controls
@@ -490,7 +495,16 @@ def build_device():
         # FILTER and DIST are controlled entirely from their displays
     ]
     direct = ("learn",)   # actions, not stored slice values
-    names = [n for n, _ in per] + ["slice"]
+
+    # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
+    envk = [
+        ("eatt", dial(712, 112, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
+        ("edec", dial(754, 112, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
+        ("esus", dial(796, 112, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
+        ("erel", dial(838, 112, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
+        ("famt", dial(880, 112, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "g famt"),
+    ]
+    names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
@@ -500,6 +514,10 @@ def build_device():
     to_brain(slicenum, "select", 400, 480)
     ps = p.obj("prepend set", 400 + 60 * len(per), 620, w=56)
     c(rt, len(per), ps, 0); c(ps, 0, slicenum, 0)
+    for k, (name, oid, msg) in enumerate(envk):
+        to_brain(oid, msg, 1400 + 120 * k, 520)
+        ps = p.obj("prepend set", 400 + 60 * (len(per) + 1 + k), 620, w=56)
+        c(rt, len(per) + 1 + k, ps, 0); c(ps, 0, oid, 0)
 
     # ---- SLICE panel buttons
     for k, (oid, msgtxt) in enumerate((

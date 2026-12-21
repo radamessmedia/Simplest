@@ -440,12 +440,20 @@ function sendFilter() {
 
 // envelope display: "env target attack decay sustain release amount"
 function sendEnv() {
-	outlet(0, "famt", Math.round(GLOB.famt * 1000) / 10);   // keep the Amt box in step (percent)
+	outlet(0, "famt", Math.round(GLOB.famt * 1000) / 10);   // keep the Amt knob in step (percent)
+	var pre = envTarget ? "f" : "";                           // the A/D/S/R knobs show the selected envelope
+	outlet(0, "eatt", GLOB[pre + "attack"]);
+	outlet(0, "edec", GLOB[pre + "decay"]);
+	outlet(0, "esus", Math.round(GLOB[pre + "sustain"] * 1000) / 10);
+	outlet(0, "erel", GLOB[pre + "release"]);
 	if (envTarget) outlet(5, "env", 1, GLOB.fattack, GLOB.fdecay, GLOB.fsustain, GLOB.frelease, GLOB.famt);
 	else outlet(5, "env", 0, GLOB.attack, GLOB.decay, GLOB.sustain, GLOB.release, GLOB.famt);
 }
 
 function envtarget(v) { envTarget = v ? 1 : 0; sendEnv(); }
+
+// esetpct <stage> <percent>: from the Sustain knob
+function esetpct(stage, v) { eset(stage, v / 100); }
 
 // eset <stage> <value> from the envelope display: stage = attack|decay|sustain|release
 function eset(stage, v) {

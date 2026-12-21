@@ -4,7 +4,7 @@
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
 //   drag the end point               Release (left/right)
-//   drag "Amt" (bottom right)        filter envelope amount, up/down (FILTER only)
+//   (the knobs under the display edit the same values; Amt is a knob)
 //   padlock (bottom left)            lock: Reset all / Randomize all leave the envelopes alone
 
 mgraphics.init();
@@ -25,8 +25,8 @@ var C_PLOT   = [0.075, 0.078, 0.10, 1];
 var C_GRID   = [0.62, 0.65, 0.96, 0.08];
 var C_CURVE  = [0.66, 0.69, 1.00, 1];
 var C_FILL   = [0.30, 0.32, 0.58, 0.55];
-var C_FCURVE = [1.00, 0.80, 0.45, 1];   // filter envelope drawn warm so you can tell them apart
-var C_FFILL  = [0.55, 0.40, 0.20, 0.45];
+var C_FCURVE = [0.22, 1.00, 0.08, 1];   // filter envelope: neon green accent
+var C_FFILL  = [0.10, 0.45, 0.05, 0.45];
 var C_DOT    = [1.00, 1.00, 1.00, 0.9];
 var C_TEXT   = [0.80, 0.82, 1.00, 0.85];
 var C_BORDER = [0.62, 0.65, 0.96, 0.25];
@@ -68,8 +68,7 @@ function env(t, a, d, s, r, am) { target = t; A = a; D = d; S = s; Rl = r; amt =
 
 // layout
 function btnRect() { return [4, 3, 52, 14]; }
-function plotRect(w, h) { return [4, 24, w - 8, h - 46]; }      // margin under the button, room for the bottom row
-function amtRect(w, h) { return [w - 58, h - 17, 54, 13]; }
+function plotRect(w, h) { return [4, 24, w - 8, h - 28]; }      // margin under the button
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
 // time -> width: square-root scale, so short and long times both stay usable
@@ -93,7 +92,7 @@ function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : Math.round
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	rgba(C_BG);
-	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
+	mgraphics.rectangle(0, 0, w, h);             // sits on the Env module panel; knobs are below
 	mgraphics.fill();
 	var r = plotRect(w, h);
 	rgba(C_PLOT);
@@ -143,23 +142,7 @@ function paint() {
 	var lw = mgraphics.text_measure(lab)[0];
 	mgraphics.move_to(Math.max(b[0] + b[2] + 4, w - lw - 5), 13);
 	mgraphics.show_text(lab);
-	// filter amount (bottom right)
-	if (target) {
-		var ar = amtRect(w, h);
-		rgba([1.0, 0.8, 0.45, 0.2]);
-		mgraphics.rectangle_rounded(ar[0], ar[1], ar[2], ar[3], 3, 3);
-		mgraphics.fill();
-		rgba(C_FCURVE);
-		mgraphics.set_font_size(8.5);
-		var al = "Amt " + (amt >= 0 ? "+" : "") + Math.round(amt * 100) + "%", aw = mgraphics.text_measure(al)[0];
-		mgraphics.move_to(ar[0] + (ar[2] - aw) / 2, ar[1] + 9.5);
-		mgraphics.show_text(al);
-	}
 	drawLock(h);
-	rgba(C_BORDER);
-	mgraphics.set_line_width(1);
-	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 6, 6);
-	mgraphics.stroke();
 }
 
 function onclick(x, y) {
@@ -167,7 +150,6 @@ function onclick(x, y) {
 	drag = null;
 	if (clickLock(x, y, h)) return;
 	if (inRect(x, y, btnRect())) { target = target ? 0 : 1; outlet(0, "envtarget", target); mgraphics.redraw(); return; }
-	if (target && inRect(x, y, amtRect(w, h))) { drag = { k: "amt", y: y, amt: amt }; return; }
 	if (!inRect(x, y, plotRect(w, h))) return;
 	var p = points(w, h);
 	var cands = [["a", p.xa, p.top], ["d", p.xd, p.ys], ["r", p.xr, p.bot]];

@@ -93,13 +93,9 @@ function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && 
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	rgba(C_BG);
-	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
-	mgraphics.fill();
-
-	var px = 4, py = 20, pw = w - 8, ph = h - 24;
+	var px = 0, py = 0, pw = w, ph = h;             // the plot is the whole box
 	rgba(C_PLOT);
-	mgraphics.rectangle_rounded(px, py, pw, ph, 4, 4);
+	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
 	mgraphics.fill();
 	var cy = py + ph / 2;
 
@@ -118,7 +114,7 @@ function paint() {
 	for (var i = 0; i <= N; i++) {
 		var x = -1 + 2 * i / N;
 		var y = Math.max(-1.1, Math.min(1.1, transfer(x)));
-		pts.push([px + pw * i / N, cy - y * (ph - 4) / 2]);
+		pts.push([px + pw * i / N, cy - y * (ph - 10) / 2]);
 	}
 	mgraphics.move_to(pts[0][0], cy);
 	for (var k = 0; k < pts.length; k++) mgraphics.line_to(pts[k][0], pts[k][1]);
