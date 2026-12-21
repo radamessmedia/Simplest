@@ -4,16 +4,18 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 | Module | What's in it |
 |---|---|
-| **Slice** | Mode menu (One Shot / Loop / Thru), Repitch/Stretch toggle, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, Auto Map, **Copy all / Reset / Reset all** |
+| **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch toggle, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, **Randomize all**, **Copy all / Reset / Reset all** |
 | **Grain** (Stretch mode) | Stretch, Speed (bipolar, 0 = freeze), Grain, Spray |
 | **Dist** | Curve display (drag up/down for Drive, left/right for Bias, double-click for the type), type menu (Soft, Hard, Fold, Tube, Rectify, Crush), Drive, Shape, Bias, Mix |
 | **Filter** | Response display (drag left/right for Cutoff, up/down for Resonance, double-click for the type), type menu: Off, LP, HP, BP, **Comb** (tuned to Cutoff, Res = feedback), **Formant** (Cutoff morphs the vowel A-E-I-O-U, Res sharpens it) |
-| **Env** (global) | ADSR display with an **Amp / Filter** switch: drag the points to set Attack, Decay/Sustain and Release. **Amt** = filter envelope depth (±6 octaves) |
-| **Out** | Poly/Mono toggle, Volume |
+| **Env** (global) | ADSR display: click **AMP / FLT** to choose the envelope, drag the points for Attack, Decay/Sustain and Release. In FLT, drag **Amt** up/down for the filter envelope depth (±6 octaves) |
+| **Out** | Poly/Mono, Last Played (on by default: the controls follow the last slice you played), Volume |
 
-**Locks:** every module header has a **lock** toggle. Locked modules are skipped by Copy all, Reset and Reset all. Locks are saved with the set.
+**Locks:** the padlock at the top left of each module (Slice, Grain, Dist, Filter) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
 
-**Slicing (under the waveform):** Region / Beat / Transient, Division, BPM (0 = auto), Slices, Sensitivity, Root. **Last Played** (on by default) makes the controls follow the last slice you played.
+**Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). To change the texts, edit `INFO` and `JSUI_INFO` in `build_simplest.py`.
+
+**Slicing (under the waveform):** Region / Beat / Transient, Division, BPM (0 = auto), Slices, Sensitivity, Root.
 
 ## Install
 1. Keep all five files in `dist/` together in one folder, for example in your User Library.

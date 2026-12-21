@@ -1,8 +1,10 @@
-// Simplest envelope display: ADSR for the amp or the filter (switch with the Amp/Filter button).
+// Simplest envelope display: ADSR for the amp or the filter.
 //
-//   drag the peak point        Attack (left/right)
-//   drag the sustain point     Decay (left/right) and Sustain (up/down)
-//   drag the end point         Release (left/right)
+//   click AMP / FLT (top left)   choose which envelope you edit
+//   drag "Amt" (top right, FLT)  filter envelope amount, up/down
+//   drag the peak point          Attack (left/right)
+//   drag the sustain point       Decay (left/right) and Sustain (up/down)
+//   drag the end point           Release (left/right)
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
@@ -34,7 +36,7 @@ function tw(ms, w) { return Math.sqrt(Math.max(0.5, ms) / 4000) * w * 0.3; }
 function wt(px, w) { var v = px / (w * 0.3); return Math.max(0.5, Math.min(4000, v * v * 4000)); }
 
 function points(w, h) {
-	var pad = 4, top = 14, bot = h - 4;
+	var pad = 4, top = 17, bot = h - 4;
 	var x0 = pad;
 	var xa = x0 + tw(A, w);
 	var xd = xa + tw(D, w);
@@ -77,16 +79,34 @@ function paint() {
 		mgraphics.fill();
 	}
 
+	// AMP / FLT tabs
 	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(8.5);
+	mgraphics.set_font_size(8);
+	var tabs = tabRects();
+	for (var t = 0; t < 2; t++) {
+		var tr = tabs[t], act = (t === target);
+		rgba(act ? (t ? C_FCURVE : C_CURVE) : [0.62, 0.65, 0.96, 0.15]);
+		mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
+		mgraphics.fill();
+		rgba(act ? [0.08, 0.08, 0.1, 1] : C_TEXT);
+		var lw = mgraphics.text_measure(tr[4])[0];
+		mgraphics.move_to(tr[0] + (tr[2] - lw) / 2, tr[1] + 9);
+		mgraphics.show_text(tr[4]);
+	}
+	// values
 	rgba(C_TEXT);
-	var lab = "A " + fmt(A) + "  D " + fmt(D) + "  S " + Math.round(S * 100) + "%  R " + fmt(Rl);
-	mgraphics.move_to(4, 10);
+	var lab = fmt(A) + " " + fmt(D) + " " + Math.round(S * 100) + "% " + fmt(Rl);
+	mgraphics.move_to(56, 10);
 	mgraphics.show_text(lab);
-	if (target) {
-		var al = (amt >= 0 ? "+" : "") + Math.round(amt * 100) + "%";
+	if (target) {                              // filter amount: drag up/down
+		var al = "Amt " + (amt >= 0 ? "+" : "") + Math.round(amt * 100) + "%";
 		var aw = mgraphics.text_measure(al)[0];
-		mgraphics.move_to(w - aw - 4, h - 5);
+		var ar = amtRect(w);
+		rgba([1.0, 0.8, 0.45, 0.18]);
+		mgraphics.rectangle_rounded(ar[0], ar[1], ar[2], ar[3], 3, 3);
+		mgraphics.fill();
+		rgba(C_FCURVE);
+		mgraphics.move_to(ar[0] + (ar[2] - aw) / 2, ar[1] + 9);
 		mgraphics.show_text(al);
 	}
 
@@ -96,10 +116,19 @@ function paint() {
 	mgraphics.stroke();
 }
 
+function tabRects() { return [[3, 3, 24, 12, "AMP"], [29, 3, 24, 12, "FLT"]]; }
+function amtRect(w) { return [w - 50, 3, 47, 12]; }
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+
 function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : Math.round(ms) + "ms"; }
 
 function onclick(x, y) {
 	var w = mgraphics.size[0], h = mgraphics.size[1], p = points(w, h);
+	var tabs = tabRects();
+	if (inRect(x, y, tabs[0])) { target = 0; outlet(0, "envtarget", 0); drag = null; mgraphics.redraw(); return; }
+	if (inRect(x, y, tabs[1])) { target = 1; outlet(0, "envtarget", 1); drag = null; mgraphics.redraw(); return; }
+	if (target && inRect(x, y, amtRect(w))) { drag = { k: "amt", x: x, y: y, amt: amt }; return; }
+	if (y < 15) { drag = null; return; }
 	var cands = [["a", p.xa, p.top], ["d", p.xd, p.ys], ["r", p.xr, p.bot]];
 	var best = null, bd = 1e9;
 	for (var i = 0; i < cands.length; i++) {
@@ -114,6 +143,13 @@ function ondrag(x, y, button) {
 	if (!drag) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1], p = points(w, h);
 	var dx = x - drag.x;
+	if (drag.k === "amt") {
+		amt = Math.max(-1, Math.min(1, drag.amt - (y - drag.y) * 0.01));
+		outlet(0, "g", "famt", Math.round(amt * 1000) / 10);   // percent
+		mgraphics.redraw();
+		if (!button) drag = null;
+		return;
+	}
 	if (drag.k === "a") { A = wt(tw(drag.A, w) + dx, w); outlet(0, "eset", "attack", Math.round(A * 10) / 10); }
 	if (drag.k === "d") {
 		D = wt(tw(drag.D, w) + dx, w);

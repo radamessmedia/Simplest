@@ -3,7 +3,7 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 6;
+outlets = 7;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
@@ -11,6 +11,7 @@ setoutletassist(2, "note map to [coll] (note -> slices)");
 setoutletassist(3, "to distortion curve display");
 setoutletassist(4, "to filter display");
 setoutletassist(5, "to envelope display");
+setoutletassist(6, "to icon buttons (locks, play mode)");
 
 var NP = 21;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
@@ -48,7 +49,7 @@ var GLOB = { root: 36, attack: 1, release: 60, mono: 0, decay: 300, sustain: 1,
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var envTarget = 0;    // envelope display: 0 = amp, 1 = filter
 
-// Module locks: a locked module is skipped by Copy all / Reset / Reset all.
+// Module locks: a locked module is skipped by Copy all / Reset / Reset all / Randomize all.
 var LOCKGROUPS = {
 	play:   ["mode", "algo", "gate", "pitch", "gain", "pan", "choke", "soffset"],
 	grain:  ["stretch", "speed", "grain", "spray"],
@@ -392,6 +393,7 @@ function pushUI() {
 	outlet(1, "select", sel);
 	sendCurve();
 	sendFilter();
+	sendIcons();
 }
 
 // p <name> <value>: per-slice control changed
@@ -401,6 +403,7 @@ function p(name, v) {
 	P[sel * NP + i] = v;
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
 	if (i === NOTE) sendMap();
+	if (name === "mode") outlet(6, "modestate", v);
 	if (CURVE.indexOf(name) >= 0) sendCurve();
 	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
 	notifyclients();
@@ -529,7 +532,65 @@ function unlockedIndices(forReset) {
 }
 
 // lock <group> <0/1>  (play, grain, filter, dist)
-function lock(group, v) { if (locks.hasOwnProperty(group)) locks[group] = v ? 1 : 0; }
+function lock(group, v) {
+	if (!locks.hasOwnProperty(group)) return;
+	locks[group] = v ? 1 : 0;
+	outlet(6, "lockstate", group, locks[group]);
+	notifyclients();
+}
+
+function sendIcons() {
+	for (var gname in locks) outlet(6, "lockstate", gname, locks[gname]);
+	outlet(6, "modestate", P[sel * NP + 3]);
+}
+
+// ---- Randomize all: new random settings for every slice, skipping locked modules.
+// Ranges are kept musical; edit them here.
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function pick(weights) {                 // weighted choice -> index
+	var t = 0, i;
+	for (i = 0; i < weights.length; i++) t += weights[i];
+	var r = Math.random() * t;
+	for (i = 0; i < weights.length; i++) { r -= weights[i]; if (r <= 0) return i; }
+	return weights.length - 1;
+}
+var RANDOM = {
+	mode:    function () { return pick([70, 15, 15]); },
+	algo:    function () { return Math.random() < 0.35 ? 1 : 0; },
+	gate:    function () { return Math.random() < 0.2 ? 1 : 0; },
+	pitch:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-12, 12)); },
+	gain:    function () { return Math.round(rnd(-9, 0)); },
+	pan:     function () { return Math.round(rnd(-35, 35)); },
+	choke:   function () { return 0; },
+	stretch: function () { return Math.round(Math.exp(rnd(Math.log(0.5), Math.log(2))) * 100) / 100; },
+	speed:   function () { return Math.random() < 0.2 ? -Math.round(rnd(50, 150)) : Math.round(rnd(50, 150)); },
+	grain:   function () { return Math.round(rnd(20, 200)); },
+	spray:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(5, 120)); },
+	ftype:   function () { return pick([35, 25, 10, 10, 10, 10]); },
+	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
+	res:     function () { return Math.round(rnd(0, 70)); },
+	dtype:   function () { return Math.floor(rnd(0, 6)); },
+	drive:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(10, 70)); },
+	dshape:  function () { return Math.round(rnd(0, 100)); },
+	dbias:   function () { return Math.random() < 0.6 ? 0 : Math.round(rnd(-40, 40)); },
+	dmix:    function () { return Math.round(rnd(50, 100)); }
+};
+
+function randomizeall() {
+	for (var gname in LOCKGROUPS) {
+		if (locks[gname]) continue;
+		var names = LOCKGROUPS[gname];
+		for (var s = 0; s < MAXS; s++) {
+			for (var q = 0; q < names.length; q++) {
+				var fn = RANDOM[names[q]];
+				if (fn) P[s * NP + NAMES.indexOf(names[q])] = fn();
+			}
+		}
+	}
+	writeAllParams();
+	pushUI();
+	notifyclients();
+}
 
 function copyall() {
 	var idx = unlockedIndices(false), b = sel * NP;
@@ -579,7 +640,8 @@ function getvalueof() {
 	}
 	var env = [];
 	for (var e = 0; e < ENVKEYS.length; e++) env.push(GLOB[ENVKEYS[e]]);
-	var out = [4, trip.length / 3].concat(trip, [frames, masterStart, env.length], env);
+	var lk = [locks.play, locks.grain, locks.filter, locks.dist];
+	var out = [5, trip.length / 3].concat(trip, [frames, masterStart, env.length], env, [lk.length], lk);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -588,17 +650,22 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] === 3 || a[0] === 4)) {
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 5)) {
 		var n = Math.round(a[1]);
 		var k = 2;
 		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) setP(a[k], a[k + 1], a[k + 2]);
 		var fr = a[k], ms = a[k + 1] || 0;
-		if (a[0] === 4) {                     // envelope globals
+		if (a[0] >= 4) {                      // envelope globals
 			var ne = Math.round(a[k + 2]);
 			for (var e = 0; e < ne && e < ENVKEYS.length; e++) GLOB[ENVKEYS[e]] = a[k + 3 + e];
 			k += 1 + ne;
 			writeGlobals();
 			sendEnv();
+		}
+		if (a[0] >= 5) {                      // module locks
+			var nl = Math.round(a[k + 2]), keys = ["play", "grain", "filter", "dist"];
+			for (var li = 0; li < nl && li < keys.length; li++) locks[keys[li]] = a[k + 3 + li] ? 1 : 0;
+			k += 1 + nl;
 		}
 		var ed = a[k + 2];
 		if (fr > 0) {
