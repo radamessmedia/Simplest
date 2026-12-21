@@ -236,7 +236,14 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-GRAIN_BG = [0.13, 0.135, 0.158, 1.0]
+GRAIN_BG = [0.085, 0.09, 0.11, 1.0]     # Grain module: clearly darker than PANEL_BG
+
+
+def fill(color):
+    """Panel colour for every Max version: the old bgcolor plus the newer bgfillcolor."""
+    return {"bgcolor": color, "mode": 0,
+            "bgfillcolor": {"type": "color", "color": color, "color1": color, "color2": color,
+                            "angle": 270.0, "proportion": 0.39, "autogradient": 0.0}}
 DEVICE_W = 980.0
 #
 # Layout: modules tile the device edge to edge (no gaps, no lines):
@@ -330,7 +337,7 @@ def build_device():
 
     def panel(rect, title, tx=4):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
-              bgcolor=PANEL_BG, rounded=0, border=0)     # no outlines
+              rounded=0, border=0, **fill(PANEL_BG))     # no outlines
         if title:
             p.comment(title, [rect[0] + tx, rect[1] + 1, 60, 16], pres=[rect[0] + tx, rect[1] + 1, 60, 16],
                       fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
@@ -376,8 +383,10 @@ def build_device():
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
     panel([0, 0, DEVICE_W, 169], "")       # one continuous background: modules sit edge to edge
-    p.add("panel", [176, 98, 202, 71], ins=1, outs=0, otypes=[], pres=[176, 98, 202, 71], background=1,
-          bgcolor=GRAIN_BG, rounded=0, border=0)   # GRAIN: a slightly darker shade so it reads as its own module
+    # GRAIN: darker shade so it reads as its own module. Not on the background layer, so it is always drawn
+    # above the main background; it is created before the Grain controls, so they sit on top of it.
+    p.add("panel", [176, 98, 202, 71], ins=1, outs=0, otypes=[], pres=[176, 98, 202, 71], background=0,
+          ignoreclick=1, rounded=0, border=0, **fill(GRAIN_BG))
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
 
     # ---- init / buffers

@@ -60,14 +60,39 @@
       169.0
      ],
      "background": 1,
+     "rounded": 0,
+     "border": 0,
      "bgcolor": [
       0.16,
       0.165,
       0.19,
       1.0
      ],
-     "rounded": 0,
-     "border": 0
+     "mode": 0,
+     "bgfillcolor": {
+      "type": "color",
+      "color": [
+       0.16,
+       0.165,
+       0.19,
+       1.0
+      ],
+      "color1": [
+       0.16,
+       0.165,
+       0.19,
+       1.0
+      ],
+      "color2": [
+       0.16,
+       0.165,
+       0.19,
+       1.0
+      ],
+      "angle": 270.0,
+      "proportion": 0.39,
+      "autogradient": 0.0
+     }
     }
    },
    {
@@ -90,15 +115,41 @@
       202.0,
       71.0
      ],
-     "background": 1,
+     "background": 0,
+     "ignoreclick": 1,
+     "rounded": 0,
+     "border": 0,
      "bgcolor": [
-      0.13,
-      0.135,
-      0.158,
+      0.085,
+      0.09,
+      0.11,
       1.0
      ],
-     "rounded": 0,
-     "border": 0
+     "mode": 0,
+     "bgfillcolor": {
+      "type": "color",
+      "color": [
+       0.085,
+       0.09,
+       0.11,
+       1.0
+      ],
+      "color1": [
+       0.085,
+       0.09,
+       0.11,
+       1.0
+      ],
+      "color2": [
+       0.085,
+       0.09,
+       0.11,
+       1.0
+      ],
+      "angle": 270.0,
+      "proportion": 0.39,
+      "autogradient": 0.0
+     }
     }
    },
    {
