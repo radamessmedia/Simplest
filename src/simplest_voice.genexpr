@@ -8,6 +8,9 @@ Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
 Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
 Buffer chk("chk");   // choke groups: index = group (1-8, 17 = mono), value = id of the voice that owns it
 
+Delay cdl(9600);     // comb filter delay lines (20 Hz at up to 192 kHz)
+Delay cdr(9600);
+
 Param pnote(60);
 Param pvel(0);
 Param ptrig(0);
@@ -39,6 +42,21 @@ History h_dxl(0);
 History h_dyl(0);
 History h_dxr(0);
 History h_dyr(0);
+History h_ast(0);    // amp envelope stage: 0 attack, 1 decay, 2 sustain, 3 release
+History h_fenv(0);   // filter envelope value
+History h_fst(0);    // filter envelope stage
+History h_fl11(0);   // formant band states: f<band><L|R><1|2>
+History h_fl12(0);
+History h_fl21(0);
+History h_fl22(0);
+History h_fl31(0);
+History h_fl32(0);
+History h_fr11(0);
+History h_fr12(0);
+History h_fr21(0);
+History h_fr22(0);
+History h_fr31(0);
+History h_fr32(0);
 
 // per-slice param layout (must match simplest_brain.js):
 //  0 pitch  1 stretch  2 algo  3 mode  4 gate  5 gain  6 ftype  7 cutoff
@@ -71,6 +89,9 @@ gsm = h_gain;
 id = h_id;
 eg = h_eg;
 fast = h_fast;
+ast = h_ast;
+fenv = h_fenv;
+fst = h_fst;
 
 sl = 0;
 st = 0;
@@ -84,6 +105,13 @@ srr = (bsr > 0) ? bsr / samplerate : 1;
 nsl = peek(prm, G + 1, 0);
 attms = max(peek(prm, G + 3, 0), 0.5);
 relms = max(peek(prm, G + 4, 0), 5);
+decms = max(peek(prm, G + 6, 0), 1);
+susl = clamp(peek(prm, G + 7, 0), 0, 1);
+fatt = max(peek(prm, G + 8, 0), 0.5);
+fdec = max(peek(prm, G + 9, 0), 1);
+fsus = clamp(peek(prm, G + 10, 0), 0, 1);
+frel = max(peek(prm, G + 11, 0), 5);
+famt = clamp(peek(prm, G + 12, 0), -1, 1);   // filter envelope amount: +-1 = +-6 octaves
 mono = peek(prm, G + 5, 0);
 blen = dim(smp);
 rch = (channels(smp) > 1) ? 1 : 0;   // right channel (mono files use ch 0)
@@ -116,6 +144,9 @@ if (ptrig != lasttrig) {
 				r2 = 0;
 				fresh = 1;
 				fast = 0;
+				ast = 0;
+				fenv = 0;
+				fst = 0;
 				// choke: claim the group; any other voice in it fades out
 				id = ptrig * 16 + pvoice + 1;
 				eg = (mono > 0.5) ? 17 : floor(peek(prm, sl * NP + 15, 0) + 0.5);
@@ -186,15 +217,52 @@ if (active > 0.5 && eg > 0 && fresh < 0.5) {
 	}
 }
 
-// ---------- envelope
+// ---------- envelopes (ADSR). Amp: attack, decay, sustain, release. Filter: same, modulates cutoff.
 if (rel > 0.5) {
-	env = env - 1 / (((fast > 0.5) ? 4 : relms) * 0.001 * samplerate);
-} else {
-	env = min(env + 1 / (attms * 0.001 * samplerate), 1);
+	ast = 3;
+	fst = 3;
 }
-if (rel > 0.5 && env <= 0) {
+if (ast < 0.5) {
+	env = env + 1 / (attms * 0.001 * samplerate);
+	if (env >= 1) {
+		env = 1;
+		ast = 1;
+	}
+} else if (ast < 1.5) {
+	env = env - (1 - susl) / (decms * 0.001 * samplerate);
+	if (env <= susl) {
+		env = susl;
+		ast = 2;
+	}
+} else if (ast < 2.5) {
+	env = susl;
+} else {
+	env = env - 1 / (((fast > 0.5) ? 4 : relms) * 0.001 * samplerate);
+}
+if (ast > 2.5 && env <= 0) {
 	env = 0;
 	active = 0;
+}
+if (ast > 1.5 && ast < 2.5 && susl < 0.0001) {
+	active = 0;                                  // decayed to silence: free the voice
+}
+
+if (fst < 0.5) {
+	fenv = fenv + 1 / (fatt * 0.001 * samplerate);
+	if (fenv >= 1) {
+		fenv = 1;
+		fst = 1;
+	}
+} else if (fst < 1.5) {
+	fenv = fenv - (1 - fsus) / (fdec * 0.001 * samplerate);
+	if (fenv <= fsus) {
+		fenv = fsus;
+		fst = 2;
+	}
+} else if (fst < 2.5) {
+	fenv = fsus;
+} else {
+	fenv = max(fenv - 1 / (frel * 0.001 * samplerate), 0);
 }
 
 // ---------- playback
@@ -314,9 +382,11 @@ h_dyl = dyl;
 h_dxr = dxr;
 h_dyr = dyr;
 
-// ---------- filter (TPT state-variable): 1 = LP, 2 = HP, 3 = BP
-if (ftype > 0.5) {
-	g = tan(pi * csm / samplerate);
+// ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant
+fc = clamp(csm * pow(2, famt * fenv * 6), 20, samplerate * 0.45);
+
+if (ftype > 0.5 && ftype < 3.5) {
+	g = tan(pi * fc / samplerate);
 	k = 2 - 1.96 * reso;
 	a1 = 1 / (1 + g * (g + k));
 	a2 = g * a1;
@@ -338,6 +408,63 @@ if (ftype > 0.5) {
 	hpr = R - k * w1 - w2;
 	R = (ftype < 1.5) ? w2 : ((ftype < 2.5) ? hpr : w1);
 }
+
+// comb: delay of one period of the cutoff frequency, Res = feedback.
+// The delay lines are read and written every sample (gen~ prefers that), fed silence when unused.
+iscomb = (ftype > 3.5 && ftype < 4.5) ? 1 : 0;
+ctap = clamp(samplerate / fc, 2, 9500);
+cfb = 0.5 + 0.49 * reso;
+cyl = L + cfb * cdl.read(ctap);
+cyr = R + cfb * cdr.read(ctap);
+cdl.write(iscomb ? cyl : 0);
+cdr.write(iscomb ? cyr : 0);
+if (iscomb > 0.5) {
+	L = cyl * (1 - cfb * 0.85);
+	R = cyr * (1 - cfb * 0.85);
+}
+
+// formant: three band-passes on vowel formants. Cutoff morphs A - E - I - O - U, Res sharpens.
+fl11 = h_fl11;
+fl12 = h_fl12;
+fl21 = h_fl21;
+fl22 = h_fl22;
+fl31 = h_fl31;
+fl32 = h_fl32;
+fr11 = h_fr11;
+fr12 = h_fr12;
+fr21 = h_fr21;
+fr22 = h_fr22;
+fr31 = h_fr31;
+fr32 = h_fr32;
+if (ftype > 4.5) {
+	vw = clamp(log2(fc / 20) / log2(1000) * 4, 0, 4);
+	vi = min(floor(vw), 3);
+	vf = vw - vi;
+	ff1 = (vi < 0.5) ? mix(730, 530, vf) : ((vi < 1.5) ? mix(530, 270, vf) : ((vi < 2.5) ? mix(270, 570, vf) : mix(570, 300, vf)));
+	ff2 = (vi < 0.5) ? mix(1090, 1840, vf) : ((vi < 1.5) ? mix(1840, 2290, vf) : ((vi < 2.5) ? mix(2290, 840, vf) : mix(840, 870, vf)));
+	ff3 = (vi < 0.5) ? mix(2440, 2480, vf) : ((vi < 1.5) ? mix(2480, 3010, vf) : ((vi < 2.5) ? mix(3010, 2410, vf) : mix(2410, 2240, vf)));
+	fk = clamp(0.5 - 0.45 * reso, 0.03, 1);
+	//@BP fo1l L ff1 fk fl11 fl12
+	//@BP fo2l L ff2 fk fl21 fl22
+	//@BP fo3l L ff3 fk fl31 fl32
+	//@BP fo1r R ff1 fk fr11 fr12
+	//@BP fo2r R ff2 fk fr21 fr22
+	//@BP fo3r R ff3 fk fr31 fr32
+	L = (fo1l + 0.6 * fo2l + 0.35 * fo3l) * 1.2;
+	R = (fo1r + 0.6 * fo2r + 0.35 * fo3r) * 1.2;
+}
+h_fl11 = fl11;
+h_fl12 = fl12;
+h_fl21 = fl21;
+h_fl22 = fl22;
+h_fl31 = fl31;
+h_fl32 = fl32;
+h_fr11 = fr11;
+h_fr12 = fr12;
+h_fr21 = fr21;
+h_fr22 = fr22;
+h_fr31 = fr31;
+h_fr32 = fr32;
 
 // ---------- gain, velocity, envelope, pan
 amp = gsm * velg * env * efade;
@@ -374,3 +501,6 @@ h_gain = gsm;
 h_id = id;
 h_eg = eg;
 h_fast = fast;
+h_ast = ast;
+h_fenv = fenv;
+h_fst = fst;

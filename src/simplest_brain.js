@@ -3,12 +3,14 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 4;
+outlets = 6;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
 setoutletassist(2, "note map to [coll] (note -> slices)");
 setoutletassist(3, "to distortion curve display");
+setoutletassist(4, "to filter display");
+setoutletassist(5, "to envelope display");
 
 var NP = 21;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
@@ -41,7 +43,19 @@ var COPYSETS = [
 ];        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
-var GLOB = { root: 36, attack: 1, release: 60, mono: 0 };
+var GLOB = { root: 36, attack: 1, release: 60, mono: 0, decay: 300, sustain: 1,
+             fattack: 1, fdecay: 300, fsustain: 0, frelease: 200, famt: 0 };
+var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
+var envTarget = 0;    // envelope display: 0 = amp, 1 = filter
+
+// Module locks: a locked module is skipped by Copy all / Reset / Reset all.
+var LOCKGROUPS = {
+	play:   ["mode", "algo", "gate", "pitch", "gain", "pan", "choke", "soffset"],
+	grain:  ["stretch", "speed", "grain", "spray"],
+	filter: ["ftype", "cutoff", "res"],
+	dist:   ["dtype", "drive", "dshape", "dbias", "dmix"]
+};
+var locks = { play: 0, grain: 0, filter: 0, dist: 0 };
 
 var smpBuf = null, slcBuf = null, prmBuf = null;
 var sel = 0;
@@ -76,6 +90,7 @@ function init(sampleName, slicesName, paramsName) {
 	envDb = null;
 	ready = true;
 	writeAllParams();
+	sendEnv();
 	doSlice();
 }
 
@@ -345,7 +360,8 @@ function writeSlices() {
 
 function writeGlobals() {
 	if (!prmBuf) return;
-	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, GLOB.attack, GLOB.release, GLOB.mono]);
+	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, GLOB.attack, GLOB.release, GLOB.mono,
+	                   GLOB.decay, GLOB.sustain, GLOB.fattack, GLOB.fdecay, GLOB.fsustain, GLOB.frelease, GLOB.famt]);
 }
 
 function writeAllParams() {
@@ -375,6 +391,7 @@ function pushUI() {
 	outlet(0, "slice", sel + 1);
 	outlet(1, "select", sel);
 	sendCurve();
+	sendFilter();
 }
 
 // p <name> <value>: per-slice control changed
@@ -385,6 +402,7 @@ function p(name, v) {
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
 	if (i === NOTE) sendMap();
 	if (CURVE.indexOf(name) >= 0) sendCurve();
+	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
 	notifyclients();
 }
 
@@ -392,6 +410,30 @@ function p(name, v) {
 function pset(name, v) {
 	p(name, v);
 	outlet(0, name, v);
+}
+
+function sendFilter() {
+	var b = sel * NP;
+	outlet(4, "filter", P[b + 6], P[b + 7], P[b + 8]);
+}
+
+// envelope display: "env target attack decay sustain release amount"
+function sendEnv() {
+	outlet(0, "famt", Math.round(GLOB.famt * 1000) / 10);   // keep the Amt box in step (percent)
+	if (envTarget) outlet(5, "env", 1, GLOB.fattack, GLOB.fdecay, GLOB.fsustain, GLOB.frelease, GLOB.famt);
+	else outlet(5, "env", 0, GLOB.attack, GLOB.decay, GLOB.sustain, GLOB.release, GLOB.famt);
+}
+
+function envtarget(v) { envTarget = v ? 1 : 0; sendEnv(); }
+
+// eset <stage> <value> from the envelope display: stage = attack|decay|sustain|release
+function eset(stage, v) {
+	var key = (envTarget ? "f" : "") + stage;
+	if (!GLOB.hasOwnProperty(key)) return;
+	GLOB[key] = v;
+	writeGlobals();
+	sendEnv();
+	notifyclients();
 }
 
 function sendCurve() {
@@ -430,10 +472,12 @@ function resetmenu(k) {
 // g <name> <value>: global control changed
 function g(name, v) {
 	if (!GLOB.hasOwnProperty(name)) return;
+	if (name === "famt") { v = v / 100; sendEnv(); }
 	GLOB[name] = v;
 	writeGlobals();
 	if (name === "mono") sendInfo();
 	if (name === "root") { sendMap(); pushUI(); }
+	if (name === "famt") { notifyclients(); sendEnv(); }
 }
 
 // select n (1-based)
@@ -467,18 +511,39 @@ function notein(pitch, vel) {
 // zoom from the view's mouse wheel -> update the Zoom box
 function zoomset(z) { outlet(0, "zoom", z); }
 
+// which parameter indices a copy/reset may touch, given the module locks
+function unlockedIndices(forReset) {
+	var out = [];
+	for (var i = 0; i < NP; i++) {
+		var name = NAMES[i], locked = false, grouped = false;
+		for (var gname in LOCKGROUPS) {
+			if (LOCKGROUPS[gname].indexOf(name) >= 0) { grouped = true; if (locks[gname]) locked = true; }
+		}
+		if (locked) continue;
+		if (name === "note") continue;                       // notes: use Auto Map
+		if (!forReset && NO_COPY.indexOf(i) >= 0) continue;  // start offset is never copied
+		if (!grouped && !forReset) continue;
+		out.push(i);
+	}
+	return out;
+}
+
+// lock <group> <0/1>  (play, grain, filter, dist)
+function lock(group, v) { if (locks.hasOwnProperty(group)) locks[group] = v ? 1 : 0; }
+
 function copyall() {
-	var b = sel * NP;
+	var idx = unlockedIndices(false), b = sel * NP;
 	for (var s = 0; s < MAXS; s++) {
 		if (s === sel) continue;
-		for (var i = 0; i < NP; i++) if (NO_COPY.indexOf(i) < 0) P[s * NP + i] = P[b + i];
+		for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = P[b + idx[q]];
 	}
 	writeAllParams();
 	notifyclients();
 }
 
 function resetslice() {
-	for (var i = 0; i < NP; i++) P[sel * NP + i] = DEF[i];
+	var idx = unlockedIndices(true);
+	for (var q = 0; q < idx.length; q++) P[sel * NP + idx[q]] = DEF[idx[q]];
 	writeAllParams();
 	sendMap();
 	pushUI();
@@ -486,7 +551,8 @@ function resetslice() {
 }
 
 function resetall() {
-	resetAllParams();
+	var idx = unlockedIndices(true);
+	for (var s = 0; s < MAXS; s++) for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = DEF[idx[q]];
 	writeAllParams();
 	sendMap();
 	pushUI();
@@ -511,7 +577,9 @@ function getvalueof() {
 			if (Math.abs(v - DEF[i]) > 1e-6) trip.push(s, i, v);
 		}
 	}
-	var out = [3, trip.length / 3].concat(trip, [frames, masterStart]);
+	var env = [];
+	for (var e = 0; e < ENVKEYS.length; e++) env.push(GLOB[ENVKEYS[e]]);
+	var out = [4, trip.length / 3].concat(trip, [frames, masterStart, env.length], env);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -520,11 +588,19 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && a[0] === 3) {
+	if (a.length >= 2 && (a[0] === 3 || a[0] === 4)) {
 		var n = Math.round(a[1]);
 		var k = 2;
 		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) setP(a[k], a[k + 1], a[k + 2]);
-		var fr = a[k], ms = a[k + 1] || 0, ed = a[k + 2];
+		var fr = a[k], ms = a[k + 1] || 0;
+		if (a[0] === 4) {                     // envelope globals
+			var ne = Math.round(a[k + 2]);
+			for (var e = 0; e < ne && e < ENVKEYS.length; e++) GLOB[ENVKEYS[e]] = a[k + 3 + e];
+			k += 1 + ne;
+			writeGlobals();
+			sendEnv();
+		}
+		var ed = a[k + 2];
 		if (fr > 0) {
 			pending = { frames: fr, master: ms, starts: null };
 			if (ed === 1) {

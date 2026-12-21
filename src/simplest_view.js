@@ -6,13 +6,13 @@
 //   click empty space            select a slice
 //   − / + / Fit buttons          zoom (top right of the display)
 //   drag a slice marker          move that slice's boundary
-//   drag the master marker (M)   move where slicing begins (re-slices)
+//   drag the master marker       (neon green, first marker) move where slicing begins (re-slices)
 //   drag a start handle (▲)      fine-tune where that slice starts playing (bottom edge)
 //   double-click                 add a marker / delete the marker under the mouse
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.8.1";
+var VERSION = "0.9";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -60,7 +60,7 @@ var C_SCAN     = [0.80, 0.82, 1.00, 0.22]; // scanning highlight
 var C_HEAD     = [1.00, 1.00, 1.00, 0.95]; // playhead line
 var C_LINE     = [0.62, 0.65, 0.96, 0.30];
 var C_LINE_SEL = [0.80, 0.82, 1.00, 1];
-var C_MASTER   = [1.00, 0.85, 0.45, 1];    // master marker (warm, stands out)
+var C_MASTER   = [0.22, 1.00, 0.08, 1];    // master marker: neon green accent
 var C_DIM      = [0.0, 0.0, 0.0, 0.45];    // before the master marker / skipped by a start handle
 var C_TEXT     = [0.80, 0.82, 1.00, 0.75];
 var C_CUSTOM   = [1.00, 0.85, 0.45, 0.9];  // label colour for hand-mapped notes
@@ -414,16 +414,16 @@ function paint() {
 		if (i === 0) {
 			if (sx >= -1) {
 				rgba(C_MASTER);
-				mgraphics.set_line_width(2);
+				mgraphics.set_line_width(1.5);
 				mgraphics.move_to(sx, 0);
 				mgraphics.line_to(sx, h - HANDLE_ZONE);
 				mgraphics.stroke();
-				mgraphics.rectangle(sx, 0, 11, 11);
+				mgraphics.move_to(sx - 4, 0);              // grab handle
+				mgraphics.line_to(sx + 4, 0);
+				mgraphics.line_to(sx, 7);
+				mgraphics.close_path();
 				mgraphics.fill();
-				rgba([0.1, 0.1, 0.1, 1]);
-				mgraphics.move_to(sx + 2, 9);
-				mgraphics.show_text("M");
-				lx = sx + 13;
+				lx = sx + 3;
 			}
 		} else if (sx >= -1) {
 			rgba(hot ? C_LINE_SEL : C_LINE);
@@ -439,8 +439,8 @@ function paint() {
 			lx = sx + 3;
 		}
 		if (lx - lastLabel > 22 || hot) {
-			rgba(custom[i] ? C_CUSTOM : (hot ? C_LINE_SEL : C_TEXT));
-			mgraphics.move_to(lx, i === 0 ? 9 : 13);
+			rgba(i === 0 ? C_MASTER : (custom[i] ? C_CUSTOM : (hot ? C_LINE_SEL : C_TEXT)));
+			mgraphics.move_to(lx, 13);
 			mgraphics.show_text(label);
 			lastLabel = lx;
 		}

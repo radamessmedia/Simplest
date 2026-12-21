@@ -119,13 +119,29 @@ SHAPER = """	sx{n} = {x};
 	}}"""
 
 
+# One TPT band-pass (unity gain at its centre), used three times per channel by the formant filter.
+BANDPASS = """		bg{n} = tan(pi * clamp({f}, 20, samplerate * 0.45) / samplerate);
+		ba{n} = 1 / (1 + bg{n} * (bg{n} + {k}));
+		bv3{n} = {x} - {s2};
+		bv1{n} = ba{n} * {s1} + bg{n} * ba{n} * bv3{n};
+		bv2{n} = {s2} + bg{n} * ba{n} * {s1} + bg{n} * bg{n} * ba{n} * bv3{n};
+		{s1} = 2 * bv1{n} - {s1};
+		{s2} = 2 * bv2{n} - {s2};
+		{out} = bv1{n} * {k};"""
+
+
 def expand_shapers(code):
+    """Expand the //@SHAPER and //@BP template lines into inline gen code."""
     out, n = [], 0
     for line in code.split("\n"):
         st = line.strip()
         if st.startswith("//@SHAPER "):
             _, name, expr = st.split(" ", 2)
             out.append(SHAPER.format(n=n, x=expr, out=name))
+            n += 1
+        elif st.startswith("//@BP "):
+            _, name, x, f, k, s1, s2 = st.split()
+            out.append(BANDPASS.format(n=n, out=name, x=x, f=f, k=k, s1=s1, s2=s2))
             n += 1
         else:
             out.append(line)
@@ -212,7 +228,11 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 1112.0
+DEVICE_W = 900.0
+#
+# Layout (x):  waveform 4-376 | SLICE 380-530 | GRAIN / DIST 534-686 | FILTER / ENV 690-842 | OUT 846-898
+#
+WAVE = [4, 4, 372, 100]
 
 
 def build_device():
@@ -220,21 +240,21 @@ def build_device():
     c = p.connect
     tint = {"activedialcolor": LILAC, "activeneedlecolor": LILAC}
     tabtint = {"activebgoncolor": LILAC}
+    H = 2   # per-slice controls: hidden from automation, values live in the brain
 
     def panel(rect, title):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               bgcolor=PANEL_BG, rounded=6, border=1, bordercolor=[0.62, 0.65, 0.96, 0.25])
-        p.comment(title, [rect[0] + 6, rect[1] + 2, 120, 16], pres=[rect[0] + 6, rect[1] + 2, 120, 16],
-                  fontsize=9.0, fontface=1, textcolor=LILAC, background=1)
+        p.comment(title, [rect[0] + 4, rect[1] + 1, 60, 14], pres=[rect[0] + 4, rect[1] + 1, 60, 14],
+                  fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
 
     def dial(px, py, ln, sn, **kw):
         ex = dict(tint); ex.update(kw.pop("extra", {}) or {})
         return p.live("live.dial", [px + 1000, py + 1000, 44, 48], [px, py, 44, 48], ln, sn, 1, 2,
                       ["", "float"], extra=ex, **kw)
 
-    def tab(pres, ln, sn, enum, vertical=False, lines=None, **kw):
-        nl = lines or (len(enum) if vertical else 1)
-        ex = {"num_lines_patching": nl, "num_lines_presentation": nl}
+    def tab(pres, ln, sn, enum, lines=1, **kw):
+        ex = {"num_lines_patching": lines, "num_lines_presentation": lines}
         ex.update(tabtint)
         return p.live("live.tab", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 3,
                       ["", "", "float"], ptype=2, enum=enum, unit=10, extra=ex, **kw)
@@ -243,23 +263,30 @@ def build_device():
         return p.live("live.menu", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 3,
                       ["", "", "float"], ptype=2, enum=enum, unit=10, **kw)
 
-    def text(pres, ln, sn, label, mode, **kw):
-        ex = {"mode": mode, "text": label, "texton": label}
+    def text(pres, ln, sn, label, mode, texton=None, fontsize=None, **kw):
+        ex = {"mode": mode, "text": label, "texton": texton or label}
+        if fontsize:
+            ex["fontsize"] = fontsize
         ex.update(tabtint)
         return p.live("live.text", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 2,
                       ["", ""], ptype=2, enum=["off", "on"], unit=10, extra=ex, **kw)
 
-    def numbox(pres, ln, sn, ptype=1, **kw):
+    def numbox(pres, ln, sn, ptype=0, **kw):
         ex = {"activeslidercolor": LILAC}
         return p.live("live.numbox", [pres[0] + 1000, pres[1] + 1000, pres[2], pres[3]], pres, ln, sn, 1, 2,
                       ["", "float"], ptype=ptype, extra=ex, **kw)
 
+    def to_brain(oid, prefix, x, y):
+        pp = p.obj("prepend " + prefix, x, y, w=110)
+        c(oid, 0, pp, 0); c(pp, 0, brain, 0)
+
     # ---- panels (background, drawn first)
-    panel([382, 4, 150, 161], "SLICE")
-    panel([536, 4, 100, 161], "GRANULAR")
-    panel([640, 4, 110, 161], "FILTER")
-    panel([754, 4, 202, 161], "DISTORTION")
-    panel([960, 4, 100, 161], "AMP")
+    panel([380, 4, 150, 161], "SLICE")
+    panel([534, 4, 152, 64], "GRAIN")
+    panel([534, 72, 152, 93], "DIST")
+    panel([690, 4, 152, 92], "FILTER")
+    panel([690, 100, 152, 65], "ENV")
+    panel([846, 4, 52, 161], "OUT")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -276,7 +303,6 @@ def build_device():
     c(m_path, 0, lpath, 0); c(lpath, 0, lobs, 1); c(lobs, 0, ptempo, 0)
 
     # live.drop sits BEHIND the waveform view (created first = lower layer), same rect.
-    WAVE = [4, 4, 372, 100]
     drop = p.live("live.drop", [700, 20, 120, 60], WAVE, "Sample", "Sample", 1, 2, ["", ""],
                   ptype=4, unit=10, invisible=1,
                   extra={"legend": "", "bordercolor": [0, 0, 0, 0], "focusbordercolor": LILAC})
@@ -290,8 +316,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=4,
-                  otypes=["", "", "", ""], varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=6,
+                  otypes=[""] * 6, varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -301,17 +327,24 @@ def build_device():
     p.params[pattr] = ["slicedata", "slicedata", 0]
     c(m_init, 0, brain, 0); c(m_loaded, 0, brain, 0); c(ptempo, 0, brain, 0)
 
-    # ---- waveform view (on top of the live.drop)
+    # ---- displays (jsui). The waveform sits in FRONT of the drop box.
     view = p.add("jsui", [20, 360, 372, 100], ins=1, outs=1, otypes=[""],
                  filename="simplest_view.js", parameter_enable=0, pres=WAVE, varname="wave")
-    # make sure the display sits in FRONT of the drop box (clicks/drags go to the display,
-    # file drops fall through to the live.drop behind it)
     m_z = p.msg("script sendtoback Sample, script bringtofront wave", 480, 230)
     tp = p.obj("thispatcher", 480, 265, ins=1, outs=2, otypes=["", ""])
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
+    curve = p.add("jsui", [1400, 360, 64, 70], ins=1, outs=1, otypes=[""],
+                  filename="simplest_curve.js", parameter_enable=0, pres=[540, 89, 64, 70])
+    c(brain, 3, curve, 0); c(curve, 0, brain, 0)
+    fdisp = p.add("jsui", [1480, 360, 140, 52], ins=1, outs=1, otypes=[""],
+                  filename="simplest_filter.js", parameter_enable=0, pres=[696, 20, 140, 54])
+    c(brain, 4, fdisp, 0); c(fdisp, 0, brain, 0)
+    edisp = p.add("jsui", [1640, 360, 140, 46], ins=1, outs=1, otypes=[""],
+                  filename="simplest_env.js", parameter_enable=0, pres=[696, 117, 140, 44])
+    c(brain, 5, edisp, 0); c(edisp, 0, brain, 0)
 
-    # ---- MIDI -> poly~ -> out
+    # ---- MIDI -> note map [coll] -> poly~ -> volume -> out
     mi = p.obj("midiin", 20, 520, ins=1, outs=1, otypes=["int"])
     mp = p.obj("midiparse", 20, 555, ins=1, outs=8, otypes=[""] * 7 + ["int"])
     unp = p.obj("unpack 0 0", 20, 575, outs=2, otypes=["int", "int"])
@@ -321,9 +354,9 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 670, 40, 150], [1064, 4, 42, 161], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [851, 40, 42, 122], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0)
-    out = p.obj("plugout~ 1 2", 20, 840, ins=2, outs=0)
+    out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
     c(mi, 0, mp, 0); c(mp, 0, unp, 0); c(mp, 0, pni, 0)
     c(unp, 1, pk, 1)           # velocity first (cold inlet)
     c(unp, 0, cmap, 0)         # note -> slices mapped to it
@@ -333,96 +366,104 @@ def build_device():
     c(poly, 0, gain, 0); c(poly, 1, gain, 1)
     c(gain, 0, out, 0); c(gain, 1, out, 1)
 
-    # ---- under the waveform: slicing setup + view (saved with the set)
+    # ---- under the waveform: slicing setup (saved with the set)
     smode = tab([4, 110, 152, 16], "Slice By", "Slice By", ["Region", "Beat", "Transient"], initial=0)
     div = menu([4, 130, 74, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", ptype=0, mn=0, mx=300, unit=9,
-                 units="%.1f BPM", initial=0.0)
-    foll = text([4, 150, 74, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=0)
-    amap = text([82, 150, 74, 15], "B AutoMap", "Auto Map", "Auto Map", 0, invisible=2)
-    tba = p.obj("t b", 1300, 640, outs=1, otypes=["bang"])
-    mam = p.msg("automap", 1340, 640)
-    c(amap, 0, tba, 0); c(tba, 0, mam, 0); c(mam, 0, brain, 0)
+    bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    foll = text([4, 150, 152, 15], "Show Last Played", "Last Played", "Last Played", 1, initial=1)
     nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
     p.comment("Wheel = zoom,\ndrag = scroll.\nBPM 0 = auto.", [1000, 1300, 80, 44],
-              pres=[302, 110, 76, 44], fontsize=8.5, textcolor=[0.75, 0.77, 0.9, 0.7])
+              pres=[302, 110, 74, 44], fontsize=8.5, textcolor=[0.75, 0.77, 0.9, 0.7])
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (foll, "follow"), (div, "division"), (bpm, "samplebpm"))):
-        pp = p.obj("prepend " + sel, 20 + 120 * k, 960, w=110)
-        c(oid, 0, pp, 0); c(pp, 0, brain, 0)
+        to_brain(oid, sel, 20 + 120 * k, 1000)
+    to_brain(root, "g root", 760, 1000)
 
-    # ---- per-slice controls (hidden from automation; values live in the brain)
-    H = 2
-    slicenum = numbox([480, 5, 46, 15], "S Select", "Slice", mn=1, mx=128, unit=9, units="# %d", invisible=H)
+    # ---- module locks (in each panel header; saved with the set): skipped by Copy all / Reset
+    for grp, pres in (("play", [418, 5, 30, 12]), ("grain", [652, 5, 30, 12]),
+                      ("dist", [652, 74, 30, 12]), ("filter", [808, 5, 30, 12])):
+        lk = text(pres, "Lock " + grp, "Lock", "lock", 1, texton="locked", fontsize=7.5, invisible=1, initial=0)
+        to_brain(lk, "lock " + grp, 1000 + 120 * len(p.boxes) % 600, 1040)
+
+    # ---- per-slice controls
+    slicenum = numbox([476, 5, 50, 14], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
+                      units="Slice %d", invisible=H)
     per = [
         # SLICE panel
-        ("mode", tab([388, 24, 138, 16], "S Mode", "Mode", ["One Shot", "Loop", "Thru"], invisible=H)),
-        ("algo", tab([388, 44, 92, 16], "S Algo", "Algo", ["Repitch", "Stretch"], invisible=H)),
-        ("gate", text([484, 44, 42, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
-        ("pitch", dial(388, 66, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
-        ("gain", dial(434, 66, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
-        ("pan", dial(480, 66, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
-        ("choke", menu([388, 122, 58, 16], "S Choke", "Choke",
+        ("mode", menu([386, 22, 68, 16], "S Mode", "Mode", ["One Shot", "Loop", "Thru"], invisible=H)),
+        ("algo", text([458, 22, 66, 16], "S Algo", "Algo", "Repitch", 1, texton="Stretch", invisible=H)),
+        ("gate", text([386, 42, 36, 16], "S Gate", "Gate", "Gate", 1, invisible=H)),
+        ("choke", menu([426, 42, 58, 16], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
-        ("note", numbox([450, 122, 38, 16], "S Note", "Note", mn=0, mx=127, unit=8, invisible=H)),
-        ("learn", text([492, 122, 34, 16], "S Learn", "Learn", "Learn", 1, invisible=H)),
-        # GRANULAR panel (Stretch mode)
-        ("stretch", dial(542, 22, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
-                         exponent=2.3, invisible=H)),
-        ("speed", dial(586, 22, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(542, 90, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(586, 90, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
-        # FILTER panel
-        ("cutoff", dial(646, 22, "S Cutoff", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, invisible=H)),
-        ("res", dial(698, 22, "S Res", "Res", mn=0, mx=100, unit=5, invisible=H)),
-        ("ftype", tab([646, 92, 98, 40], "S Filter", "Filter", ["Off", "LP", "HP", "BP"], lines=2, invisible=H)),
-        # DISTORTION panel (curve display is added below)
-        ("dtype", menu([760, 144, 92, 16], "S Dist", "Dist", ["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], invisible=H)),
-        ("drive", dial(858, 20, "S Drive", "Drive", mn=0, mx=100, unit=5, invisible=H)),
-        ("dshape", dial(904, 20, "S Shape", "Shape", mn=0, mx=100, unit=5, invisible=H)),
-        ("dbias", dial(858, 88, "S Bias", "Bias", mn=-100, mx=100, unit=5, invisible=H)),
-        ("dmix", dial(904, 88, "S Mix", "Mix", mn=0, mx=100, unit=5, invisible=H)),
-        # SLICE panel bottom row: copy / reset menus
-        ("copymenu", menu([388, 142, 70, 16], "S CopyMenu", "Copy",
-                          ["Copy to all…", "Everything", "Playback (mode/algo/gate)", "Pitch", "Gain", "Pan",
-                           "Choke", "Granular (all)", "Stretch", "Speed", "Grain", "Spray", "Filter (all)",
-                           "Cutoff", "Res", "Distortion (all)", "Drive", "Shape", "Bias", "Mix"], invisible=H)),
-        ("resetmenu", menu([462, 142, 64, 16], "S ResetMenu", "Reset",
-                           ["Reset…", "This slice", "All slices", "All notes (Auto Map)"], invisible=H)),
+        ("note", numbox([488, 42, 36, 16], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
+        ("pitch", dial(386, 62, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
+        ("gain", dial(432, 62, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
+        ("pan", dial(478, 62, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("learn", text([386, 114, 46, 16], "S Learn", "Learn", "Learn", 1, invisible=H)),
+        # GRAIN panel (Stretch mode)
+        ("stretch", numbox([540, 22, 70, 16], "S Stretch", "Stretch", mn=0.25, mx=4, unit=9,
+                           units="Str %.2fx", exponent=2.3, invisible=H)),
+        ("speed", numbox([614, 22, 66, 16], "S Speed", "Speed", mn=-200, mx=200, unit=9,
+                         units="Spd %.0f%%", invisible=H)),
+        ("grain", numbox([540, 44, 70, 16], "S Grain", "Grain", mn=10, mx=400, unit=9,
+                         units="Grn %.0fms", exponent=2, invisible=H)),
+        ("spray", numbox([614, 44, 66, 16], "S Spray", "Spray", mn=0, mx=500, unit=9,
+                         units="Spr %.0fms", exponent=2, invisible=H)),
+        # DIST panel (curve display at left)
+        ("dtype", menu([574, 74, 74, 14], "S Dist", "Dist", ["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"],
+                       invisible=H)),
+        ("drive", numbox([608, 90, 72, 16], "S Drive", "Drive", mn=0, mx=100, unit=9, units="Drive %.0f%%", invisible=H)),
+        ("dshape", numbox([608, 108, 72, 16], "S Shape", "Shape", mn=0, mx=100, unit=9, units="Shape %.0f%%", invisible=H)),
+        ("dbias", numbox([608, 126, 72, 16], "S Bias", "Bias", mn=-100, mx=100, unit=9, units="Bias %.0f", invisible=H)),
+        ("dmix", numbox([608, 144, 72, 16], "S Mix", "Mix", mn=0, mx=100, unit=9, units="Mix %.0f%%", invisible=H)),
+        # FILTER panel (response display above)
+        ("ftype", menu([734, 5, 70, 13], "S Filter", "Filter", ["Off", "LP", "HP", "BP", "Comb", "Formant"],
+                       invisible=H)),
+        ("cutoff", numbox([696, 77, 68, 15], "S Cutoff", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, invisible=H)),
+        ("res", numbox([768, 77, 68, 15], "S Res", "Res", mn=0, mx=100, unit=9, units="Res %.0f%%", invisible=H)),
     ]
-    names = [n for n, _ in per] + ["slice"]
-    # Learn is a mode switch, not a stored slice value: it goes to the brain as "learn 0/1"
-    rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=800)
+    direct = ("learn",)   # actions, not stored slice values
+    names = [n for n, _ in per] + ["slice", "famt"]
+    rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)
     c(brain, 0, rt, 0)
     for k, (name, oid) in enumerate(per):
-        direct = name in ("learn", "copymenu", "resetmenu")   # actions, not stored slice values
-        pp = p.obj(("prepend " + name if direct else "prepend p " + name), 400 + 60 * k, 520, w=56)
-        c(oid, 0, pp, 0); c(pp, 0, brain, 0)
+        to_brain(oid, name if name in direct else "p " + name, 400 + 60 * k, 520)
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
-    psel = p.obj("prepend select", 400, 480)
-    c(slicenum, 0, psel, 0); c(psel, 0, brain, 0)
-    for k, target in enumerate((slicenum,)):
-        ps = p.obj("prepend set", 400 + 60 * (len(per) + k), 620, w=56)
-        c(rt, len(per) + k, ps, 0); c(ps, 0, target, 0)
+    to_brain(slicenum, "select", 400, 480)
+    ps = p.obj("prepend set", 400 + 60 * len(per), 620, w=56)
+    c(rt, len(per), ps, 0); c(ps, 0, slicenum, 0)
 
-    # ---- distortion curve display (drag = drive/bias, double-click = next type)
-    curve = p.add("jsui", [1400, 360, 92, 118], ins=1, outs=1, otypes=[""],
-                  filename="simplest_curve.js", parameter_enable=0, pres=[760, 22, 92, 118])
-    c(brain, 3, curve, 0); c(curve, 0, brain, 0)
+    # ---- SLICE panel buttons
+    amap = text([436, 114, 88, 16], "B AutoMap", "Auto Map", "Auto Map", 0, invisible=H)
+    for k, (oid_args, msgtxt) in enumerate(((amap, "automap"),
+                                            (text([386, 136, 44, 16], "B Copy", "Copy all", "Copy all", 0,
+                                                  fontsize=8.5, invisible=H), "copyall"),
+                                            (text([434, 136, 40, 16], "B Reset", "Reset", "Reset", 0,
+                                                  fontsize=8.5, invisible=H), "resetslice"),
+                                            (text([478, 136, 46, 16], "B ResetAll", "Reset all", "Reset all", 0,
+                                                  fontsize=8.5, invisible=H), "resetall"))):
+        tb = p.obj("t b", 1300, 640 + 30 * k, outs=1, otypes=["bang"])
+        mm = p.msg(msgtxt, 1340, 640 + 30 * k)
+        c(oid_args, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
+    p.comment("Locked modules skip Copy/Reset", [1000, 1340, 140, 30],
+              pres=[386, 153, 140, 12], fontsize=7.5, textcolor=[0.75, 0.77, 0.9, 0.55])
 
-    # ---- AMP panel (global envelope)
-    glob = [
-        ("attack", dial(966, 22, "Attack", "Attack", mn=0.5, mx=200, unit=2, exponent=2, initial=1.0)),
-        ("release", dial(1010, 22, "Release", "Release", mn=5, mx=4000, unit=2, exponent=3, initial=60.0)),
-        ("mono", tab([966, 90, 88, 16], "Voices", "Voices", ["Poly", "Mono"], initial=0)),
-        ("root", root),
-    ]
-    for k, (name, oid) in enumerate(glob):
-        pp = p.obj("prepend g " + name, 400 + 60 * k, 960, w=56)
-        c(oid, 0, pp, 0); c(pp, 0, brain, 0)
+    # ---- ENV panel: Amp/Filter switch + filter envelope amount (graphic edits A/D/S/R)
+    etgt = text([720, 101, 52, 14], "Env Target", "Env", "Amp", 1, texton="Filter", fontsize=8.5,
+                invisible=1, initial=0)
+    to_brain(etgt, "envtarget", 1600, 1000)
+    famt = numbox([776, 101, 60, 14], "Filter Env Amt", "Env Amt", mn=-100, mx=100, unit=9,
+                  units="Amt %.0f%%", invisible=2)
+    to_brain(famt, "g famt", 1720, 1000)
+    ps = p.obj("prepend set", 400 + 60 * (len(per) + 1), 620, w=56)
+    c(rt, len(per) + 1, ps, 0); c(ps, 0, famt, 0)
+
+    # ---- OUT panel: Poly/Mono
+    mono = text([850, 20, 44, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    to_brain(mono, "g mono", 1840, 1000)
 
     params = dict(p.params)
     params["parameterbanks"] = {}
@@ -449,6 +490,6 @@ if __name__ == "__main__":
     write_amxd(os.path.join(DIST, "Simplest.amxd"), dev)
     json.dump(dev, open(os.path.join(DIST, "Simplest.maxpat"), "w"), indent=1)
     json.dump(build_voice(), open(os.path.join(DIST, "simplest.voice.maxpat"), "w"), indent=1)
-    for f in ("simplest_brain.js", "simplest_view.js", "simplest_curve.js"):
+    for f in ("simplest_brain.js", "simplest_view.js", "simplest_curve.js", "simplest_filter.js", "simplest_env.js"):
         shutil.copy(os.path.join(SRC, f), os.path.join(DIST, f))
     print("built ->", DIST)
