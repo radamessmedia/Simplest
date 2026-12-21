@@ -37,7 +37,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - Click a slice in the waveform, or use the **Sl** number box, to edit it. All the slice controls show and edit only the selected slice.
 - **Copy**, **Paste** and **Copy to all** move the selected slice's settings around; the padlocks keep a module's settings out of Copy / Paste / Copy to all / Randomize all.
 - Gate is on for new slices and the device starts in Mono.
-- **FM / DIST** (top-left corner of the module) switches that spot between Distortion and FM. Both always run; the button only changes which one you see.
+- The **DIST / FM** button (top-left corner of the module) names the module you're looking at; click it to switch that spot between Distortion and FM. Both always run; the button only changes which one you see.
 - **Envelopes** (AMP / FILTER / PITCH, per slice): attack, decay and release up to 30 s; the graph always fills the display. **Alt + drag** a segment to bend its curve (the segment lights up while Alt is held); **Alt + double-click** straightens it.
 - **Filter**: type button in the top-left corner (DJ, LP, HP, BP, Comb, Formant, Off).
 - **Distortion**: left half is the curve (drag up/down for Amount); right half has Type, Amount, Bias and Mix knobs.

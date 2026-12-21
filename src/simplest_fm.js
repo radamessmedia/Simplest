@@ -98,7 +98,7 @@ function paint() {
 	mgraphics.set_line_width(1.2);
 	mgraphics.arc(cx, cyl - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
 	mgraphics.stroke();
-	drawToggle("DIST");
+	drawToggle("FM");     // names the module you are looking at; click to switch to Dist
 }
 
 // FM / DIST toggle, snapped into the top-left corner (opaque, square)

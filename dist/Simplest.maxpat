@@ -882,7 +882,7 @@
      ],
      "filename": "simplest_curve.js",
      "parameter_enable": 0,
-     "annotation": "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the module. FM (top left): show the FM module here (Distortion keeps running).",
+     "annotation": "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the module. DIST button (top left): switch this spot to FM (Distortion keeps running).",
      "annotation_name": "Distortion",
      "varname": "DistView"
     }
@@ -967,7 +967,7 @@
      ],
      "filename": "simplest_fm.js",
      "parameter_enable": 0,
-     "annotation": "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. Padlock (bottom left): lock the FM module. DIST (top left): show the Distortion module here.",
+     "annotation": "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. Padlock (bottom left): lock the FM module. FM button (top left): switch this spot back to Distortion.",
      "annotation_name": "FM",
      "varname": "FMView",
      "hidden": 1

@@ -323,7 +323,7 @@ JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
-              "module. FM (top left): show the FM module here (Distortion keeps running)."),
+              "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
     "filter": ("Filter", "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
@@ -334,7 +334,7 @@ JSUI_INFO = {
     "lock": ("Lock", "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. "
                      "The Slice lock covers play mode, Gate and Repitch/Stretch."),
     "fm": ("FM", "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. "
-                 "Padlock (bottom left): lock the FM module. DIST (top left): show the Distortion module here."),
+                 "Padlock (bottom left): lock the FM module. FM button (top left): switch this spot back to Distortion."),
     "lockpitch": ("Lock Pitch", "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockgain": ("Lock Gain", "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockpan": ("Lock Pan", "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default)."),

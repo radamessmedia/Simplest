@@ -130,7 +130,7 @@ function paint() {
 	mgraphics.show_text(tn);
 
 	drawLock(h);
-	drawToggle("FM");
+	drawToggle("DIST");   // names the module you are looking at; click to switch to FM
 }
 
 // FM / DIST toggle, snapped into the top-left corner (opaque, square)
