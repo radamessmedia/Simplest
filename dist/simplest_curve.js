@@ -95,7 +95,7 @@ function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	var px = 0, py = 0, pw = w, ph = h;             // the plot is the whole box
 	rgba(C_PLOT);
-	mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
+	mgraphics.rectangle(0, 0, w, h);
 	mgraphics.fill();
 	var cy = py + ph / 2;
 

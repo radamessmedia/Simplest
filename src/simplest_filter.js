@@ -120,7 +120,7 @@ function paint() {
 	var W = mgraphics.size[0], H = mgraphics.size[1];
 	var w = W, h = H;                                // the plot is the whole box
 	rgba(C_PLOT);
-	mgraphics.rectangle_rounded(0, 0, W, H, 6, 6);
+	mgraphics.rectangle(0, 0, W, H);
 	mgraphics.fill();
 
 	// grid: 100 Hz, 1 kHz, 10 kHz and 0 dB

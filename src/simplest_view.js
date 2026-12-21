@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.16";
+var VERSION = "0.17";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -343,7 +343,7 @@ function paint() {
 
 	if (!buf || frames <= 0) {
 		rgba(C_BG);
-		mgraphics.rectangle_rounded(0, 0, w, h, 6, 6);
+		mgraphics.rectangle(0, 0, w, h);
 		mgraphics.fill();
 		rgba(C_TEXT);
 		mgraphics.set_font_size(12);

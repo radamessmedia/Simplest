@@ -236,12 +236,24 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 990.0
+DEVICE_W = 980.0
 #
-# Layout:  waveform 4-376 (SLICING + GRAIN underneath) | SLICE 380-530 | FILTER / DIST 534-704 |
-#          ENV 708-924 (display + knobs) | OUT 928-986
+# Layout: modules tile the device edge to edge (no gaps, no lines):
+#   waveform 0-378 x 0-98, SLICING 0-176 / GRAIN 176-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
+#   DIST 530-702 (bottom) | ENV 702-922 | OUT 922-980
 #
-WAVE = [4, 4, 372, 94]
+WAVE = [0, 0, 378, 98]
+SLICE_X, SLICE_W = 384, 140     # Slice module content area (6 px margin each side)
+
+
+def spread(widths, x0=SLICE_X, width=SLICE_W):
+    """x positions for items laid out across [x0, x0+width] with equal gaps (first/last touch the edges)."""
+    gap = (width - sum(widths)) / max(1, len(widths) - 1)
+    xs, x = [], x0
+    for w in widths:
+        xs.append(round(x, 1))
+        x += w + gap
+    return xs
 
 # Info View texts (Live shows these when the mouse is over a control). Edit freely.
 INFO = {
@@ -317,7 +329,7 @@ def build_device():
 
     def panel(rect, title, tx=4):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
-              bgcolor=PANEL_BG, rounded=6, border=0)     # no outlines: modules are separated by space
+              bgcolor=PANEL_BG, rounded=0, border=0)     # no outlines
         if title:
             p.comment(title, [rect[0] + tx, rect[1] + 1, 60, 16], pres=[rect[0] + tx, rect[1] + 1, 60, 16],
                       fontsize=8.5, fontface=1, textcolor=LILAC, background=1)
@@ -362,12 +374,8 @@ def build_device():
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
-    panel([4, 100, 172, 65], "")
-    panel([180, 100, 196, 65], "")         # GRAIN (no title: the Stretch button sits up there)
-    panel([380, 4, 150, 161], "")          # SLICE (header row: lock, play modes, slice number)
+    panel([0, 0, DEVICE_W, 169], "")       # one continuous background: modules sit edge to edge
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
-    panel([708, 4, 216, 161], "")          # ENV: display on top, knobs below
-    panel([928, 4, 58, 161], "")           # OUT (no title: Poly sits at the top)
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -416,19 +424,21 @@ def build_device():
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
-    for fname, pres, key, outlet_n in (("simplest_curve.js", [534, 86, 170, 79], "curve", 3),
-                                       ("simplest_filter.js", [534, 4, 170, 78], "filter", 4),
-                                       ("simplest_env.js", [709, 5, 214, 104], "env", 5)):
+    for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 172, 85], "curve", 3),
+                                       ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
+                                       ("simplest_env.js", [702, 0, 220, 108], "env", 5)):
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
         c(brain, 6, d, 0)       # its padlock state
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
-    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [182, 150, 13, 13])):
+    # Slice header row: padlock, three play modes, slice number (spread evenly)
+    hx = spread([13, 18, 18, 18, 50])
+    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [180, 152, 13, 13])):
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
-    for m, x in ((0, 402), (1, 422), (2, 442)):     # play modes, in the header row next to the slice number
-        icons.append(jsui("simplest_icon.js", [x, 5, 18, 15], "mode%d" % m, ["mode", m]))
+    for m in (0, 1, 2):
+        icons.append(jsui("simplest_icon.js", [hx[1 + m], 7, 18, 15], "mode%d" % m, ["mode", m]))
     for ic in icons:
         c(brain, 6, ic, 0); c(ic, 0, brain, 0)
 
@@ -442,7 +452,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [936, 42, 42, 118], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [930, 46, 42, 118], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -457,39 +467,41 @@ def build_device():
 
     # ---- under the waveform: slicing setup (saved with the set)
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
-    smode = tab([8, 104, 62, 57], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
-    nsl = dial(78, 110, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(78, 110, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    div = menu([74, 114, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([74, 134, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    smode = tab([6, 104, 62, 59], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    nsl = dial(76, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(76, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
+    div = menu([72, 112, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([72, 132, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM"):
             b["box"]["hidden"] = 1
-    root = dial(128, 110, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
+    root = dial(126, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
     to_brain(root, "g root", 760, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([932, 6, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([932, 23, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
+    foll = text([926, 26, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
     to_brain(foll, "follow", 1960, 1000)
 
     # ---- per-slice controls
-    slicenum = numbox([474, 5.5, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
+    slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
+    r2 = spread([36, 58, 36])          # Gate / Choke / Note
+    dx = spread([44, 44, 44])          # Pitch / Gain / Pan knobs
     per = [
         # SLICE panel (mode icons at 386-450)
-        ("gate", text([386, 24, 36, 15], "S Gate", "Gate", "Gate", 1, invisible=H)),
-        ("choke", menu([426, 24, 58, 15], "S Choke", "Choke",
+        ("gate", text([r2[0], 30, 36, 15], "S Gate", "Gate", "Gate", 1, invisible=H)),
+        ("choke", menu([r2[1], 30, 58, 15], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
-        ("note", numbox([488, 24, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
-        ("pitch", dial(386, 44, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
-        ("gain", dial(432, 44, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
-        ("pan", dial(478, 44, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("note", numbox([r2[2], 30, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
+        ("pitch", dial(dx[0], 52, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
+        ("gain", dial(dx[1], 52, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
+        ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         ("algo", text([198, 106, 44, 14], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
         ("stretch", dial(198, 120, "S Stretch", "Stretch", extra={"showname": 0}, dh=36, mn=0.25, mx=4, unit=9, units="%.2fx",
@@ -503,12 +515,12 @@ def build_device():
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     envk = [
-        ("eatt", dial(712, 112, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
-        ("edec", dial(754, 112, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
-        ("esus", dial(796, 112, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
-        ("erel", dial(838, 112, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
-        ("famt", dial(880, 112, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
-        ("pamt", dial(880, 112, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
+        ("eatt", dial(707, 114, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
+        ("edec", dial(749, 114, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
+        ("esus", dial(791, 114, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
+        ("erel", dial(833, 114, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
+        ("famt", dial(875, 114, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(875, 114, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
     for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
         if name in ("famt", "pamt"):
@@ -531,20 +543,21 @@ def build_device():
         c(rt, len(per) + 1 + k, ps, 0); c(ps, 0, oid, 0)
 
     # ---- SLICE panel buttons
+    bx = spread([40, 40, 52])
     for k, (oid, msgtxt) in enumerate((
-            (text([386, 112, 36, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
-            (text([426, 112, 38, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
-            (text([468, 112, 56, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
+            (text([bx[0], 122, 40, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
+            (text([bx[1], 122, 40, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
+            (text([bx[2], 122, 52, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
              "copyall"),
-            (text([386, 132, 138, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
+            (text([SLICE_X, 146, SLICE_W, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
                   invisible=H), "randomizeall"))):
         tb = p.obj("t b", 1300, 640 + 30 * k, outs=1, otypes=["bang"])
         mm = p.msg(msgtxt, 1340, 640 + 30 * k)
         c(oid, 0, tb, 0); c(tb, 0, mm, 0); c(mm, 0, brain, 0)
 
     # small padlocks on Pitch, Gain and Pan (locked by default)
-    for grp, x in (("pitch", 402), ("gain", 448), ("pan", 494)):     # centred under each knob
-        ic = jsui("simplest_icon.js", [x, 93, 12, 12], "lock" + grp, ["lock", grp])
+    for grp, x in (("pitch", dx[0]), ("gain", dx[1]), ("pan", dx[2])):     # centred under each knob
+        ic = jsui("simplest_icon.js", [x + 16, 102, 12, 12], "lock" + grp, ["lock", grp])
         c(brain, 6, ic, 0); c(ic, 0, brain, 0)
 
     params = dict(p.params)
