@@ -86,8 +86,8 @@ function env(t, a, d, s, r) {
 // the plot fills the top (same height as the Filter display); the buttons sit in a row under it
 var BTN_ROW = 22;
 function btnRects(w) {
-	var h = mgraphics.size[1], gap = 4, bw = (w - 8 - 2 * gap) / 3, out = [];
-	for (var i = 0; i < 3; i++) out.push([4 + i * (bw + gap), h - BTN_ROW + 4, bw, 15]);
+	var h = mgraphics.size[1], bw = (w - 8) / 3, out = [];          // one segmented strip, no gaps
+	for (var i = 0; i < 3; i++) out.push([4 + i * bw, h - BTN_ROW + 4, bw, 15]);
 	return out;
 }
 function plotRect(w, h) { return [0, 0, w, h - BTN_ROW]; }      // full-bleed, like the Filter display
@@ -153,7 +153,7 @@ function paint() {
 	for (var k = 0; k < 3; k++) {
 		var r2 = bs[k], on = (k === target);
 		if (on) rgba(CURVES[k]); else mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.14);
-		mgraphics.rectangle_rounded(r2[0], r2[1], r2[2], r2[3], 3, 3);
+		mgraphics.rectangle(r2[0], r2[1], r2[2], r2[3]);
 		mgraphics.fill();
 		if (on) mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1); else rgba(C_TEXT);
 		var tw2 = mgraphics.text_measure(NAMES[k])[0];

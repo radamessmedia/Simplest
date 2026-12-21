@@ -382,14 +382,15 @@ def build_device():
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
-    panel([0, 0, DEVICE_W, 169], "")       # one continuous background: modules sit edge to edge
-    # GRAIN: darker shade so it reads as its own module. Not on the background layer, so it is always drawn
-    # above the main background; it is created before the Grain controls, so they sit on top of it.
-    p.add("panel", [176, 98, 202, 71], ins=1, outs=0, otypes=[], pres=[176, 98, 202, 71], background=0,
-          ignoreclick=1, rounded=0, border=0, **fill(GRAIN_BG))
-    # OUT (Poly / Last Played / Volume): same darker shade
-    p.add("panel", [922, 0, DEVICE_W - 922, 169], ins=1, outs=0, otypes=[], pres=[922, 0, DEVICE_W - 922, 169],
-          background=0, ignoreclick=1, rounded=0, border=0, **fill(GRAIN_BG))
+    # Background tiles: they never overlap each other (so layer order can't hide anything) and they all sit
+    # on the background layer (so every control is drawn on top). The displays draw their own backgrounds.
+    for rect, color in (([0, 98, 176, 71], PANEL_BG),            # SLICING (under the waveform)
+                        ([176, 98, 202, 71], GRAIN_BG),          # GRAIN: darker shade
+                        ([378, 0, 152, 169], PANEL_BG),          # SLICE
+                        ([702, 106, 220, 63], PANEL_BG),         # ENV knob row (the env display covers 0-106)
+                        ([922, 0, DEVICE_W - 922, 169], GRAIN_BG)):   # OUT: darker shade
+        p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
+              ignoreclick=1, rounded=0, border=0, **fill(color))
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
 
     # ---- init / buffers
