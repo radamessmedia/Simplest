@@ -1,8 +1,9 @@
 // Simplest curve: Roar-style distortion display for the selected slice.
 //
-//   drag up / down      Drive
-//   drag left / right   Bias (asymmetry)
-//   double-click        next curve type
+//   click the type name (top left)   next curve type
+//   drag up / down                   Drive
+//   drag left / right                Bias (asymmetry)
+//   drag Drive / Shape / Mix (right)  up / down to change them
 //
 // The curve maths must match shaper() in simplest_voice.genexpr.
 
@@ -57,8 +58,8 @@ function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	var pad = 4, gw = w - 2 * pad, gh = h - 2 * pad - 10;
-	var cx = pad + gw / 2, cy = pad + gh / 2;
+	var pad = 4, gw = w - 70, top = 17, gh = h - top - 4;   // curve on the left, readouts on the right
+	var cx = pad + gw / 2, cy = top + gh / 2;
 	rgba(C_BG);
 	mgraphics.rectangle_rounded(0, 0, w, h, 5, 5);
 	mgraphics.fill();
@@ -67,12 +68,15 @@ function paint() {
 	rgba(C_GRID);
 	mgraphics.set_line_width(1);
 	for (var g = 1; g < 4; g++) {
-		mgraphics.move_to(pad + gw * g / 4, pad); mgraphics.line_to(pad + gw * g / 4, pad + gh);
-		mgraphics.move_to(pad, pad + gh * g / 4); mgraphics.line_to(pad + gw, pad + gh * g / 4);
+		mgraphics.move_to(pad + gw * g / 4, top); mgraphics.line_to(pad + gw * g / 4, top + gh);
+		mgraphics.move_to(pad, top + gh * g / 4); mgraphics.line_to(pad + gw, top + gh * g / 4);
 	}
 	mgraphics.stroke();
 	rgba(C_DIAG);
-	mgraphics.move_to(pad, pad + gh); mgraphics.line_to(pad + gw, pad);
+	mgraphics.move_to(pad, top + gh); mgraphics.line_to(pad + gw, top);
+	mgraphics.stroke();
+	rgba([0.62, 0.65, 0.96, 0.25]);
+	mgraphics.rectangle(pad + 0.5, top + 0.5, gw - 1, gh - 1);
 	mgraphics.stroke();
 
 	// curve: input -1..1 across, output -1..1 up
@@ -94,16 +98,31 @@ function paint() {
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
 
-	// label
 	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(9);
+	// type button (top left)
+	var tr = typeRect();
+	rgba([0.62, 0.65, 0.96, 0.22]);
+	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
+	mgraphics.fill();
 	rgba(C_TEXT);
-	mgraphics.move_to(pad + 1, h - 3);
-	mgraphics.show_text(TYPES[Math.max(0, Math.min(5, Math.round(dtype)))]);
-	var dv = Math.round(drive) + "%";
-	var tw = mgraphics.text_measure(dv)[0];
-	mgraphics.move_to(w - pad - tw - 1, h - 3);
-	mgraphics.show_text(dv);
+	mgraphics.move_to(tr[0] + 4, tr[1] + 9);
+	mgraphics.show_text(TYPES[Math.max(0, Math.min(5, Math.round(dtype)))] + " ▾");
+	// bias readout next to the type button
+	if (Math.round(dbias)) {
+		mgraphics.move_to(tr[0] + tr[2] + 5, tr[1] + 9);
+		mgraphics.show_text("Bias " + Math.round(dbias));
+	}
+	// drive / shape / mix readouts (right column): drag up/down
+	var rr = readoutRects(w, h), txt = ["Drive " + Math.round(drive) + "%", "Shape " + Math.round(dshape) + "%", "Mix " + Math.round(dmix) + "%"];
+	for (var q = 0; q < 3; q++) {
+		rgba(q === 0 ? [0.62, 0.65, 0.96, 0.28] : [0.62, 0.65, 0.96, 0.14]);
+		mgraphics.rectangle_rounded(rr[q][0], rr[q][1], rr[q][2], rr[q][3], 3, 3);
+		mgraphics.fill();
+		rgba(C_TEXT);
+		mgraphics.move_to(rr[q][0] + 4, rr[q][1] + 9.5);
+		mgraphics.show_text(txt[q]);
+	}
 
 	rgba(C_BORDER);
 	mgraphics.set_line_width(1);
@@ -111,11 +130,41 @@ function paint() {
 	mgraphics.stroke();
 }
 
-function onclick(x, y) { drag = { x: x, y: y, drive: drive, bias: dbias }; }
+function typeRect() { return [3, 2, 54, 12]; }
+function readoutRects(w, h) {
+	var x = w - 63, bw = 60, rh = 13, gap = Math.max(1, (h - 17 - 3 * rh - 3) / 2);
+	return [[x, 17, bw, rh], [x, 17 + rh + gap, bw, rh], [x, 17 + 2 * (rh + gap), bw, rh]];
+}
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+
+function onclick(x, y) {
+	var w = mgraphics.size[0], h = mgraphics.size[1];
+	if (inRect(x, y, typeRect())) {
+		dtype = (Math.round(dtype) + 1) % TYPES.length;
+		outlet(0, "pset", "dtype", dtype);
+		mgraphics.redraw();
+		drag = null;
+		return;
+	}
+	var rr = readoutRects(w, h);
+	if (inRect(x, y, rr[0])) { drag = { k: "drive", y: y, v: drive }; return; }
+	if (inRect(x, y, rr[1])) { drag = { k: "shape", y: y, v: dshape }; return; }
+	if (inRect(x, y, rr[2])) { drag = { k: "mix", y: y, v: dmix }; return; }
+	drag = { k: "xy", x: x, y: y, drive: drive, bias: dbias };
+}
 onclick.local = 1;
 
 function ondrag(x, y, button) {
 	if (!drag) return;
+	if (drag.k === "shape" || drag.k === "mix" || drag.k === "drive") {
+		var nv = Math.max(0, Math.min(100, drag.v - (y - drag.y) * 0.8));
+		if (drag.k === "drive") { drive = nv; outlet(0, "pset", "drive", Math.round(nv * 10) / 10); }
+		else if (drag.k === "shape") { dshape = nv; outlet(0, "pset", "dshape", Math.round(nv * 10) / 10); }
+		else { dmix = nv; outlet(0, "pset", "dmix", Math.round(nv * 10) / 10); }
+		mgraphics.redraw();
+		if (!button) drag = null;
+		return;
+	}
 	var nd = Math.max(0, Math.min(100, drag.drive - (y - drag.y) * 0.6));
 	var nb = Math.max(-100, Math.min(100, drag.bias + (x - drag.x) * 1.2));
 	if (Math.round(nd * 10) !== Math.round(drive * 10)) { drive = nd; outlet(0, "pset", "drive", nd); }
@@ -125,9 +174,4 @@ function ondrag(x, y, button) {
 }
 ondrag.local = 1;
 
-function ondblclick() {
-	dtype = (Math.round(dtype) + 1) % TYPES.length;
-	outlet(0, "pset", "dtype", dtype);
-	mgraphics.redraw();
-}
-ondblclick.local = 1;
+

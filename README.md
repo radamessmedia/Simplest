@@ -4,18 +4,17 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 | Module | What's in it |
 |---|---|
-| **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch toggle, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, **Randomize all**, **Copy all / Reset / Reset all** |
-| **Grain** (Stretch mode) | Stretch, Speed (bipolar, 0 = freeze), Grain, Spray |
-| **Dist** | Curve display (drag up/down for Drive, left/right for Bias, double-click for the type), type menu (Soft, Hard, Fold, Tube, Rectify, Crush), Drive, Shape, Bias, Mix |
-| **Filter** | Response display (drag left/right for Cutoff, up/down for Resonance, double-click for the type), type menu: Off, LP, HP, BP, **Comb** (tuned to Cutoff, Res = feedback), **Formant** (Cutoff morphs the vowel A-E-I-O-U, Res sharpens it) |
-| **Env** (global) | ADSR display: click **AMP / FLT** to choose the envelope, drag the points for Attack, Decay/Sustain and Release. In FLT, drag **Amt** up/down for the filter envelope depth (±6 octaves) |
-| **Out** | Poly/Mono, Last Played (on by default: the controls follow the last slice you played), Volume |
+| **Slicing** (under the waveform) | Region / Beat / Transient selector. One knob area shows only the controls for the current mode: **Slices** (Region), **Division + BPM** (Beat, BPM 0 = auto) or **Sensitivity** (Transient). Plus **Root** |
+| **Grain** (under the waveform, Stretch mode) | Stretch, Speed (bipolar, 0 = freeze), Grain, Spray |
+| **Slice** | Play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), Repitch/Stretch, Gate, Choke group, MIDI Note + Learn, Pitch, Gain, Pan, Randomize all, Copy all / Reset / Reset all |
+| **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
+| **Dist** | All in the display: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush). Drag the curve up/down for Drive and left/right for Bias. Drag **Drive / Shape / Mix** on the right up/down |
+| **Env** | Large ADSR display: **AMP / FLT** tabs, drag the points, and in FLT drag **Amt**. Its padlock keeps Reset all and Randomize all away from the envelopes |
+| **Out** | Poly/Mono, Last Played (on by default), Volume |
 
-**Locks:** the padlock at the top left of each module (Slice, Grain, Dist, Filter) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
+**Locks:** the padlock on each module (Slice, Grain, Dist, Env at the top left; Filter inside its display) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
 
-**Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). To change the texts, edit `INFO` and `JSUI_INFO` in `build_simplest.py`.
-
-**Slicing (under the waveform):** Region / Beat / Transient, Division, BPM (0 = auto), Slices, Sensitivity, Root.
+**Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
 
 ## Install
 1. Keep all five files in `dist/` together in one folder, for example in your User Library.

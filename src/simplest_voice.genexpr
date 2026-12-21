@@ -382,11 +382,27 @@ h_dyl = dyl;
 h_dxr = dxr;
 h_dyr = dyr;
 
-// ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant
+// ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant, 6 DJ
 fc = clamp(csm * pow(2, famt * fenv * 6), 20, samplerate * 0.45);
 
-if (ftype > 0.5 && ftype < 3.5) {
-	g = tan(pi * fc / samplerate);
+// DJ: one sweep. Cutoff position on the log scale (20 Hz..20 kHz) -> -1..+1:
+// left half = low-pass closing down, centre = bypass, right half = high-pass opening up.
+svfmode = (ftype > 0.5 && ftype < 3.5) ? ftype : 0;
+svffc = fc;
+if (ftype > 5.5) {
+	djp = clamp(log2(fc / 20) / log2(1000), 0, 1) * 2 - 1;
+	if (djp < -0.02) {
+		svfmode = 1;
+		svffc = 20 * pow(1000, djp + 1);
+	} else if (djp > 0.02) {
+		svfmode = 2;
+		svffc = 20 * pow(1000, djp);
+	}
+	svffc = clamp(svffc, 20, samplerate * 0.45);
+}
+
+if (svfmode > 0.5) {
+	g = tan(pi * svffc / samplerate);
 	k = 2 - 1.96 * reso;
 	a1 = 1 / (1 + g * (g + k));
 	a2 = g * a1;
@@ -398,7 +414,7 @@ if (ftype > 0.5 && ftype < 3.5) {
 	l1 = 2 * v1 - l1;
 	l2 = 2 * v2 - l2;
 	hpl = L - k * v1 - v2;
-	L = (ftype < 1.5) ? v2 : ((ftype < 2.5) ? hpl : v1);
+	L = (svfmode < 1.5) ? v2 : ((svfmode < 2.5) ? hpl : v1);
 
 	w3 = R - r2;
 	w1 = a1 * r1 + a2 * w3;
@@ -406,7 +422,7 @@ if (ftype > 0.5 && ftype < 3.5) {
 	r1 = 2 * w1 - r1;
 	r2 = 2 * w2 - r2;
 	hpr = R - k * w1 - w2;
-	R = (ftype < 1.5) ? w2 : ((ftype < 2.5) ? hpr : w1);
+	R = (svfmode < 1.5) ? w2 : ((svfmode < 2.5) ? hpr : w1);
 }
 
 // comb: delay of one period of the cutoff frequency, Res = feedback.

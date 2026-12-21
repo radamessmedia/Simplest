@@ -3,7 +3,7 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 7;
+outlets = 8;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
@@ -12,6 +12,7 @@ setoutletassist(3, "to distortion curve display");
 setoutletassist(4, "to filter display");
 setoutletassist(5, "to envelope display");
 setoutletassist(6, "to icon buttons (locks, play mode)");
+setoutletassist(7, "to thispatcher: show/hide the slicing controls");
 
 var NP = 21;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
@@ -20,7 +21,8 @@ var G = MAXS * NP;    // index of globals in the params buffer
 var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutoff",
              "res", "drive", "dtype", "pan", "grain", "spray", "speed", "choke", "soffset", "note",
              "dshape", "dbias", "dmix"];
-var DEF   = [0, 1, 0, 0, 0, 0, 0, 20000,
+var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
+var DEF   = [0, 1, 0, 0, 0, 0, DJ, DJ_CENTRE,
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
              30, 0, 100];
 var SOFF = 16;
@@ -56,7 +58,9 @@ var LOCKGROUPS = {
 	filter: ["ftype", "cutoff", "res"],
 	dist:   ["dtype", "drive", "dshape", "dbias", "dmix"]
 };
-var locks = { play: 0, grain: 0, filter: 0, dist: 0 };
+var locks = { play: 0, grain: 0, filter: 0, dist: 0, env: 0 };   // env lock: Reset all / Randomize all skip the envelopes
+var LOCKKEYS = ["play", "grain", "filter", "dist", "env"];
+var ENV_DEF = { attack: 1, decay: 300, sustain: 1, release: 60, fattack: 1, fdecay: 300, fsustain: 0, frelease: 200, famt: 0 };
 
 var smpBuf = null, slcBuf = null, prmBuf = null;
 var sel = 0;
@@ -92,6 +96,7 @@ function init(sampleName, slicesName, paramsName) {
 	ready = true;
 	writeAllParams();
 	sendEnv();
+	showSliceControls();
 	doSlice();
 }
 
@@ -113,7 +118,13 @@ function loaded() {
 
 // ---------------------------------------------------------------- slicing controls
 
-function slicemode(v) { smode = clampi(Math.round(v), 0, 2); userRebuild(); }
+function slicemode(v) { smode = clampi(Math.round(v), 0, 2); showSliceControls(); userRebuild(); }
+
+// only the controls the current slicing mode uses are visible (they share one spot)
+function showSliceControls() {
+	var vis = { "Slices": smode === 0, "Division": smode === 1, "SampleBPM": smode === 1, "Sensitivity": smode === 2 };
+	for (var k in vis) outlet(7, "script", vis[k] ? "show" : "hide", k);
+}
 function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) userRebuild(); }
 function sens(v) { sensVal = v; if (smode === 2) userRebuild(); }
 function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) userRebuild(); }
@@ -400,6 +411,13 @@ function pushUI() {
 function p(name, v) {
 	var i = NAMES.indexOf(name);
 	if (i < 0) return;
+	if (name === "ftype") {           // moving in/out of DJ: put the cutoff somewhere sensible
+		var prev = P[sel * NP + 6], c = sel * NP + 7;
+		if (v === DJ && prev !== DJ) P[c] = DJ_CENTRE;
+		else if (prev === DJ && v === 1) P[c] = 20000;
+		else if (prev === DJ && v === 2) P[c] = 20;
+		if (prmBuf) prmBuf.poke(1, c, P[c]);
+	}
 	P[sel * NP + i] = v;
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
 	if (i === NOTE) sendMap();
@@ -566,7 +584,7 @@ var RANDOM = {
 	speed:   function () { return Math.random() < 0.2 ? -Math.round(rnd(50, 150)) : Math.round(rnd(50, 150)); },
 	grain:   function () { return Math.round(rnd(20, 200)); },
 	spray:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(5, 120)); },
-	ftype:   function () { return pick([35, 25, 10, 10, 10, 10]); },
+	ftype:   function () { return pick([25, 20, 10, 10, 10, 10, 15]); },   // Off, LP, HP, BP, Comb, Formant, DJ
 	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
 	res:     function () { return Math.round(rnd(0, 70)); },
 	dtype:   function () { return Math.floor(rnd(0, 6)); },
@@ -576,7 +594,22 @@ var RANDOM = {
 	dmix:    function () { return Math.round(rnd(50, 100)); }
 };
 
+function randomizeEnv() {
+	GLOB.attack = Math.round(Math.exp(rnd(Math.log(0.5), Math.log(40))) * 10) / 10;
+	GLOB.decay = Math.round(rnd(50, 1500));
+	GLOB.sustain = Math.random() < 0.5 ? 1 : Math.round(rnd(0, 100)) / 100;
+	GLOB.release = Math.round(rnd(20, 1200));
+	GLOB.fattack = Math.round(Math.exp(rnd(Math.log(0.5), Math.log(200))) * 10) / 10;
+	GLOB.fdecay = Math.round(rnd(50, 2000));
+	GLOB.fsustain = Math.round(rnd(0, 100)) / 100;
+	GLOB.frelease = Math.round(rnd(20, 1500));
+	GLOB.famt = Math.random() < 0.5 ? 0 : Math.round(rnd(-50, 80)) / 100;
+	writeGlobals();
+	sendEnv();
+}
+
 function randomizeall() {
+	if (!locks.env) randomizeEnv();
 	for (var gname in LOCKGROUPS) {
 		if (locks[gname]) continue;
 		var names = LOCKGROUPS[gname];
@@ -612,6 +645,7 @@ function resetslice() {
 }
 
 function resetall() {
+	if (!locks.env) { for (var ek in ENV_DEF) GLOB[ek] = ENV_DEF[ek]; writeGlobals(); sendEnv(); }
 	var idx = unlockedIndices(true);
 	for (var s = 0; s < MAXS; s++) for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = DEF[idx[q]];
 	writeAllParams();
@@ -640,7 +674,8 @@ function getvalueof() {
 	}
 	var env = [];
 	for (var e = 0; e < ENVKEYS.length; e++) env.push(GLOB[ENVKEYS[e]]);
-	var lk = [locks.play, locks.grain, locks.filter, locks.dist];
+	var lk = [];
+	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
 	var out = [5, trip.length / 3].concat(trip, [frames, masterStart, env.length], env, [lk.length], lk);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
@@ -663,8 +698,8 @@ function setvalueof() {
 			sendEnv();
 		}
 		if (a[0] >= 5) {                      // module locks
-			var nl = Math.round(a[k + 2]), keys = ["play", "grain", "filter", "dist"];
-			for (var li = 0; li < nl && li < keys.length; li++) locks[keys[li]] = a[k + 3 + li] ? 1 : 0;
+			var nl = Math.round(a[k + 2]);
+			for (var li = 0; li < nl && li < LOCKKEYS.length; li++) locks[LOCKKEYS[li]] = a[k + 3 + li] ? 1 : 0;
 			k += 1 + nl;
 		}
 		var ed = a[k + 2];

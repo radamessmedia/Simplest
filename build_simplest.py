@@ -236,11 +236,12 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-DEVICE_W = 946.0
+DEVICE_W = 944.0
 #
-# Layout (x):  waveform 4-376 | SLICE 380-530 | GRAIN / DIST 534-724 | FILTER / ENV 728-880 | OUT 884-942
+# Layout:  waveform 4-376 (SLICING + GRAIN underneath) | SLICE 380-530 | FILTER / DIST 534-704 |
+#          ENV 708-878 (full height) | OUT 882-940
 #
-WAVE = [4, 4, 372, 100]
+WAVE = [4, 4, 372, 94]
 
 # Info View texts (Live shows these when the mouse is over a control). Edit freely.
 INFO = {
@@ -248,6 +249,7 @@ INFO = {
     "Slice By": "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits.",
     "Division": "Beat mode: the grid size, from 1 bar down to 1/32.",
     "Sample BPM": "Beat mode: the sample's tempo. 0 = guess it from the sample length and Live's tempo.",
+    "Show Last Played": "When on, the slice controls jump to the last slice you played.",
     "Slices": "Region mode: how many equal slices.",
     "Sensitivity": "Transient mode: higher finds more, quieter hits.",
     "Root": "The MIDI note that plays slice 1 (automatic mapping).",
@@ -281,11 +283,15 @@ INFO = {
 JSUI_INFO = {
     "wave": ("Waveform", "Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts. Bottom triangles: slice start points."),
-    "curve": ("Distortion curve", "Drag up/down: Drive. Drag left/right: Bias. Double-click: next curve type."),
-    "filter": ("Filter", "Drag left/right: Cutoff (Formant: vowel). Drag up/down: Resonance. Double-click: next type."),
+    "curve": ("Distortion", "Click the type name: next curve. Drag up/down: Drive. Drag left/right: Bias. "
+              "Drag Shape / Mix (bottom) up/down."),
+    "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
+               "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
+               "Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP/FLT: choose the envelope. Drag the points: Attack, Decay/Sustain, Release. "
             "FLT: drag Amt up/down for the filter envelope depth."),
     "lock": ("Lock", "Locked modules are skipped by Copy all, Reset, Reset all and Randomize all."),
+    "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
     "mode1": ("Loop", "Loops the slice while the key is held."),
     "mode2": ("Thru", "Plays from the slice start on to the end of the sample."),
@@ -345,12 +351,13 @@ def build_device():
         c(oid, 0, pp, 0); c(pp, 0, brain, 0)
 
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
+    panel([4, 100, 172, 65], "")
+    panel([180, 100, 196, 65], "GRAIN", tx=18)
     panel([380, 4, 150, 161], "SLICE", tx=18)
-    panel([534, 4, 190, 68], "GRAIN", tx=18)
-    panel([534, 76, 190, 89], "DIST", tx=18)
-    panel([728, 4, 152, 92], "FILTER", tx=18)
-    panel([728, 100, 152, 65], "ENV")
-    panel([884, 4, 58, 161], "OUT")
+    panel([534, 4, 170, 78], "FILTER")
+    panel([534, 86, 170, 79], "DIST", tx=18)
+    panel([708, 4, 170, 161], "ENV", tx=18)
+    panel([882, 4, 58, 161], "OUT")
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
@@ -380,8 +387,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=7,
-                  otypes=[""] * 7, varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=8,
+                  otypes=[""] * 8, varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -397,18 +404,21 @@ def build_device():
     m_z = p.msg("script sendtoback Sample, script bringtofront wave", 480, 230)
     tp = p.obj("thispatcher", 480, 265, ins=1, outs=2, otypes=["", ""])
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
+    c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
-    for fname, pres, key, outlet_n in (("simplest_curve.js", [540, 93, 88, 68], "curve", 3),
-                                       ("simplest_filter.js", [734, 20, 140, 72], "filter", 4),
-                                       ("simplest_env.js", [734, 116, 140, 46], "env", 5)):
+    for fname, pres, key, outlet_n in (("simplest_curve.js", [538, 102, 162, 60], "curve", 3),
+                                       ("simplest_filter.js", [538, 18, 162, 60], "filter", 4),
+                                       ("simplest_env.js", [712, 20, 162, 141], "env", 5)):
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
+        if key == "filter":
+            c(brain, 6, d, 0)   # its padlock state
 
     # icon buttons: module locks (top-left corner of each module) and the three play modes
     icons = []
-    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [537, 6, 13, 13]),
-                      ("dist", [537, 78, 13, 13]), ("filter", [731, 6, 13, 13])):
-        icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
+    for grp, pres in (("play", [383, 6, 13, 13]), ("grain", [183, 102, 13, 13]),
+                      ("dist", [537, 88, 13, 13]), ("env", [711, 6, 13, 13])):
+        icons.append(jsui("simplest_icon.js", pres, "lockenv" if grp == "env" else "lock", ["lock", grp]))
     for m, x in ((0, 386), (1, 408), (2, 430)):
         icons.append(jsui("simplest_icon.js", [x, 22, 20, 16], "mode%d" % m, ["mode", m]))
     for ic in icons:
@@ -424,7 +434,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [892, 58, 42, 104], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [890, 58, 42, 104], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -438,24 +448,26 @@ def build_device():
     c(gain, 0, out, 0); c(gain, 1, out, 1)
 
     # ---- under the waveform: slicing setup (saved with the set)
-    smode = tab([4, 110, 152, 16], "Slice By", "Slice By", ["Region", "Beat", "Transient"], initial=0)
-    div = menu([4, 130, 74, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([82, 130, 74, 16], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
-    nsl = dial(162, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(208, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    root = dial(254, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
-    p.comment("Wheel: zoom · Drag: scroll",
-              [1000, 1300, 220, 30], pres=[4, 150, 154, 16], fontsize=7.0,
-              textcolor=[0.75, 0.77, 0.9, 0.6])
+    # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
+    smode = tab([8, 104, 62, 57], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    nsl = dial(78, 110, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(78, 110, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
+    div = menu([74, 114, 52, 16], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([74, 134, 52, 16], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
+    for b in p.boxes:                                 # default mode is Region: start with the others hidden
+        if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM"):
+            b["box"]["hidden"] = 1
+    root = dial(128, 110, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
     to_brain(root, "g root", 760, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([888, 20, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
+    mono = text([886, 20, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=0)
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([888, 38, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
+    foll = text([886, 38, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
     to_brain(foll, "follow", 1960, 1000)
 
     # ---- per-slice controls
@@ -472,22 +484,13 @@ def build_device():
         ("gain", dial(432, 62, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(478, 62, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         ("learn", text([386, 114, 46, 16], "S Learn", "Learn", "Learn", 1, invisible=H)),
-        # GRAIN panel (Stretch mode): knobs
-        ("stretch", dial(540, 21, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
+        # GRAIN panel under the waveform (Stretch mode): knobs
+        ("stretch", dial(184, 115, "S Stretch", "Stretch", mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(586, 21, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(632, 21, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(678, 21, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
-        # DIST panel (curve display at left)
-        ("dtype", menu([586, 78, 80, 13], "S Dist", "Dist", ["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"],
-                       invisible=H)),
-        ("drive", numbox([634, 94, 84, 15], "S Drive", "Drive", mn=0, mx=100, unit=9, units="Drive %.0f%%", invisible=H)),
-        ("dshape", numbox([634, 111, 84, 15], "S Shape", "Shape", mn=0, mx=100, unit=9, units="Shape %.0f%%", invisible=H)),
-        ("dbias", numbox([634, 128, 84, 15], "S Bias", "Bias", mn=-100, mx=100, unit=9, units="Bias %.0f", invisible=H)),
-        ("dmix", numbox([634, 145, 84, 15], "S Mix", "Mix", mn=0, mx=100, unit=9, units="Mix %.0f%%", invisible=H)),
-        # FILTER panel (response display below the header)
-        ("ftype", menu([790, 5, 84, 13], "S Filter", "Filter", ["Off", "LP", "HP", "BP", "Comb", "Formant"],
-                       invisible=H)),
+        ("speed", dial(230, 115, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(276, 115, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(322, 115, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        # FILTER and DIST are controlled entirely from their displays
     ]
     direct = ("learn",)   # actions, not stored slice values
     names = [n for n, _ in per] + ["slice"]

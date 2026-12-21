@@ -1,8 +1,10 @@
 // Simplest filter display: frequency response of the selected slice's filter.
 //
-//   drag left / right   Cutoff (for Formant: the vowel, A-E-I-O-U)
-//   drag up / down      Resonance
-//   double-click        next filter type
+//   click the type name (top left)   next filter type
+//   drag left / right                Cutoff (DJ: left = low-pass, centre = off, right = high-pass;
+//                                    Formant: the vowel A-E-I-O-U)
+//   drag up / down                   Resonance
+//   padlock (bottom left)            lock the filter module
 //
 // The responses approximate what the voice does (simplest_voice.genexpr).
 
@@ -13,8 +15,10 @@ mgraphics.autofill = 0;
 inlets = 1;
 outlets = 1;
 
-var TYPES = ["Off", "LP", "HP", "BP", "Comb", "Formant"];
-var ftype = 0, cutoff = 20000, res = 0;   // res in % (0-100)
+var TYPES = ["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"];   // index = value sent to the voice
+var CYCLE = [6, 1, 2, 3, 4, 5, 0];                                  // order the type label steps through
+var ftype = 6, cutoff = 632.46, res = 0;   // res in % (0-100)
+var locked = 0;
 var drag = null;
 var FMIN = 20, FMAX = 20000, DBMIN = -36, DBMAX = 24;
 
@@ -30,6 +34,7 @@ var C_BORDER = [0.62, 0.65, 0.96, 0.55];
 
 // "filter type cutoff res" from the brain
 function filter(t, c, r) { ftype = Math.round(t); cutoff = c; res = r; mgraphics.redraw(); }
+function lockstate(g, v) { if (String(g) === "filter") { locked = v ? 1 : 0; mgraphics.redraw(); } }
 
 function f2x(f, w) { return Math.log(f / FMIN) / Math.log(FMAX / FMIN) * w; }
 function x2f(x, w) { return FMIN * Math.pow(FMAX / FMIN, Math.max(0, Math.min(1, x / w))); }
@@ -45,13 +50,23 @@ function formants() {
 	return out;
 }
 
+// DJ: map the cutoff position to LP / bypass / HP (same as the voice)
+function djMode() {
+	var d = Math.max(0, Math.min(1, Math.log(cutoff / 20) / Math.log(1000))) * 2 - 1;
+	if (d < -0.02) return [1, 20 * Math.pow(1000, d + 1)];
+	if (d > 0.02) return [2, 20 * Math.pow(1000, d)];
+	return [0, cutoff];
+}
+
 function mag(f) {
 	var r = res * 0.01;
-	if (ftype === 1 || ftype === 2 || ftype === 3) {
-		var k = 2 - 1.96 * r, w = f / cutoff;
+	var mode = ftype, fc = cutoff;
+	if (ftype === 6) { var dm = djMode(); mode = dm[0]; fc = dm[1]; if (mode === 0) return 1; }
+	if (mode === 1 || mode === 2 || mode === 3) {
+		var k = 2 - 1.96 * r, w = f / fc;
 		var den = Math.sqrt((1 - w * w) * (1 - w * w) + (k * w) * (k * w));
-		if (ftype === 1) return 1 / den;
-		if (ftype === 2) return (w * w) / den;
+		if (mode === 1) return 1 / den;
+		if (mode === 2) return (w * w) / den;
 		return (k * w) / den / k;            // BP output as the voice uses it (peak 1/k)
 	}
 	if (ftype === 4) {                       // feedback comb, period = 1/cutoff
@@ -115,15 +130,38 @@ function paint() {
 		mgraphics.fill();
 	}
 
+	// type button (top left): click to change
 	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(9);
+	var tr = typeRect();
+	rgba([0.62, 0.65, 0.96, 0.22]);
+	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
+	mgraphics.fill();
 	rgba(C_TEXT);
-	mgraphics.move_to(4, 10);
-	mgraphics.show_text(TYPES[ftype] || "Off");
-	var lab = ftype === 0 ? "" : (ftype === 5 ? vowelName() : fmtHz(cutoff)) + "  " + Math.round(res) + "%";
+	var tl = (TYPES[ftype] || "Off") + " ▾";
+	mgraphics.move_to(tr[0] + 4, tr[1] + 9);
+	mgraphics.show_text(tl);
+	var lab = ftype === 0 ? "" : (ftype === 5 ? vowelName() : (ftype === 6 ? djLabel() : fmtHz(cutoff))) + "  " + Math.round(res) + "%";
 	var tw = mgraphics.text_measure(lab)[0];
 	mgraphics.move_to(w - tw - 4, 10);
 	mgraphics.show_text(lab);
+
+	// padlock (bottom left)
+	var lr = lockRect(h);
+	rgba(locked ? [0.62, 0.65, 0.96, 1] : [0.11, 0.115, 0.14, 1]);
+	mgraphics.rectangle_rounded(lr[0], lr[1], lr[2], lr[3], 3, 3);
+	mgraphics.fill();
+	rgba([0.62, 0.65, 0.96, 0.6]);
+	mgraphics.set_line_width(1);
+	mgraphics.rectangle_rounded(lr[0], lr[1], lr[2], lr[3], 3, 3);
+	mgraphics.stroke();
+	rgba(locked ? [0.08, 0.08, 0.1, 1] : [0.62, 0.65, 0.96, 0.8]);
+	var lcx = lr[0] + lr[2] / 2, lcy = lr[1] + lr[3] / 2;
+	mgraphics.rectangle(lcx - 3.5, lcy - 0.5, 7, 4.5);
+	mgraphics.fill();
+	mgraphics.set_line_width(1.2);
+	mgraphics.arc(lcx, lcy - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
+	mgraphics.stroke();
 
 	rgba(C_BORDER);
 	mgraphics.set_line_width(1);
@@ -131,13 +169,30 @@ function paint() {
 	mgraphics.stroke();
 }
 
+function typeRect() { return [3, 2, 50, 12]; }
+function lockRect(h) { return [3, h - 16, 13, 13]; }
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+function djLabel() { var m = djMode(); return m[0] === 0 ? "off" : (m[0] === 1 ? "LP " : "HP ") + fmtHz(m[1]); }
+
 function vowelName() {
 	var v = Math.max(0, Math.min(4, Math.log(cutoff / 20) / Math.log(1000) * 4));
 	return ["A", "E", "I", "O", "U"][Math.round(v)];
 }
 function fmtHz(f) { return f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + "k" : Math.round(f) + "Hz"; }
 
-function onclick(x, y) { drag = { x: x, y: y, c: cutoff, r: res }; }
+function onclick(x, y) {
+	var h = mgraphics.size[1];
+	if (inRect(x, y, typeRect())) { nextType(); drag = null; return; }
+	if (inRect(x, y, lockRect(h))) { locked = locked ? 0 : 1; outlet(0, "lock", "filter", locked); drag = null; mgraphics.redraw(); return; }
+	drag = { x: x, y: y, c: cutoff, r: res };
+}
+
+function nextType() {
+	var i = CYCLE.indexOf(ftype);
+	ftype = CYCLE[(i + 1) % CYCLE.length];
+	outlet(0, "pset", "ftype", ftype);
+	mgraphics.redraw();
+}
 onclick.local = 1;
 
 function ondrag(x, y, button) {
@@ -152,9 +207,4 @@ function ondrag(x, y, button) {
 }
 ondrag.local = 1;
 
-function ondblclick() {
-	ftype = (ftype + 1) % TYPES.length;
-	outlet(0, "pset", "ftype", ftype);
-	mgraphics.redraw();
-}
-ondblclick.local = 1;
+
