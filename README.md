@@ -12,6 +12,15 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Env** | Large ADSR display: one **AMP / FILTER** button switches envelopes, drag the points, and in FILTER drag **Amt** (bottom right). Padlock (bottom left) keeps Reset all and Randomize all away from the envelopes |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
+**Waveform:**
+- **Drop** a sample anywhere on the waveform.
+- **Mouse wheel** zooms in and out around the mouse (Max 9). Shift+wheel or sideways scrolling moves left and right. **Drag empty space** to scroll. The **− / + / Fit** buttons are in the top right.
+- **Click** empty space to select a slice.
+- **Slice markers** light up white when the mouse is over them, which means a click grabs the marker instead of scrolling. Drag one to move that slice's start. **Double-click** empty space to add a marker, or a marker to delete it.
+- **Master marker (neon green):** the first marker. Slicing begins here, and dragging it re-slices from the new point.
+- **Start handles (▲ along the bottom edge):** fine-tune where each slice starts playing. Double-click a handle to reset it.
+- **Labels** show each slice's MIDI note (hand-set notes in yellow). Playing slices show a scanning highlight and a playhead.
+
 **Locks:** the padlock on each module (top left on Slice and Grain; bottom left inside the Filter, Dist and Env displays) keeps that module out of Copy all, Reset, Reset all and Randomize all. Locks are saved with the set.
 
 **Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
