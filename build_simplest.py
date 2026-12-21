@@ -236,7 +236,7 @@ def build_voice():
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-GRAIN_BG = [0.085, 0.09, 0.11, 1.0]     # Grain module: clearly darker than PANEL_BG
+GRAIN_BG = [0.12, 0.125, 0.145, 1.0]    # Grain / Out modules: a darker shade of PANEL_BG
 
 
 def fill(color):
@@ -250,7 +250,9 @@ DEVICE_W = 980.0
 #   waveform 0-378 x 0-98, SLICING 0-176 / GRAIN 176-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
 #   DIST 530-702 (bottom) | ENV 702-922 | OUT 922-980
 #
-WAVE = [0, 0, 378, 98]
+WAVE = [0, 0, 378, 102]          # bottom edge = bottom of the envelope buttons
+ROW_Y = 102                      # top of the bottom strip (slicing / grain / env knobs)
+KNOB_Y = ROW_Y + (169 - ROW_Y - 48) // 2     # every bottom-row knob: same height, centred in the strip
 SLICE_X, SLICE_W = 384, 140     # Slice module content area (6 px margin each side)
 
 
@@ -351,7 +353,7 @@ def build_device():
         return L("live.dial", [px, py, dw, dh], ln, sn, 1, 2, ["", "float"], extra=ex, **kw)
 
     def tab(pres, ln, sn, enum, lines=1, **kw):
-        ex = {"num_lines_patching": lines, "num_lines_presentation": lines}
+        ex = {"num_lines_patching": lines, "num_lines_presentation": lines, "spacing_x": 0.0, "spacing_y": 0.0}
         ex.update(tabtint)
         return L("live.tab", pres, ln, sn, 1, 3, ["", "", "float"], ptype=2, enum=enum, unit=10, extra=ex, **kw)
 
@@ -384,10 +386,10 @@ def build_device():
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
     # Background tiles: they never overlap each other (so layer order can't hide anything) and they all sit
     # on the background layer (so every control is drawn on top). The displays draw their own backgrounds.
-    for rect, color in (([0, 98, 176, 71], PANEL_BG),            # SLICING (under the waveform)
-                        ([176, 98, 202, 71], GRAIN_BG),          # GRAIN: darker shade
+    for rect, color in (([0, ROW_Y, 176, 169 - ROW_Y], PANEL_BG),     # SLICING (under the waveform)
+                        ([176, ROW_Y, 202, 169 - ROW_Y], GRAIN_BG),   # GRAIN: darker shade
                         ([378, 0, 152, 169], PANEL_BG),          # SLICE
-                        ([702, 106, 220, 63], PANEL_BG),         # ENV knob row (the env display covers 0-106)
+                        ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),   # ENV knob row (the env display covers 0-102)
                         ([922, 0, DEVICE_W - 922, 169], GRAIN_BG)):   # OUT: darker shade
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               ignoreclick=1, rounded=0, border=0, **fill(color))
@@ -442,7 +444,7 @@ def build_device():
     c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 172, 85], "curve", 3),
                                        ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
-                                       ("simplest_env.js", [702, 0, 220, 106], "env", 5)):   # plot 0-84 = Filter
+                                       ("simplest_env.js", [702, 0, 220, ROW_Y], "env", 5)):   # plot 0-84 = Filter, buttons 84-102
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
         c(brain, 6, d, 0)       # its padlock state
@@ -451,7 +453,7 @@ def build_device():
     icons = []
     # Slice header row: padlock, three play modes, slice number (spread evenly)
     hx = spread([13, 18, 18, 18, 50])
-    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [180, 152, 13, 13])):
+    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [181, 169 - 17, 13, 13])):
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
     for m in (0, 1, 2):
         icons.append(jsui("simplest_icon.js", [hx[1 + m], 7, 18, 15], "mode%d" % m, ["mode", m]))
@@ -483,16 +485,17 @@ def build_device():
 
     # ---- under the waveform: slicing setup (saved with the set)
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
-    smode = tab([6, 104, 62, 59], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
-    nsl = dial(76, 108, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(76, 108, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    div = menu([72, 112, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([72, 132, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
+    sx = spread([62, 52, 44], x0=6, width=164)      # Slice By | knob area | Root
+    smode = tab([sx[0], KNOB_Y, 62, 48], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    nsl = dial(sx[1] + 4, KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(sx[1] + 4, KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
+    div = menu([sx[1], KNOB_Y + 6, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([sx[1], KNOB_Y + 26, 52, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f BPM", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM"):
             b["box"]["hidden"] = 1
-    root = dial(126, 108, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
+    root = dial(sx[2], KNOB_Y, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
@@ -508,6 +511,7 @@ def build_device():
     slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
     r2 = spread([36, 58, 36])          # Gate / Choke / Note
+    gx = spread([42] * 4, x0=198, width=174)        # Grain knobs (left margin holds the padlock)
     dx = spread([44, 44, 44])          # Pitch / Gain / Pan knobs
     per = [
         # SLICE panel (mode icons at 386-450)
@@ -519,24 +523,25 @@ def build_device():
         ("gain", dial(dx[1], 52, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("algo", text([198, 106, 44, 14], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
-        ("stretch", dial(198, 120, "S Stretch", "Stretch", extra={"showname": 0}, dh=36, mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("algo", text([gx[0], KNOB_Y, 42, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
+        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=42, dh=35, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(242, 108, "S Speed", "Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(286, 108, "S Grain", "Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(330, 108, "S Spray", "Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=42, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=42, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
     ]
     direct = ()           # actions, not stored slice values
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
+    ex = spread([42] * 5, x0=706, width=212)
     envk = [
-        ("eatt", dial(707, 108, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
-        ("edec", dial(749, 108, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
-        ("esus", dial(791, 108, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
-        ("erel", dial(833, 108, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
-        ("famt", dial(875, 108, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
-        ("pamt", dial(875, 108, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
+        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
+        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
+        ("esus", dial(ex[2], KNOB_Y, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
+        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
+        ("famt", dial(ex[4], KNOB_Y, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(ex[4], KNOB_Y, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
     for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
         if name in ("famt", "pamt"):

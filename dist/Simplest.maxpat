@@ -47,17 +47,17 @@
      "numoutlets": 0,
      "patching_rect": [
       0.0,
-      98.0,
+      102.0,
       176.0,
-      71.0
+      67.0
      ],
      "outlettype": [],
      "presentation": 1,
      "presentation_rect": [
       0.0,
-      98.0,
+      102.0,
       176.0,
-      71.0
+      67.0
      ],
      "background": 1,
      "ignoreclick": 1,
@@ -104,47 +104,47 @@
      "numoutlets": 0,
      "patching_rect": [
       176.0,
-      98.0,
+      102.0,
       202.0,
-      71.0
+      67.0
      ],
      "outlettype": [],
      "presentation": 1,
      "presentation_rect": [
       176.0,
-      98.0,
+      102.0,
       202.0,
-      71.0
+      67.0
      ],
      "background": 1,
      "ignoreclick": 1,
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.085,
-      0.09,
-      0.11,
+      0.12,
+      0.125,
+      0.145,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "color1": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "color2": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "angle": 270.0,
@@ -218,17 +218,17 @@
      "numoutlets": 0,
      "patching_rect": [
       702.0,
-      106.0,
+      102.0,
       220.0,
-      63.0
+      67.0
      ],
      "outlettype": [],
      "presentation": 1,
      "presentation_rect": [
       702.0,
-      106.0,
+      102.0,
       220.0,
-      63.0
+      67.0
      ],
      "background": 1,
      "ignoreclick": 1,
@@ -292,30 +292,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.085,
-      0.09,
-      0.11,
+      0.12,
+      0.125,
+      0.145,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "color1": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "color2": [
-       0.085,
-       0.09,
-       0.11,
+       0.12,
+       0.125,
+       0.145,
        1.0
       ],
       "angle": 270.0,
@@ -515,7 +515,7 @@
       0.0,
       0.0,
       378.0,
-      98.0
+      102.0
      ],
      "parameter_enable": 1,
      "varname": "Sample",
@@ -744,7 +744,7 @@
       1400.0,
       300.0,
       378.0,
-      98.0
+      102.0
      ],
      "outlettype": [
       ""
@@ -754,7 +754,7 @@
       0.0,
       0.0,
       378.0,
-      98.0
+      102.0
      ],
      "filename": "simplest_view.js",
      "parameter_enable": 0,
@@ -866,7 +866,7 @@
       2102.0,
       300.0,
       220.0,
-      106.0
+      102.0
      ],
      "outlettype": [
       ""
@@ -876,7 +876,7 @@
       702.0,
       0.0,
       220.0,
-      106.0
+      102.0
      ],
      "filename": "simplest_env.js",
      "parameter_enable": 0,
@@ -923,7 +923,7 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1580.0,
+      1581.0,
       452.0,
       13.0,
       13.0
@@ -933,7 +933,7 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      180.0,
+      181.0,
       152.0,
       13.0,
       13.0
@@ -1288,9 +1288,9 @@
      "numoutlets": 3,
      "patching_rect": [
       1006.0,
-      1104.0,
+      1111.0,
       62.0,
-      59.0
+      48.0
      ],
      "outlettype": [
       "",
@@ -1300,9 +1300,9 @@
      "presentation": 1,
      "presentation_rect": [
       6.0,
-      104.0,
+      111.0,
       62.0,
-      59.0
+      48.0
      ],
      "parameter_enable": 1,
      "varname": "Slice By",
@@ -1329,6 +1329,8 @@
      "annotation_name": "Slice By",
      "num_lines_patching": 3,
      "num_lines_presentation": 3,
+     "spacing_x": 0.0,
+     "spacing_y": 0.0,
      "activebgoncolor": [
       0.62,
       0.65,
@@ -1344,8 +1346,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1076.0,
-      1108.0,
+      1075.0,
+      1111.0,
       44.0,
       48.0
      ],
@@ -1355,8 +1357,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      76.0,
-      108.0,
+      75.0,
+      111.0,
       44.0,
       48.0
      ],
@@ -1400,8 +1402,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1076.0,
-      1108.0,
+      1075.0,
+      1111.0,
       44.0,
       48.0
      ],
@@ -1411,8 +1413,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      76.0,
-      108.0,
+      75.0,
+      111.0,
       44.0,
       48.0
      ],
@@ -1457,8 +1459,8 @@
      "numinlets": 1,
      "numoutlets": 3,
      "patching_rect": [
-      1072.0,
-      1112.0,
+      1071.0,
+      1117.0,
       52.0,
       15.0
      ],
@@ -1469,8 +1471,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      72.0,
-      112.0,
+      71.0,
+      117.0,
       52.0,
       15.0
      ],
@@ -1510,8 +1512,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1072.0,
-      1132.0,
+      1071.0,
+      1137.0,
       52.0,
       15.0
      ],
@@ -1521,8 +1523,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      72.0,
-      132.0,
+      71.0,
+      137.0,
       52.0,
       15.0
      ],
@@ -1563,7 +1565,7 @@
      "numoutlets": 2,
      "patching_rect": [
       1126.0,
-      1108.0,
+      1111.0,
       44.0,
       48.0
      ],
@@ -1574,7 +1576,7 @@
      "presentation": 1,
      "presentation_rect": [
       126.0,
-      108.0,
+      111.0,
       44.0,
       48.0
      ],
@@ -2235,9 +2237,9 @@
      "numoutlets": 2,
      "patching_rect": [
       1198.0,
-      1106.0,
-      44.0,
-      14.0
+      1111.0,
+      42.0,
+      13.0
      ],
      "outlettype": [
       "",
@@ -2247,9 +2249,9 @@
      "presentation": 1,
      "presentation_rect": [
       198.0,
-      106.0,
-      44.0,
-      14.0
+      111.0,
+      42.0,
+      13.0
      ],
      "parameter_enable": 1,
      "varname": "S Algo",
@@ -2289,9 +2291,9 @@
      "numoutlets": 2,
      "patching_rect": [
       1198.0,
-      1120.0,
-      44.0,
-      36.0
+      1124.0,
+      42.0,
+      35.0
      ],
      "outlettype": [
       "",
@@ -2300,9 +2302,9 @@
      "presentation": 1,
      "presentation_rect": [
       198.0,
-      120.0,
-      44.0,
-      36.0
+      124.0,
+      42.0,
+      35.0
      ],
      "parameter_enable": 1,
      "varname": "S Stretch",
@@ -2345,8 +2347,8 @@
      "numoutlets": 2,
      "patching_rect": [
       1242.0,
-      1108.0,
-      44.0,
+      1111.0,
+      42.0,
       48.0
      ],
      "outlettype": [
@@ -2356,8 +2358,8 @@
      "presentation": 1,
      "presentation_rect": [
       242.0,
-      108.0,
-      44.0,
+      111.0,
+      42.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -2398,8 +2400,8 @@
      "numoutlets": 2,
      "patching_rect": [
       1286.0,
-      1108.0,
-      44.0,
+      1111.0,
+      42.0,
       48.0
      ],
      "outlettype": [
@@ -2409,8 +2411,8 @@
      "presentation": 1,
      "presentation_rect": [
       286.0,
-      108.0,
-      44.0,
+      111.0,
+      42.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -2452,8 +2454,8 @@
      "numoutlets": 2,
      "patching_rect": [
       1330.0,
-      1108.0,
-      44.0,
+      1111.0,
+      42.0,
       48.0
      ],
      "outlettype": [
@@ -2463,8 +2465,8 @@
      "presentation": 1,
      "presentation_rect": [
       330.0,
-      108.0,
-      44.0,
+      111.0,
+      42.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -2505,8 +2507,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1707.0,
-      1108.0,
+      1706.0,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2516,8 +2518,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      707.0,
-      108.0,
+      706.0,
+      111.0,
       42.0,
       48.0
      ],
@@ -2559,8 +2561,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1749.0,
-      1108.0,
+      1748.5,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2570,8 +2572,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      749.0,
-      108.0,
+      748.5,
+      111.0,
       42.0,
       48.0
      ],
@@ -2614,7 +2616,7 @@
      "numoutlets": 2,
      "patching_rect": [
       1791.0,
-      1108.0,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2625,7 +2627,7 @@
      "presentation": 1,
      "presentation_rect": [
       791.0,
-      108.0,
+      111.0,
       42.0,
       48.0
      ],
@@ -2666,8 +2668,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1833.0,
-      1108.0,
+      1833.5,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2677,8 +2679,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      833.0,
-      108.0,
+      833.5,
+      111.0,
       42.0,
       48.0
      ],
@@ -2720,8 +2722,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1875.0,
-      1108.0,
+      1876.0,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2731,8 +2733,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      875.0,
-      108.0,
+      876.0,
+      111.0,
       42.0,
       48.0
      ],
@@ -2774,8 +2776,8 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1875.0,
-      1108.0,
+      1876.0,
+      1111.0,
       42.0,
       48.0
      ],
@@ -2785,8 +2787,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      875.0,
-      108.0,
+      876.0,
+      111.0,
       42.0,
       48.0
      ],
