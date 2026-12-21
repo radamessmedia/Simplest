@@ -559,12 +559,15 @@ def build_device():
         ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
         # FM knobs (right half of the FM module; hidden while Dist is shown)
-        ("fmwave", dial(618, 86, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10,
-                        dw=42, dh=33, invisible=H)),
-        ("fmpitch", dial(660, 86, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=42, dh=33, invisible=H)),
-        ("fmfine", dial(618, 121, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=42, dh=33,
-                        invisible=H)),
-        ("fmamt", dial(660, 121, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=42, dh=33, invisible=H)),
+        # small knobs: name only (their values are shown in the FM display on the left)
+        ("fmwave", dial(619, 86, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10,
+                        dw=40, dh=34, invisible=H, extra={"shownumber": 0})),
+        ("fmpitch", dial(659, 86, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=34, invisible=H,
+                         extra={"shownumber": 0})),
+        ("fmfine", dial(619, 120, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=34,
+                        invisible=H, extra={"shownumber": 0})),
+        ("fmamt", dial(659, 120, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, invisible=H,
+                       extra={"shownumber": 0})),
     ]
     for name, oid in per:                       # FM knobs: named for show/hide, start hidden
         if name.startswith("fm"):

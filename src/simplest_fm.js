@@ -79,9 +79,15 @@ function paint() {
 	rgba(C_TEXT);
 	mgraphics.move_to(tr[0] + 4, tr[1] + 9.5);
 	mgraphics.show_text(WAVES[wave] + " ▾");
+	// values of the knobs on the right (they show names only): Amount top right, Pitch/Fine bottom right
+	mgraphics.set_font_size(8.5);
 	var al = Math.round(amt) + "%", aw = mgraphics.text_measure(al)[0];
-	mgraphics.move_to(w - aw - 4, h - 6);
+	mgraphics.move_to(w - aw - 4, tr[1] + 9.5);
 	mgraphics.show_text(al);
+	var pl = (fpitch > 0 ? "+" : "") + Math.round(fpitch) + "st " + (fine > 0 ? "+" : "") + Math.round(fine) + "ct";
+	var pw = mgraphics.text_measure(pl)[0];
+	mgraphics.move_to(w - pw - 4, h - 6);
+	mgraphics.show_text(pl);
 
 	// padlock
 	var lr = lockRect(h);

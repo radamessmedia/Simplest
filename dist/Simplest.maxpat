@@ -2698,10 +2698,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1618.0,
+      1619.0,
       1086.0,
-      42.0,
-      33.0
+      40.0,
+      34.0
      ],
      "outlettype": [
       "",
@@ -2709,10 +2709,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      618.0,
+      619.0,
       86.0,
-      42.0,
-      33.0
+      40.0,
+      34.0
      ],
      "parameter_enable": 1,
      "varname": "FMWave",
@@ -2747,6 +2747,7 @@
       0.96,
       1.0
      ],
+     "shownumber": 0,
      "hidden": 1
     }
    },
@@ -2757,10 +2758,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1660.0,
+      1659.0,
       1086.0,
-      42.0,
-      33.0
+      40.0,
+      34.0
      ],
      "outlettype": [
       "",
@@ -2768,10 +2769,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      660.0,
+      659.0,
       86.0,
-      42.0,
-      33.0
+      40.0,
+      34.0
      ],
      "parameter_enable": 1,
      "varname": "FMPitch",
@@ -2801,6 +2802,7 @@
       0.96,
       1.0
      ],
+     "shownumber": 0,
      "hidden": 1
     }
    },
@@ -2811,10 +2813,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1618.0,
-      1121.0,
-      42.0,
-      33.0
+      1619.0,
+      1120.0,
+      40.0,
+      34.0
      ],
      "outlettype": [
       "",
@@ -2822,10 +2824,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      618.0,
-      121.0,
-      42.0,
-      33.0
+      619.0,
+      120.0,
+      40.0,
+      34.0
      ],
      "parameter_enable": 1,
      "varname": "FMFine",
@@ -2856,6 +2858,7 @@
       0.96,
       1.0
      ],
+     "shownumber": 0,
      "hidden": 1
     }
    },
@@ -2866,10 +2869,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1660.0,
-      1121.0,
-      42.0,
-      33.0
+      1659.0,
+      1120.0,
+      40.0,
+      34.0
      ],
      "outlettype": [
       "",
@@ -2877,10 +2880,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      660.0,
-      121.0,
-      42.0,
-      33.0
+      659.0,
+      120.0,
+      40.0,
+      34.0
      ],
      "parameter_enable": 1,
      "varname": "FMAmt",
@@ -2910,6 +2913,7 @@
       0.96,
       1.0
      ],
+     "shownumber": 0,
      "hidden": 1
     }
    },

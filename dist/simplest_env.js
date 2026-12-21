@@ -152,8 +152,10 @@ function paint() {
 		mgraphics.rectangle(r2[0], r2[1], r2[2], r2[3]);
 		mgraphics.fill();
 		if (on) mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1); else rgba(C_TEXT);
+		// centre the label in its button: width from text_measure, capitals centred on the
+		// font's cap height (about 0.7 of the size), rounded to whole pixels
 		var tw2 = mgraphics.text_measure(NAMES[k])[0];
-		mgraphics.move_to(r2[0] + (r2[2] - tw2) / 2, r2[1] + r2[3] / 2 + 3.5);
+		mgraphics.move_to(Math.round(r2[0] + (r2[2] - tw2) / 2), Math.round(r2[1] + (r2[3] + 8.5 * 0.7) / 2));
 		mgraphics.show_text(NAMES[k]);
 	}
 	drawLock(h);
