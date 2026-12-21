@@ -4,6 +4,8 @@
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
 //   drag the end point               Release (left/right)
+//   Alt + drag a segment             bend it (up = bulge up, down = bulge down); the segment lights up
+//   Alt + double-click a segment     straighten it
 //   (the knobs under the display edit the same values; Amt is a knob)
 //   padlock (bottom left)            lock THIS envelope (each envelope has its own lock)
 
@@ -19,6 +21,10 @@ var NAMES = ["AMP", "FILTER", "PITCH"];
 var LOCKS = ["envamp", "envflt", "envpitch"];
 var lockOn = { envamp: 0, envflt: 0, envpitch: 0 };
 var A = 1, D = 300, S = 1, Rl = 60, amt = 0;
+var CA = 0, CD = 0, CR = 0;            // segment curves, -100..100 (+ bulges up)
+var hoverSeg = null;                   // segment under the mouse while Alt is held
+var MAXMS = 30000;                     // longest attack / decay / release
+var C_HILITE = [1, 1, 1, 0.12];        // curve-edit highlight behind the segment
 var drag = null;
 var LOCKGROUP = "envamp";              // follows the open envelope
 
@@ -75,8 +81,9 @@ function clickLock(x, y, h) {
 
 
 // "env target attack decay sustain release amount" from the brain
-function env(t, a, d, s, r) {
+function env(t, a, d, s, r, ca, cd, cr) {
 	target = Math.round(t); A = a; D = d; S = s; Rl = r;
+	CA = ca || 0; CD = cd || 0; CR = cr || 0;
 	LOCKGROUP = LOCKS[target];
 	locked = lockOn[LOCKGROUP];
 	mgraphics.redraw();
@@ -93,20 +100,46 @@ function btnRects(w) {
 function plotRect(w, h) { return [0, 0, w, h - BTN_ROW]; }      // full-bleed, like the Filter display
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
-// time -> width: square-root scale, so short and long times both stay usable
-function tw(ms, pw) { return Math.sqrt(Math.max(0.5, ms) / 4000) * pw * 0.3; }
-function wt(px, pw) { var v = px / (pw * 0.3); return Math.max(0.5, Math.min(4000, v * v * 4000)); }
+// time -> width: square-root scale, so short and long times both stay usable.
+// The whole envelope is then stretched to fill the plot's width (frozen while dragging).
+function tw(ms) { return Math.sqrt(Math.max(0.5, Math.min(MAXMS, ms)) / MAXMS); }
+function wt(u) { u = Math.max(0, u); return Math.max(0.5, Math.min(MAXMS, u * u * MAXMS)); }
+function SUSW(wsum) { return Math.max(0.04, wsum * 0.18); }      // sustain segment: about 15% of the width
 
 function points(w, h) {
-	var r = plotRect(w, h), pad = 6;
-	var top = r[1] + pad, bot = r[1] + r[3] - pad, pw = r[2] - 2 * pad;
-	var x0 = r[0] + pad;
-	var xa = x0 + tw(A, pw);
-	var xd = xa + tw(D, pw);
-	var xs = xd + pw * 0.12;                       // sustain segment: fixed width
-	var xr = Math.min(r[0] + r[2] - pad, xs + tw(Rl, pw));
-	return { x0: x0, xa: xa, xd: xd, xs: xs, xr: xr, top: top, bot: bot, ys: bot - (bot - top) * S, pw: pw };
+	var r = plotRect(w, h), pad = 6, padx = 2;                       // edge to edge across the width
+	var top = r[1] + pad, bot = r[1] + r[3] - pad, pw = r[2] - 2 * padx;
+	var x0 = r[0] + padx;
+	var ua = tw(A), ud = tw(D), ur = tw(Rl), wsum = ua + ud + ur;
+	var us = drag && drag.us !== undefined ? drag.us : SUSW(wsum);
+	var sc = drag && drag.sc !== undefined ? drag.sc : pw / (wsum + us);   // units -> pixels
+	var xa = x0 + ua * sc;
+	var xd = xa + ud * sc;
+	var xs = xd + us * sc;
+	var xr = xs + ur * sc;
+	return { x0: x0, xa: xa, xd: xd, xs: xs, xr: xr, top: top, bot: bot, ys: bot - (bot - top) * S, pw: pw,
+	         sc: sc, us: us };
 }
+
+// segment shape: same maths as the voice. k = curve * 0.06; rising segments use -k, falling +k.
+function bend(t, k) { return Math.abs(k) < 0.01 ? t : (Math.exp(k * t) - 1) / (Math.exp(k) - 1); }
+// the envelope as a list of points: attack, decay, sustain, release
+function path(p) {
+	var pts = [[p.x0, p.bot]], N = 24, i, t;
+	for (i = 1; i <= N; i++) { t = i / N; pts.push([p.x0 + (p.xa - p.x0) * t, p.bot - (p.bot - p.top) * bend(t, -CA * 0.06)]); }
+	for (i = 1; i <= N; i++) { t = i / N; pts.push([p.xa + (p.xd - p.xa) * t, p.top + (p.ys - p.top) * bend(t, CD * 0.06)]); }
+	pts.push([p.xs, p.ys]);
+	for (i = 1; i <= N; i++) { t = i / N; pts.push([p.xs + (p.xr - p.xs) * t, p.ys + (p.bot - p.ys) * bend(t, CR * 0.06)]); }
+	return pts;
+}
+// which segment is under x (for Alt + drag)
+function segAt(x, p) {
+	if (x >= p.x0 - 2 && x <= p.xa) return "acurve";
+	if (x > p.xa && x <= p.xd) return "dcurve";
+	if (x >= p.xs && x <= p.xr + 2) return "rcurve";
+	return null;
+}
+function segSpan(k, p) { return k === "acurve" ? [p.x0, p.xa] : (k === "dcurve" ? [p.xa, p.xd] : [p.xs, p.xr]); }
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : Math.round(ms) + "ms"; }
@@ -121,23 +154,36 @@ function paint() {
 	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
 	mgraphics.fill();
 
-	var p = points(w, h), col = CURVES[target];
-	mgraphics.move_to(p.x0, p.bot);
-	mgraphics.line_to(p.xa, p.top);
-	mgraphics.line_to(p.xd, p.ys);
-	mgraphics.line_to(p.xs, p.ys);
-	mgraphics.line_to(p.xr, p.bot);
+	var p = points(w, h), col = CURVES[target], pts = path(p), j;
+	// curve-edit highlight: the segment being bent (or under the mouse with Alt held)
+	var hs = drag && drag.curve ? drag.curve : hoverSeg;
+	if (hs) {
+		var sp = segSpan(hs, p);
+		rgba(C_HILITE);
+		mgraphics.rectangle(sp[0], r[1], Math.max(2, sp[1] - sp[0]), r[3]);
+		mgraphics.fill();
+	}
+	mgraphics.move_to(pts[0][0], pts[0][1]);
+	for (j = 1; j < pts.length; j++) mgraphics.line_to(pts[j][0], pts[j][1]);
 	mgraphics.close_path();
 	rgba(FILLS[target]);
 	mgraphics.fill();
-	mgraphics.move_to(p.x0, p.bot);
-	mgraphics.line_to(p.xa, p.top);
-	mgraphics.line_to(p.xd, p.ys);
-	mgraphics.line_to(p.xs, p.ys);
-	mgraphics.line_to(p.xr, p.bot);
+	mgraphics.move_to(pts[0][0], pts[0][1]);
+	for (j = 1; j < pts.length; j++) mgraphics.line_to(pts[j][0], pts[j][1]);
 	rgba(col);
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
+	if (hs) {                                         // brighter, thicker line on that segment
+		var sp2 = segSpan(hs, p);
+		mgraphics.set_source_rgba(1, 1, 1, 0.9);
+		mgraphics.set_line_width(2.5);
+		var started = false;
+		for (j = 0; j < pts.length; j++) {
+			if (pts[j][0] < sp2[0] - 0.01 || pts[j][0] > sp2[1] + 0.01) continue;
+			if (!started) { mgraphics.move_to(pts[j][0], pts[j][1]); started = true; } else mgraphics.line_to(pts[j][0], pts[j][1]);
+		}
+		mgraphics.stroke();
+	}
 	rgba(C_DOT);
 	var dots = [[p.xa, p.top], [p.xd, p.ys], [p.xr, p.bot]];
 	for (var i = 0; i < dots.length; i++) { mgraphics.ellipse(dots[i][0] - 3, dots[i][1] - 3, 6, 6); mgraphics.fill(); }
@@ -161,7 +207,7 @@ function paint() {
 	drawLock(h);
 }
 
-function onclick(x, y) {
+function onclick(x, y, button, mod1, shift, caps, opt) {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	drag = null;
 	if (clickLock(x, y, h)) return;
@@ -178,34 +224,74 @@ function onclick(x, y) {
 	}
 	if (!inRect(x, y, plotRect(w, h))) return;
 	var p = points(w, h);
+	if (opt) {                                        // Alt: bend the segment under the mouse
+		var sg = segAt(x, p);
+		if (sg) {
+			drag = { curve: sg, y: y, v: sg === "acurve" ? CA : (sg === "dcurve" ? CD : CR), sc: p.sc, us: p.us };
+			mgraphics.redraw();
+		}
+		return;
+	}
 	var cands = [["a", p.xa, p.top], ["d", p.xd, p.ys], ["r", p.xr, p.bot]];
 	var best = null, bd = 1e9;
 	for (var i = 0; i < cands.length; i++) {
 		var dd = Math.abs(cands[i][1] - x) + Math.abs(cands[i][2] - y) * 0.5;
 		if (dd < bd) { bd = dd; best = cands[i][0]; }
 	}
-	drag = { k: best, x: x, y: y, A: A, D: D, S: S, R: Rl };
+	drag = { k: best, x: x, y: y, A: A, D: D, S: S, R: Rl, sc: p.sc, us: p.us };
 }
 onclick.local = 1;
 
 function ondrag(x, y, button) {
 	if (!drag) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1], p = points(w, h);
-	var dx = x - drag.x;
+	// pixels -> time units: follows the mouse, but never slower than one plot width per unit,
+	// so the full 30 s stays within reach even when the envelope is short (zoomed in)
+	var dx = x - drag.x, du = dx / Math.min(p.sc, p.pw);
+	if (drag.curve) {
+		var nv = Math.max(-100, Math.min(100, drag.v - (y - drag.y) * 1.5));
+		nv = Math.round(nv);
+		if (drag.curve === "acurve") CA = nv; else if (drag.curve === "dcurve") CD = nv; else CR = nv;
+		outlet(0, "eset", drag.curve, nv);
+		mgraphics.redraw();
+		if (!button) { drag = null; mgraphics.redraw(); }
+		return;
+	}
 	if (drag.k === "amt") {
 		amt = Math.max(-1, Math.min(1, drag.amt - (y - drag.y) * 0.01));
 		outlet(0, "g", "famt", Math.round(amt * 1000) / 10);   // percent
 	} else if (drag.k === "a") {
-		A = wt(tw(drag.A, p.pw) + dx, p.pw); outlet(0, "eset", "attack", Math.round(A * 10) / 10);
+		A = wt(tw(drag.A) + du); outlet(0, "eset", "attack", Math.round(A * 10) / 10);
 	} else if (drag.k === "d") {
-		D = wt(tw(drag.D, p.pw) + dx, p.pw);
+		D = wt(tw(drag.D) + du);
 		S = Math.max(0, Math.min(1, drag.S - (y - drag.y) / (p.bot - p.top)));
 		outlet(0, "eset", "decay", Math.round(D * 10) / 10);
 		outlet(0, "eset", "sustain", Math.round(S * 1000) / 1000);
 	} else if (drag.k === "r") {
-		Rl = Math.max(5, wt(tw(drag.R, p.pw) + dx, p.pw)); outlet(0, "eset", "release", Math.round(Rl * 10) / 10);
+		Rl = Math.max(5, wt(tw(drag.R) + du)); outlet(0, "eset", "release", Math.round(Rl * 10) / 10);
 	}
+	if (!button) drag = null;            // let go: the envelope re-fits the width
 	mgraphics.redraw();
-	if (!button) drag = null;
 }
 ondrag.local = 1;
+
+// Alt + double-click a segment: straighten it
+function ondblclick(x, y, button, mod1, shift, caps, opt) {
+	if (!opt) return;
+	var w = mgraphics.size[0], h = mgraphics.size[1], p = points(w, h), sg = segAt(x, p);
+	if (!sg || !inRect(x, y, plotRect(w, h))) return;
+	if (sg === "acurve") CA = 0; else if (sg === "dcurve") CD = 0; else CR = 0;
+	outlet(0, "eset", sg, 0);
+	mgraphics.redraw();
+}
+ondblclick.local = 1;
+
+// highlight the segment under the mouse while Alt is held (curve editing is on)
+function onidle(x, y, button, mod1, shift, caps, opt) {
+	var w = mgraphics.size[0], h = mgraphics.size[1], hs = null;
+	if (opt && inRect(x, y, plotRect(w, h))) hs = segAt(x, points(w, h));
+	if (hs !== hoverSeg) { hoverSeg = hs; mgraphics.redraw(); }
+}
+onidle.local = 1;
+function onidleout() { if (hoverSeg) { hoverSeg = null; mgraphics.redraw(); } }
+onidleout.local = 1;

@@ -324,12 +324,13 @@ JSUI_INFO = {
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
               "module. FM (top left): show the FM module here (Distortion keeps running)."),
-    "filter": ("Filter", "Click the type name: next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
+    "filter": ("Filter", "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
-            "below): Attack, Decay/Sustain, Release, for the selected slice. The Amt knob shows the filter or pitch "
-            "amount. Padlock (bottom left): locks the open envelope only."),
+            "below): Attack, Decay/Sustain, Release (up to 30 s), for the selected slice. Alt + drag a segment: bend "
+            "its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the "
+            "filter or pitch amount. Padlock (bottom left): locks the open envelope only."),
     "lock": ("Lock", "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. "
                      "The Slice lock covers play mode, Gate and Repitch/Stretch."),
     "fm": ("FM", "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. "
@@ -404,7 +405,7 @@ def build_device():
                         ([176, ROW_Y, 202, 169 - ROW_Y], GRAIN_BG),   # GRAIN: darker shade
                         ([378, 0, 152, 169], PANEL_BG),          # SLICE
                         ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),   # ENV knob row (the env display covers 0-102)
-                        ([616, 84, 86, 85], PANEL_BG),           # FM knobs (right half of the Dist/FM spot)
+                        ([616, 84, 86, 85], GRAIN_BG),           # Dist/FM knobs: darker shade
                         ([922, 0, DEVICE_W - 922, 169], GRAIN_BG)):   # OUT: darker shade
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               ignoreclick=1, rounded=0, border=0, **fill(color))
@@ -559,21 +560,16 @@ def build_device():
         ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # FILTER and DIST are controlled entirely from their displays
         # FM knobs (right half of the FM module; hidden while Dist is shown)
-        # Dist knobs (right half of the Dist module): Type, Amount / Bias, Mix
-        ("dtype", dial(619, 86, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"],
-                       unit=10, dw=40, dh=34, extra={"shownumber": 0})),
-        ("drive", dial(659, 86, "S Dist Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
-        ("dbias", dial(619, 120, "S Dist Bias", "Bias", mn=-100, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
-        ("dmix", dial(659, 120, "S Dist Mix", "Mix", mn=0, mx=100, unit=5, dw=40, dh=34, extra={"shownumber": 0})),
-        # FM knobs (same spot, hidden while Dist is shown): Wave, Amount / Pitch, Fine
-        ("fmwave", dial(619, 86, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10,
-                        dw=40, dh=34, invisible=H, extra={"shownumber": 0})),
-        ("fmamt", dial(659, 86, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=34, invisible=H,
-                       extra={"shownumber": 0})),
-        ("fmpitch", dial(619, 120, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=34, invisible=H,
-                         extra={"shownumber": 0})),
-        ("fmfine", dial(659, 120, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=34,
-                        invisible=H, extra={"shownumber": 0})),
+        # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
+        # values show in the display on the left.
+        ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
+        ("drive", dial(660, 97, "S Dist Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
+        ("dbias", dial(618, 137, "S Dist Bias", "Bias", mn=-100, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
+        ("dmix", dial(660, 137, "S Dist Mix", "Mix", mn=0, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
+        ("fmwave", dial(618, 97, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fmamt", dial(660, 97, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fmpitch", dial(618, 137, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fmfine", dial(660, 137, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix"}
@@ -583,15 +579,24 @@ def build_device():
             box["varname"] = VN[name]
             if name.startswith("fm"):
                 box["hidden"] = 1
+    # knob name labels (shown/hidden with their module)
+    for vn, label, x, y, hid in (("DistL1", "Type", 618, 85, 0), ("DistL2", "Amount", 660, 85, 0),
+                                 ("DistL3", "Bias", 618, 125, 0), ("DistL4", "Mix", 660, 125, 0),
+                                 ("FML1", "Wave", 618, 85, 1), ("FML2", "Amount", 660, 85, 1),
+                                 ("FML3", "Pitch", 618, 125, 1), ("FML4", "Fine", 660, 125, 1)):
+        lb = p.comment(label, [x, 700 + y, 40, 12], pres=[x, y, 40, 12], varname=vn, fontsize=9.0,
+                       textjustification=1, textcolor=[0.80, 0.82, 1.0, 0.85], ignoreclick=1)
+        if hid:
+            p.boxes[-1]["box"]["hidden"] = 1
     direct = ()           # actions, not stored slice values
 
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     ex = spread([42] * 5, x0=706, width=212)
     envk = [
-        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=4000, unit=2, exponent=4, invisible=H), "eset attack"),
-        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=4000, unit=2, exponent=3, invisible=H), "eset decay"),
+        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=30000, unit=2, exponent=4, invisible=H), "eset attack"),
+        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=30000, unit=2, exponent=3, invisible=H), "eset decay"),
         ("esus", dial(ex[2], KNOB_Y, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
-        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=4000, unit=2, exponent=3, invisible=H), "eset release"),
+        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=30000, unit=2, exponent=3, invisible=H), "eset release"),
         ("famt", dial(ex[4], KNOB_Y, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
         ("pamt", dial(ex[4], KNOB_Y, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]

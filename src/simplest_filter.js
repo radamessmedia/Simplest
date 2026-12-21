@@ -16,6 +16,7 @@ inlets = 1;
 outlets = 1;
 
 var TYPES = ["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"];   // index = value sent to the voice
+var SHORT = ["Off", "LP", "HP", "BP", "Comb", "Form", "DJ"];       // labels on the 30px type button
 var CYCLE = [6, 1, 2, 3, 4, 5, 0];                                  // order the type label steps through
 var ftype = 6, cutoff = 632.46, res = 0;   // res in % (0-100)
 var LOCKGROUP = "filter";
@@ -153,25 +154,28 @@ function paint() {
 		mgraphics.fill();
 	}
 
-	// header (drawn over the plot): type button (left), values (right)
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(9);
+	// header (drawn over the plot): type button snapped to the top-left corner (same as the FM/DIST toggle),
+	// values (right)
 	var tr = typeRect();
-	rgba([0.62, 0.65, 0.96, 0.22]);
-	mgraphics.rectangle_rounded(tr[0], tr[1], tr[2], tr[3], 3, 3);
+	mgraphics.set_source_rgba(0.24, 0.25, 0.35, 1);
+	mgraphics.rectangle(tr[0], tr[1], tr[2], tr[3]);
 	mgraphics.fill();
+	mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
+	mgraphics.select_font_face("Arial");
+	mgraphics.set_font_size(8.5);
+	var tl = SHORT[ftype] || "Off", tlw = mgraphics.text_measure(tl)[0];
+	mgraphics.move_to(Math.round(tr[0] + (tr[2] - tlw) / 2), Math.round(tr[1] + (tr[3] + 8.5 * 0.7) / 2));
+	mgraphics.show_text(tl);
 	rgba(C_TEXT);
-	mgraphics.move_to(tr[0] + 4, tr[1] + 9.5);
-	mgraphics.show_text((TYPES[ftype] || "Off") + " ▾");
 	var lab = ftype === 0 ? "" : (ftype === 5 ? vowelName() : (ftype === 6 ? djLabel() : fmtHz(cutoff))) + "  " + Math.round(res) + "%";
 	var tw = mgraphics.text_measure(lab)[0];
-	mgraphics.move_to(w - tw - 5, 12.5);
+	mgraphics.move_to(w - tw - 4, 10.5);
 	mgraphics.show_text(lab);
 
 	drawLock(h);
 }
 
-function typeRect() { return [4, 3, 58, 13]; }
+function typeRect() { return [0, 0, 30, 14]; }
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 function djLabel() { var m = djMode(); return m[0] === 0 ? "off" : (m[0] === 1 ? "LP " : "HP ") + fmtHz(m[1]); }
 

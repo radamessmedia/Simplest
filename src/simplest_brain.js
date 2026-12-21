@@ -15,7 +15,7 @@ setoutletassist(6, "to icon buttons (locks, play mode)");
 setoutletassist(7, "to thispatcher: show/hide controls");
 setoutletassist(8, "to FM display");
 
-var NP = 39;          // params per slice (must match the gen~ voice)
+var NP = 48;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
@@ -24,14 +24,16 @@ var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutof
              "dshape", "dbias", "dmix",
              "attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt",
              "pattack", "pdecay", "psustain", "prelease", "pamt",
-             "fmwave", "fmpitch", "fmfine", "fmamt"];
+             "fmwave", "fmpitch", "fmfine", "fmamt",
+             "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
              30, 0, 100,
              1, 300, 1, 60, 1, 300, 0, 200, 0,    // envelopes (per slice): ms, sustain 0-1, famt in %
              1, 300, 0, 200, 0,                  // pitch envelope: ms, sustain 0-1, amount in semitones
-             0, 0, 0, 0];                        // FM: wave, pitch (st), fine (cents), amount (%)
+             0, 0, 0, 0,                         // FM: wave, pitch (st), fine (cents), amount (%)
+             0, 0, 0, 0, 0, 0, 0, 0, 0];         // envelope curves A/D/R for amp, filter, pitch (-100..100)
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -70,9 +72,9 @@ var LOCKGROUPS = {
 	grain:    ["stretch", "speed", "grain", "spray"],
 	filter:   ["ftype", "cutoff", "res"],
 	dist:     ["dtype", "drive", "dshape", "dbias", "dmix"],
-	envamp:   ["attack", "decay", "sustain", "release"],
-	envflt:   ["fattack", "fdecay", "fsustain", "frelease", "famt"],
-	envpitch: ["pattack", "pdecay", "psustain", "prelease", "pamt"],
+	envamp:   ["attack", "decay", "sustain", "release", "acurve", "dcurve", "rcurve"],
+	envflt:   ["fattack", "fdecay", "fsustain", "frelease", "famt", "facurve", "fdcurve", "frcurve"],
+	envpitch: ["pattack", "pdecay", "psustain", "prelease", "pamt", "pacurve", "pdcurve", "prcurve"],
 	fm:       ["fmwave", "fmpitch", "fmfine", "fmamt"]
 };
 var locks = { play: 0, pitch: 1, gain: 1, pan: 1, grain: 0, filter: 0, dist: 0,   // pitch/gain/pan locked by default
@@ -511,7 +513,8 @@ function sendEnv() {
 	// the two amount knobs share one spot: show the one for the open envelope (none for AMP)
 	outlet(7, "script", envTarget === 1 ? "show" : "hide", "EFAmt");
 	outlet(7, "script", envTarget === 2 ? "show" : "hide", "EPAmt");
-	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"));
+	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"),
+	       ev(pre + "acurve"), ev(pre + "dcurve"), ev(pre + "rcurve"));
 	for (var t = 0; t < 3; t++) outlet(5, "lockstate", ENVLOCK[t], locks[ENVLOCK[t]]);
 }
 
@@ -538,9 +541,9 @@ function sendFM() {
 // fxview 0/1: show the Dist module or the FM module (same spot; both keep running)
 function fxview(v) {
 	fxView = v ? 1 : 0;
-	var dist = ["DistView", "DistType", "DistAmt", "DistBias", "DistMix"];
+	var dist = ["DistView", "DistType", "DistAmt", "DistBias", "DistMix", "DistL1", "DistL2", "DistL3", "DistL4"];
 	for (var d = 0; d < dist.length; d++) outlet(7, "script", fxView ? "hide" : "show", dist[d]);
-	var fm = ["FMView", "FMWave", "FMPitch", "FMFine", "FMAmt"];
+	var fm = ["FMView", "FMWave", "FMPitch", "FMFine", "FMAmt", "FML1", "FML2", "FML3", "FML4"];
 	for (var i = 0; i < fm.length; i++) outlet(7, "script", fxView ? "show" : "hide", fm[i]);
 }
 
@@ -778,7 +781,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [9, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [1, bpmLink]);
+	var out = [10, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [1, bpmLink]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -787,8 +790,8 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 9)) {
-		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : NP));   // params per slice in older versions
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 10)) {
+		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : NP)));   // params per slice in older versions
 		if (a[0] < 9) for (var gs = 0; gs < MAXS; gs++) P[gs * NP + 4] = 0;   // older sets: gate default was off
 		var n = Math.round(a[1]);
 		var k = 2;

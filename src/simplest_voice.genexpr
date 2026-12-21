@@ -48,6 +48,15 @@ History h_fst(0);    // filter envelope stage
 History h_penv(0);   // pitch envelope value
 History h_pst(0);    // pitch envelope stage
 History h_fmph(0);   // FM modulator phase
+History h_aout(0);   // shaped (curved) envelope outputs
+History h_fout(0);
+History h_pout(0);
+History h_arl(1);    // at release start: linear level and shaped level
+History h_aro(0);
+History h_frl(1);
+History h_fro(0);
+History h_prl(1);
+History h_pro(0);
 History h_fl11(0);   // formant band states: f<band><L|R><1|2>
 History h_fl12(0);
 History h_fl21(0);
@@ -69,8 +78,9 @@ History h_fr32(0);
 // 21-24 amp A/D/S/R (ms, sustain 0-1)   25-28 filter A/D/S/R   29 filter env amount (%)
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
-NP = 39;
-G = 4992;
+// 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
+NP = 48;
+G = 6144;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -101,6 +111,8 @@ fst = h_fst;
 penv = h_penv;
 pst = h_pst;
 fmph = h_fmph;
+aout = h_aout; fout = h_fout; pout = h_pout;
+arl = h_arl; aro = h_aro; frl = h_frl; fro = h_fro; prl = h_prl; pro = h_pro;
 
 sl = 0;
 st = 0;
@@ -198,6 +210,16 @@ pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in 
 fmwave = floor(peek(prm, b + 35, 0) + 0.5);
 fmst = clamp(peek(prm, b + 36, 0), -48, 48) + clamp(peek(prm, b + 37, 0), -100, 100) * 0.01;
 fmamt = clamp(peek(prm, b + 38, 0) * 0.01, 0, 1);
+// envelope curves: k = bend strength (+-6). Rising segments use -k, falling use +k, so + always bulges up.
+kaa = clamp(peek(prm, b + 39, 0), -100, 100) * 0.06;
+kad = clamp(peek(prm, b + 40, 0), -100, 100) * 0.06;
+kar = clamp(peek(prm, b + 41, 0), -100, 100) * 0.06;
+kfa = clamp(peek(prm, b + 42, 0), -100, 100) * 0.06;
+kfd = clamp(peek(prm, b + 43, 0), -100, 100) * 0.06;
+kfr = clamp(peek(prm, b + 44, 0), -100, 100) * 0.06;
+kpa = clamp(peek(prm, b + 45, 0), -100, 100) * 0.06;
+kpd = clamp(peek(prm, b + 46, 0), -100, 100) * 0.06;
+kpr = clamp(peek(prm, b + 47, 0), -100, 100) * 0.06;
 
 granular = (algo > 0.5) ? 1 : 0;
 spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
@@ -239,6 +261,9 @@ if (active > 0.5 && eg > 0 && fresh < 0.5) {
 
 // ---------- envelopes (ADSR). Amp: attack, decay, sustain, release. Filter: same, modulates cutoff.
 if (rel > 0.5) {
+	if (ast < 2.5) { arl = max(env, 0.000001); aro = aout; }   // remember where the release starts
+	if (fst < 2.5) { frl = max(fenv, 0.000001); fro = fout; }
+	if (pst < 2.5) { prl = max(penv, 0.000001); pro = pout; }
 	ast = 3;
 	fst = 3;
 	pst = 3;
@@ -304,6 +329,37 @@ if (pst < 0.5) {
 	penv = max(penv - 1 / (prel * 0.001 * samplerate), 0);
 }
 
+// shaped output of the linear envelope env
+if (ast < 0.5) {
+	aout = ((abs(-kaa) < 0.01) ? (clamp(env, 0, 1)) : ((exp(-kaa * (clamp(env, 0, 1))) - 1) / (exp(-kaa) - 1)));
+} else if (ast < 1.5) {
+	aout = 1 - (1 - susl) * ((abs(kad) < 0.01) ? (clamp((1 - env) / max(1 - susl, 0.000001), 0, 1)) : ((exp(kad * (clamp((1 - env) / max(1 - susl, 0.000001), 0, 1))) - 1) / (exp(kad) - 1)));
+} else if (ast < 2.5) {
+	aout = susl;
+} else {
+	aout = aro * (1 - ((abs(kar) < 0.01) ? (clamp(1 - env / arl, 0, 1)) : ((exp(kar * (clamp(1 - env / arl, 0, 1))) - 1) / (exp(kar) - 1))));
+}
+// shaped output of the linear envelope fenv
+if (fst < 0.5) {
+	fout = ((abs(-kfa) < 0.01) ? (clamp(fenv, 0, 1)) : ((exp(-kfa * (clamp(fenv, 0, 1))) - 1) / (exp(-kfa) - 1)));
+} else if (fst < 1.5) {
+	fout = 1 - (1 - fsus) * ((abs(kfd) < 0.01) ? (clamp((1 - fenv) / max(1 - fsus, 0.000001), 0, 1)) : ((exp(kfd * (clamp((1 - fenv) / max(1 - fsus, 0.000001), 0, 1))) - 1) / (exp(kfd) - 1)));
+} else if (fst < 2.5) {
+	fout = fsus;
+} else {
+	fout = fro * (1 - ((abs(kfr) < 0.01) ? (clamp(1 - fenv / frl, 0, 1)) : ((exp(kfr * (clamp(1 - fenv / frl, 0, 1))) - 1) / (exp(kfr) - 1))));
+}
+// shaped output of the linear envelope penv
+if (pst < 0.5) {
+	pout = ((abs(-kpa) < 0.01) ? (clamp(penv, 0, 1)) : ((exp(-kpa * (clamp(penv, 0, 1))) - 1) / (exp(-kpa) - 1)));
+} else if (pst < 1.5) {
+	pout = 1 - (1 - psus) * ((abs(kpd) < 0.01) ? (clamp((1 - penv) / max(1 - psus, 0.000001), 0, 1)) : ((exp(kpd * (clamp((1 - penv) / max(1 - psus, 0.000001), 0, 1))) - 1) / (exp(kpd) - 1)));
+} else if (pst < 2.5) {
+	pout = psus;
+} else {
+	pout = pro * (1 - ((abs(kpr) < 0.01) ? (clamp(1 - penv / prl, 0, 1)) : ((exp(kpr * (clamp(1 - penv / prl, 0, 1))) - 1) / (exp(kpr) - 1))));
+}
+
 // ---------- playback
 L = 0;
 R = 0;
@@ -311,12 +367,12 @@ efade = 1;
 adv = 0;
 remain = 1000000;
 if (active > 0.5) {
-	ratio = pow(2, (pitch + pamt * penv) / 12);     // pitch + pitch envelope
+	ratio = pow(2, (pitch + pamt * pout) / 12);     // pitch + pitch envelope
 	// FM: a modulator (tracking the slice's pitch, from C3) wobbles the playback rate at audio rate.
 	// Amount 100% = +-2 octaves of deviation.
 	fmmul = 1;
 	if (fmamt > 0.0005) {
-		fmfreq = 261.6256 * pow(2, (pitch + pamt * penv + fmst) / 12);
+		fmfreq = 261.6256 * pow(2, (pitch + pamt * pout + fmst) / 12);
 		fmph = wrap(fmph + fmfreq / samplerate, 0, 1);
 		fmo = sin(2 * pi * fmph);
 		if (fmwave > 0.5 && fmwave < 1.5) {
@@ -438,7 +494,7 @@ h_dxr = dxr;
 h_dyr = dyr;
 
 // ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant, 6 DJ
-fc = clamp(csm * pow(2, famt * fenv * 6), 20, samplerate * 0.45);
+fc = clamp(csm * pow(2, famt * fout * 6), 20, samplerate * 0.45);
 
 // DJ: one sweep. Cutoff position on the log scale (20 Hz..20 kHz) -> -1..+1:
 // left half = low-pass closing down, centre = bypass, right half = high-pass opening up.
@@ -538,7 +594,7 @@ h_fr31 = fr31;
 h_fr32 = fr32;
 
 // ---------- gain, velocity, envelope, pan
-amp = gsm * velg * env * efade;
+amp = gsm * velg * aout * efade;
 pl = cos((panv + 1) * pi * 0.25) * 1.41421356;
 pr = sin((panv + 1) * pi * 0.25) * 1.41421356;
 
@@ -578,3 +634,5 @@ h_fst = fst;
 h_penv = penv;
 h_pst = pst;
 h_fmph = fmph;
+h_aout = aout; h_fout = fout; h_pout = pout;
+h_arl = arl; h_aro = aro; h_frl = frl; h_fro = fro; h_prl = prl; h_pro = pro;
