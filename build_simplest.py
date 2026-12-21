@@ -387,6 +387,9 @@ def build_device():
     # above the main background; it is created before the Grain controls, so they sit on top of it.
     p.add("panel", [176, 98, 202, 71], ins=1, outs=0, otypes=[], pres=[176, 98, 202, 71], background=0,
           ignoreclick=1, rounded=0, border=0, **fill(GRAIN_BG))
+    # OUT (Poly / Last Played / Volume): same darker shade
+    p.add("panel", [922, 0, DEVICE_W - 922, 169], ins=1, outs=0, otypes=[], pres=[922, 0, DEVICE_W - 922, 169],
+          background=0, ignoreclick=1, rounded=0, border=0, **fill(GRAIN_BG))
     # FILTER, DIST and ENV are drawn entirely by their displays (they fill the module box)
 
     # ---- init / buffers
