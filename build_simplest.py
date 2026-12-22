@@ -303,7 +303,7 @@ INFO = {
     "Volume": "Output volume.",
     "Global Mode": "On: every knob and display edits ALL slices at once (each slice keeps its own note and start position). The padlocks are greyed out. Off: edits go to the selected slice only.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
-    "S Algo": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
+    "S Stretch On": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
@@ -314,10 +314,10 @@ INFO = {
     "S Speed": "Stretch mode: playback speed and direction. Negative plays backwards, 0 freezes the sound.",
     "S Grain": "Stretch mode: grain length. Short = buzzy and precise, long = smooth.",
     "S Spray": "Stretch mode: random jitter of each grain's position, for a cloudier sound.",
-    "B Copy1": "Copy this slice's settings (to paste onto another slice).",
-    "B Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
-    "B Copy": "Copy this slice's settings to every slice. Locked parts are skipped.",
-    "B Random": "Randomize every slice. Locked parts are skipped.",
+    "Copy": "Copy this slice's settings (to paste onto another slice).",
+    "Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
+    "Copy To All": "Copy this slice's settings to every slice. Locked parts are skipped.",
+    "Randomize All": "Randomize every slice. Locked parts are skipped.",
     "S Dist Type": "Distortion curve: Soft, Hard, Fold, Tube, Rectify or Crush.",
     "S Dist Amount": "Distortion drive (0 = off).",
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
@@ -330,8 +330,8 @@ INFO = {
     "E Decay": "This slice's envelope decay (the envelope shown above: AMP, FILTER or PITCH).",
     "E Sustain": "This slice's envelope sustain level (the envelope shown above: AMP, FILTER or PITCH).",
     "E Release": "This slice's envelope release (the envelope shown above: AMP, FILTER or PITCH).",
-    "E Amt": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
-    "E PAmt": "This slice's pitch envelope amount in semitones (up to +-48).",
+    "E Filter Amount": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
+    "E Pitch Amount": "This slice's pitch envelope amount in semitones (up to +-48).",
 }
 JSUI_INFO = {
     "label": ("", ""),
@@ -369,7 +369,11 @@ def build_device():
     c = p.connect
     tint = {"activedialcolor": LILAC, "activeneedlecolor": LILAC}
     tabtint = {"activebgoncolor": LILAC}
-    H = 2   # per-slice controls: hidden from automation, values live in the brain
+    # Per-slice controls. 0 = "Automated and Stored": they show up in Live's automation, can be MIDI / key
+    # mapped and get Live's right-click menu. A knob always shows the SELECTED slice, so automating it edits
+    # whichever slice is selected (or every slice in Global mode). Set to 2 ("Hidden") to go back to controls
+    # that Live cannot see; that also keeps selection changes out of Live's undo history.
+    H = 0
 
     def panel(rect, title, tx=4):
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
@@ -432,6 +436,12 @@ def build_device():
 
     # ---- init / buffers
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
+    # Live restores each control's stored value when a set opens. Those are only the values of the slice that
+    # happened to be selected when it was saved, so the brain ignores control changes until this "arm" arrives,
+    # then puts the real values of the selected slice back on the controls.
+    arm_del = p.obj("delay 1500", 140, 20, ins=2, outs=1, otypes=["bang"])
+    arm_msg = p.msg("arm", 140, 50)
+    c(td, 0, arm_del, 0); c(arm_del, 0, arm_msg, 0)
     tb4 = p.obj("t b b b b", 20, 55, outs=4, otypes=["bang"] * 4)
     m_init = p.msg("init ---sample ---slices ---params", 20, 90)
     m_view = p.msg("buffer ---sample, playbuf ---play", 260, 90)
@@ -587,7 +597,7 @@ def build_device():
         ("gain", dial(dx[1], 52 + LABEL_H, "S Gain", "Gain", extra={"showname": 0}, dh=KNOB_H, mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(dx[2], 52 + LABEL_H, "S Pan", "Pan", extra={"showname": 0}, dh=KNOB_H, mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("algo", text([gx[0], KNOB_Y, 44, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
+        ("algo", text([gx[0], KNOB_Y, 44, 13], "S Stretch On", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
         ("stretch", dial(gx[0], KNOB_Y2, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=KNOB_H, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
         ("speed", dial(gx[1], KNOB_Y2, "S Speed", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
@@ -603,6 +613,15 @@ def build_device():
         ("fmamt", dial(660, 97, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmpitch", dial(618, 137, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmfine", dial(660, 137, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+    ]
+    def autoparam(k, ln, sn, **kw):      # a parameter with no control of its own on the device
+        return p.live("live.dial", [2600 + 60 * k, 300, 44, 48], None, ln, sn, 1, 2, ["", "float"], invisible=H, **kw)
+    per += [
+        ("mode", autoparam(0, "S Play Mode", "Mode", ptype=2, enum=["One Shot", "Loop", "Thru"], unit=10)),
+        ("ftype", autoparam(1, "S Filter Type", "Flt Type", ptype=2,
+                            enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"], unit=10)),
+        ("cutoff", autoparam(2, "S Filter Freq", "Freq", mn=20, mx=20000, unit=3, exponent=3)),
+        ("res", autoparam(3, "S Filter Res", "Res", mn=0, mx=100, unit=5)),
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",
@@ -643,12 +662,12 @@ def build_device():
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     ex = spread([42] * 5, x0=706, width=212)
     envk = [
-        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=30000, unit=2, exponent=4, invisible=H), "eset attack"),
-        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=30000, unit=2, exponent=3, invisible=H), "eset decay"),
-        ("esus", dial(ex[2], KNOB_Y, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "esetpct sustain"),
-        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=30000, unit=2, exponent=3, invisible=H), "eset release"),
-        ("famt", dial(ex[4], KNOB_Y, "E Amt", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
-        ("pamt", dial(ex[4], KNOB_Y, "E PAmt", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
+        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=30000, unit=2, exponent=4, invisible=H), "kset attack"),
+        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=30000, unit=2, exponent=3, invisible=H), "kset decay"),
+        ("esus", dial(ex[2], KNOB_Y, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "ksetpct sustain"),
+        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=30000, unit=2, exponent=3, invisible=H), "kset release"),
+        ("famt", dial(ex[4], KNOB_Y, "E Filter Amount", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(ex[4], KNOB_Y, "E Pitch Amount", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
     for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
         if name in ("famt", "pamt"):
@@ -658,6 +677,7 @@ def build_device():
     names = [n for n, _ in per] + ["slice"] + [n for n, _, _ in envk] + ["samplebpm"]
     rt = p.obj("route " + " ".join(names), 400, 580, outs=len(names) + 1, w=900)
     c(brain, 0, rt, 0)
+    c(arm_msg, 0, brain, 0)
     for k, (name, oid) in enumerate(per):
         to_brain(oid, name if name in direct else "p " + name, 400 + 60 * k, 520)
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
@@ -676,11 +696,11 @@ def build_device():
     # ---- SLICE panel buttons
     bx = spread([40, 40, 52])
     for k, (oid, msgtxt) in enumerate((
-            (text([bx[0], 122, 40, 16], "B Copy1", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
-            (text([bx[1], 122, 40, 16], "B Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
-            (text([bx[2], 122, 52, 16], "B Copy", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
+            (text([bx[0], 122, 40, 16], "Copy", "Copy", "Copy", 0, fontsize=8.5, invisible=H), "copy"),
+            (text([bx[1], 122, 40, 16], "Paste", "Paste", "Paste", 0, fontsize=8.5, invisible=H), "paste"),
+            (text([bx[2], 122, 52, 16], "Copy To All", "Copy to all", "Copy to all", 0, fontsize=8.5, invisible=H),
              "copyall"),
-            (text([SLICE_X, 146, SLICE_W, 16], "B Random", "Randomize all", "Randomize all", 0, fontsize=8.5,
+            (text([SLICE_X, 146, SLICE_W, 16], "Randomize All", "Randomize all", "Randomize all", 0, fontsize=8.5,
                   invisible=H), "randomizeall"))):
         tb = p.obj("t b", 1300, 640 + 30 * k, outs=1, otypes=["bang"])
         mm = p.msg(msgtxt, 1340, 640 + 30 * k)

@@ -556,10 +556,30 @@ function sendInfo() {
 
 // ---------------------------------------------------------------- UI
 
+// ---- controls. The device's knobs and buttons are Live parameters (automation, mapping), so:
+//  - a control is only written when its value really changes (ui), because every write lands in Live's undo
+//    history and overrides automation on that control;
+//  - control changes are ignored until "arm" (see below).
+var uiCache = {};
+function ui(name, v, force) {
+	if (!force && uiCache[name] === v) return;
+	uiCache[name] = v;
+	outlet(0, name, v);
+}
+// arm: sent by the patch a moment after the device has loaded. Before it, Live is still handing back each
+// control's stored value (the slice that was selected when the set was saved), which must not be written
+// into the slice selected now. After it, the controls show the selected slice and edits count.
+var armed = false;
+function arm() {
+	armed = true;
+	uiCache = {};
+	pushUI();
+}
+
 function pushUI() {
 	var b = sel * NP;
-	for (var i = 0; i < NP; i++) outlet(0, NAMES[i], i === NOTE ? Math.max(0, noteOf(sel)) : P[b + i]);
-	outlet(0, "slice", sel + 1);
+	for (var i = 0; i < NP; i++) ui(NAMES[i], i === NOTE ? Math.max(0, noteOf(sel)) : P[b + i]);
+	ui("slice", sel + 1);
 	outlet(1, "select", sel);
 	sendCurve();
 	sendFilter();
@@ -572,7 +592,8 @@ function pushUI() {
 // p <name> <value>: per-slice control changed
 function p(name, v) {
 	var i = NAMES.indexOf(name);
-	if (i < 0) return;
+	if (i < 0 || !armed) return;
+	uiCache[name] = v;                // the control that sent this already shows v
 	if (name === "ftype") {           // moving in/out of DJ: put the cutoff somewhere sensible
 		var prev = P[sel * NP + 6], c = sel * NP + 7;
 		if (v === DJ && prev !== DJ) P[c] = DJ_CENTRE;
@@ -621,7 +642,7 @@ function sendLockDim() {
 // pset <name> <value>: change from a display (curve) -> store it AND move the knob
 function pset(name, v) {
 	p(name, v);
-	outlet(0, name, v);
+	ui(name, v, true);
 }
 
 // The Grain knobs (Stretch, Speed, Grain, Spray) only do something while Stretch is on for the selected
@@ -647,12 +668,13 @@ function ev(key) { return P[sel * NP + NAMES.indexOf(key)]; }
 
 function sendEnv() {
 	var pre = ENVPRE[envTarget];                              // the A/D/S/R knobs show the chosen envelope
-	outlet(0, "eatt", ev(pre + "attack"));
-	outlet(0, "edec", ev(pre + "decay"));
-	outlet(0, "esus", Math.round(ev(pre + "sustain") * 1000) / 10);
-	outlet(0, "erel", ev(pre + "release"));
-	outlet(0, "famt", ev("famt"));                            // filter amount knob (percent)
-	outlet(0, "pamt", ev("pamt"));                            // pitch amount knob (semitones)
+	ui("eatt", ev(pre + "attack"));
+	ui("edec", ev(pre + "decay"));
+	var sp = Math.round(ev(pre + "sustain") * 1000) / 10;
+	if (!(typeof uiCache.esus === "number" && Math.abs(uiCache.esus - sp) < 0.051)) ui("esus", sp);   // not for rounding alone
+	ui("erel", ev(pre + "release"));
+	ui("famt", ev("famt"));                            // filter amount knob (percent)
+	ui("pamt", ev("pamt"));                            // pitch amount knob (semitones)
 	// the two amount knobs share one spot: show the one for the open envelope (none for AMP)
 	if (envShown !== envTarget) {
 		envShown = envTarget;
@@ -669,6 +691,11 @@ function envtarget(v) { envTarget = Math.max(0, Math.min(2, Math.round(v))); sen
 
 // esetpct <stage> <percent>: from the Sustain knob
 function esetpct(stage, v) { eset(stage, v / 100); }
+// kset / ksetpct: the same, but sent by the envelope KNOBS. The knob already shows v, so it is not written back
+// (writing a rounded copy of its own value back would fight the hand, or the automation, that is moving it).
+var ENVKNOB = { attack: "eatt", decay: "edec", sustain: "esus", release: "erel" };
+function kset(stage, v) { if (ENVKNOB[stage]) uiCache[ENVKNOB[stage]] = v; eset(stage, v); }
+function ksetpct(stage, v) { if (ENVKNOB[stage]) uiCache[ENVKNOB[stage]] = v; eset(stage, v / 100); }
 
 // eset <stage> <value> from the display or the knobs: stage = attack|decay|sustain|release
 function eset(stage, v) {
@@ -853,6 +880,7 @@ var RANDOM = {
 };
 
 function randomizeall() {
+	if (!armed) return;       // not while a set is loading (Live replays the buttons' stored state)
 	for (var gname in LOCKGROUPS) {
 		if (locks[gname]) continue;
 		var names = LOCKGROUPS[gname];
@@ -870,10 +898,12 @@ function randomizeall() {
 
 // Copy: remember the selected slice's settings.  Paste: put them on the selected slice (locks respected).
 function copy() {
+	if (!armed) return;       // not while a set is loading (Live replays the buttons' stored state)
 	clip = P.slice(sel * NP, sel * NP + NP);
 }
 
 function paste() {
+	if (!armed) return;       // not while a set is loading (Live replays the buttons' stored state)
 	if (!clip) return;
 	var idx = unlockedIndices(false);
 	for (var q = 0; q < idx.length; q++) P[sel * NP + idx[q]] = clip[idx[q]];
@@ -883,6 +913,7 @@ function paste() {
 }
 
 function copyall() {
+	if (!armed) return;       // not while a set is loading (Live replays the buttons' stored state)
 	var idx = unlockedIndices(false), b = sel * NP;
 	for (var s = 0; s < MAXS; s++) {
 		if (s === sel) continue;
