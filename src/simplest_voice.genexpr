@@ -82,7 +82,7 @@ History h_fr32(0);
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
-// 48 filter keytrack (%, -100..100): how much the cutoff follows the played key (from Root) + the slice's Pitch
+// 48 filter keytrack (%, -200..200): how much the cutoff follows the played key (from Root) + the slice's Pitch
 NP = 49;
 G = 6272;
 dummy = in1 * 0;
@@ -220,7 +220,7 @@ pdec = max(peek(prm, b + 31, 0), 1);
 psus = clamp(peek(prm, b + 32, 0), 0, 1);
 prel = max(peek(prm, b + 33, 0), 5);
 pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in semitones
-fkey = clamp(peek(prm, b + 48, 0) * 0.01, -1, 1);
+fkey = clamp(peek(prm, b + 48, 0) * 0.01, -2, 2);
 fmwave = floor(peek(prm, b + 35, 0) + 0.5);
 fmst = clamp(peek(prm, b + 36, 0), -48, 48) + clamp(peek(prm, b + 37, 0), -100, 100) * 0.01;
 fmamt = clamp(peek(prm, b + 38, 0) * 0.01, 0, 1);

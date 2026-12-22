@@ -323,7 +323,7 @@ INFO = {
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
     "S Dist Mix": "Dry/wet balance of the distortion.",
     "S Filter Type": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
-    "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter. Negative = the opposite way.",
+    "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-200% for twice that. Negative = the opposite way.",
     "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
     "S Filter Res": "Filter resonance.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
@@ -640,7 +640,7 @@ def build_device():
     per += [
         ("ftype", dial(618, 13, "S Filter Type", "Type", ptype=2, enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"],
                        unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
-        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=-100, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=-200, mx=200, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("cutoff", dial(618, 53, "S Filter Freq", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("res", dial(660, 53, "S Filter Res", "Res", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]
