@@ -3841,10 +3841,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -3872,10 +3872,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -3903,10 +3903,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -3934,10 +3934,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -4340,10 +4340,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -4372,10 +4372,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -4404,10 +4404,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -4436,10 +4436,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1
     }
@@ -4468,10 +4468,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4501,10 +4501,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4534,10 +4534,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4567,10 +4567,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
-      0.8,
-      0.82,
+      0.22,
       1.0,
-      0.85
+      0.08,
+      1.0
      ],
      "ignoreclick": 1,
      "hidden": 1
