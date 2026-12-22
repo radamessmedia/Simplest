@@ -107,9 +107,9 @@ function wt(u) { u = Math.max(0, u); return Math.max(0.5, Math.min(MAXMS, u * u 
 function SUSW(wsum) { return Math.max(0.04, wsum * 0.18); }      // sustain segment: about 15% of the width
 
 function points(w, h) {
-	var r = plotRect(w, h), pad = 6, padx = 2;                       // edge to edge across the width
-	var top = r[1] + pad, bot = r[1] + r[3] - pad, pw = r[2] - 2 * padx;
-	var x0 = r[0] + padx;
+	var r = plotRect(w, h), pad = 6;     // headroom at the top only: the start and end points sit exactly in the bottom corners
+	var top = r[1] + pad, bot = r[1] + r[3], pw = r[2];
+	var x0 = r[0];
 	var ua = tw(A), ud = tw(D), ur = tw(Rl), wsum = ua + ud + ur;
 	var us = drag && drag.us !== undefined ? drag.us : SUSW(wsum);
 	var sc = drag && drag.sc !== undefined ? drag.sc : pw / (wsum + us);   // units -> pixels
