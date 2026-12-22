@@ -13,7 +13,7 @@ mgraphics.autofill = 0;
 inlets = 1;
 outlets = 1;
 
-var WAVES = ["Sine", "Tri", "Saw", "Square"];
+var WAVES = ["Sine", "Tri", "Saw", "Square", "Noise"];
 var wave = 0, fpitch = 0, fine = 0, amt = 0;
 var drag = null;
 var LOCKGROUP = "fm";
@@ -31,6 +31,10 @@ function fm(wv, p, f, a) { wave = Math.round(wv); fpitch = p; fine = f; amt = a;
 function lockstate(g, v) { if (String(g) === LOCKGROUP) { locked = v ? 1 : 0; mgraphics.redraw(); } }
 
 function osc(ph) {
+	if (wave === 4) {                    // Noise: one random step per cycle (always the same picture)
+		var n = Math.sin((Math.floor(ph) + 1) * 12.9898) * 43758.5453;
+		return (n - Math.floor(n)) * 2 - 1;
+	}
 	ph = ph - Math.floor(ph);
 	if (wave === 1) return 1 - 4 * Math.abs(ph - 0.5);
 	if (wave === 2) return 2 * ph - 1;
@@ -55,6 +59,7 @@ function paint() {
 	mgraphics.stroke();
 	// two cycles; more cycles drawn for higher FM pitch, so the ratio is visible
 	var cycles = Math.max(1, Math.min(8, 2 * Math.pow(2, (fpitch + fine / 100) / 12)));
+	if (wave === 4) cycles = cycles * 6;             // noise: one step per cycle, so draw more of them
 	var N = Math.max(40, Math.round(w * 2)), pts = [];
 	for (var i = 0; i <= N; i++) pts.push([w * i / N, cy - osc(cycles * i / N) * a]);
 	mgraphics.move_to(0, cy);

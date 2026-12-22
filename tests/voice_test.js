@@ -99,3 +99,10 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
     r.voices[0].noteOn(0, 127); const o = r.run(9000); let n = 0; for (let i = 500; i < 9000; i++) if (Math.abs(o.L[i] - o.L[i - 1]) > 0.25) n++; return n; };
   const dry = jumps(1, 0), norm = jumps(0, 60), str = jumps(1, 60);
   ok(str <= norm + 5, 'FM in Stretch mode is as clean as in normal mode (big jumps: stretch ' + str + ', normal ' + norm + ', stretch without FM ' + dry + ')'); }
+// 14. FM Noise wave: audible, different from Sine, finite, bounded, keeps the average speed, works in Stretch
+{ const play = (wv, algo) => { const r = rig(DIST, { frames: 44100 * 4, slices: 1 }); r.brain.p('gate', 0); r.brain.p('algo', algo); r.brain.p('fmwave', wv); r.brain.p('fmamt', 60); r.brain.p('fmpitch', 24);
+    r.voices[0].noteOn(0, 127); const o = r.run(44100 * 5); return { o, end: o.A.findIndex(x => x < 0.5) / (44100 * 4) }; };
+  const n = play(4, 0), s = play(0, 0); let d = 0; for (let i = 0; i < 20000; i++) d = Math.max(d, Math.abs(n.o.L[i] - s.o.L[i]));
+  ok(finite(n.o.L) && Math.max(...n.o.L.subarray(0, 40000).map(Math.abs)) <= 0.51 && d > 0.1, 'FM Noise wave: finite, bounded, sounds different from Sine');
+  ok(Math.abs(n.end - 1) < 0.03, 'FM Noise keeps the average speed/pitch (x' + (1 / n.end).toFixed(3) + ')');
+  const g = play(4, 1); ok(finite(g.o.L) && rms(g.o.L.subarray(2000, 40000)) > 0.1, 'FM Noise works in Stretch mode'); }

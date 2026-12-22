@@ -41,7 +41,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - **Envelopes** (AMP / FILTER / PITCH, per slice): attack, decay and release up to 30 s; the graph always fills the display. **Alt + drag** a segment to bend its curve (the segment lights up while Alt is held); **Alt + double-click** straightens it.
 - **Filter**: type button in the top-left corner (DJ, LP, HP, BP, Comb, Formant, Off).
 - **Distortion**: left half is the curve (drag up/down for Amount); right half has Type, Amount, Bias and Mix knobs.
-- **FM**: a per-slice modulator that wobbles the playback pitch at audio rate (like Sampler's FM). Left half shows the modulator wave (drag up/down for Amount); right half has Wave, Amount (100% = +-2 octaves), Pitch (semitones, tracks the slice's pitch) and Fine (cents).
+- **FM**: a per-slice modulator that wobbles the playback pitch at audio rate (like Sampler's FM). Left half shows the modulator wave (drag up/down for Amount); right half has Wave (Sine, Tri, Saw, Square or Noise; Noise picks a new random value every cycle, so Pitch sets how fast it changes), Amount (100% = +-2 octaves), Pitch (semitones, tracks the slice's pitch) and Fine (cents).
 - The per-slice settings are saved with your Live set (through `pattr slicedata`).
 
 ## How it's built (all of it is editable)

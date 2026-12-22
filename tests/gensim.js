@@ -54,8 +54,8 @@ function Voice(comp, B, sr, voiceIndex) {
     dim: b => b.frames, channels: b => b.ch,
     mix: (a, b, t) => a + (b - a) * t, clamp: (x, lo, hi) => Math.min(hi, Math.max(lo, x)),
     wrap(x, lo, hi) { const r = hi - lo; if (r <= 0) return lo; return lo + ((((x - lo) % r) + r) % r); },
-    dbtoa: d => Math.pow(10, d / 20), noise: () => Math.random() * 2 - 1, log2: Math.log2 };
-  let trig = 0;
+    dbtoa: d => Math.pow(10, d / 20), noise: () => { nseed = (nseed * 1664525 + 1013904223) % 4294967296; return nseed / 2147483648 - 1; }, log2: Math.log2 };
+  let trig = 0, nseed = 12345 + (voiceIndex || 0);
   return { S, P,
     noteOn(slice, vel) { trig++; P.ptrig = trig; P.pnote = slice; P.pvel = vel; P.pgate = 1; },
     noteOff(slice) { trig++; P.ptrig = trig; P.pnote = slice; P.pvel = 0; P.pgate = 0; },

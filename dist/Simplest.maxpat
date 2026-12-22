@@ -2919,13 +2919,14 @@
         "Sine",
         "Tri",
         "Saw",
-        "Square"
+        "Square",
+        "Noise"
        ],
-       "parameter_mmax": 3.0,
+       "parameter_mmax": 4.0,
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "FM modulator waveform: Sine, Tri, Saw or Square.",
+     "annotation": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
      "annotation_name": "Slice Wave",
      "activedialcolor": [
       0.62,

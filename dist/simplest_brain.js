@@ -705,7 +705,7 @@ var RANDOM = {
 	psustain: function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(0, 100)) / 100; },
 	prelease: function () { return Math.round(rnd(20, 800)); },
 	pamt:    function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(-12, 12)); },
-	fmwave:  function () { return Math.floor(rnd(0, 4)); },
+	fmwave:  function () { return Math.floor(rnd(0, 5)); },     // Sine, Tri, Saw, Square, Noise
 	fmpitch: function () { var r = [-12, 0, 0, 7, 12, 19, 24]; return r[Math.floor(Math.random() * r.length)]; },
 	fmfine:  function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(-25, 25)); },
 	fmamt:   function () { return Math.random() < 0.75 ? 0 : Math.round(rnd(5, 60)); }

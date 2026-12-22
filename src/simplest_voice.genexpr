@@ -50,6 +50,7 @@ History h_fst(0);    // filter envelope stage
 History h_penv(0);   // pitch envelope value
 History h_pst(0);    // pitch envelope stage
 History h_fmph(0);   // FM modulator phase
+History h_fmn(0);    // FM noise: the random value currently held
 History h_aout(0);   // shaped (curved) envelope outputs
 History h_fout(0);
 History h_pout(0);
@@ -79,7 +80,7 @@ History h_fr32(0);
 // 18 dist shape (0-100)   19 dist bias (-100..100)   20 dist mix (0-100)
 // 21-24 amp A/D/S/R (ms, sustain 0-1)   25-28 filter A/D/S/R   29 filter env amount (%)
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
-// 35 FM wave (0 sine, 1 tri, 2 saw, 3 square)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
+// 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
 NP = 48;
 G = 6144;
@@ -115,6 +116,7 @@ fst = h_fst;
 penv = h_penv;
 pst = h_pst;
 fmph = h_fmph;
+fmn = h_fmn;
 aout = h_aout; fout = h_fout; pout = h_pout;
 arl = h_arl; aro = h_aro; frl = h_frl; fro = h_fro; prl = h_prl; pro = h_pro;
 
@@ -382,21 +384,27 @@ if (active > 0.5) {
 	fmmul = 1;
 	if (fmamt > 0.0005) {
 		fmfreq = 261.6256 * pow(2, (pitch + pamt * pout + fmst) / 12);
-		fmph = wrap(fmph + fmfreq / samplerate, 0, 1);
+		fmraw = fmph + fmfreq / samplerate;
+		if (fmraw >= 1) {
+			fmn = noise();                                        // Noise: a new random value once per cycle,
+		}                                                         // so Pitch / Fine set how fast it changes
+		fmph = wrap(fmraw, 0, 1);
 		fmo = sin(2 * pi * fmph);
 		if (fmwave > 0.5 && fmwave < 1.5) {
 			fmo = 1 - 4 * abs(fmph - 0.5);
 		} else if (fmwave > 1.5 && fmwave < 2.5) {
 			fmo = 2 * fmph - 1;
-		} else if (fmwave > 2.5) {
+		} else if (fmwave > 2.5 && fmwave < 3.5) {
 			fmo = (fmph < 0.5) ? 1 : -1;
+		} else if (fmwave > 3.5) {
+			fmo = fmn;
 		}
 		// Bending pitch up and down by equal intervals speeds playback up more than it slows it down, which
 		// would raise the overall pitch. Divide by the wave's average speed-up so the average rate stays 1.
 		fmx = fmamt * 2 * 0.693147;                               // peak deviation as a natural log
 		fmavg = 1 + fmx * fmx * 0.25 + fmx * fmx * fmx * fmx / 64 + fmx * fmx * fmx * fmx * fmx * fmx / 2304;   // sine (Bessel I0)
-		if (fmwave > 0.5 && fmwave < 2.5) {
-			fmavg = (exp(fmx) - exp(0 - fmx)) / (2 * fmx);        // tri, saw
+		if ((fmwave > 0.5 && fmwave < 2.5) || fmwave > 3.5) {
+			fmavg = (exp(fmx) - exp(0 - fmx)) / (2 * fmx);        // tri, saw, noise (evenly spread values)
 		} else if (fmwave > 2.5) {
 			fmavg = (exp(fmx) + exp(0 - fmx)) * 0.5;              // square
 		}
@@ -660,5 +668,6 @@ h_fst = fst;
 h_penv = penv;
 h_pst = pst;
 h_fmph = fmph;
+h_fmn = fmn;
 h_aout = aout; h_fout = fout; h_pout = pout;
 h_arl = arl; h_aro = aro; h_frl = frl; h_fro = fro; h_prl = prl; h_pro = pro;
