@@ -939,7 +939,7 @@
      ],
      "filename": "simplest_env.js",
      "parameter_enable": 0,
-     "annotation": "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay/Sustain, Release (up to 30 s), for the selected slice. Alt + drag a segment: bend its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the filter or pitch amount. Padlock (bottom left): locks the open envelope only.",
+     "annotation": "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay (up/down also sets Sustain), Sustain, Release (up to 30 s), for the selected slice. The part a click would edit lights up under the mouse. Alt + drag a segment: bend its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the filter or pitch amount. Padlock (bottom left): locks the open envelope only.",
      "annotation_name": "Envelope"
     }
    },

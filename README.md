@@ -9,7 +9,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Slice** | Header: padlock, play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), slice number. Then Gate, Choke group, MIDI Note, Pitch, Gain and Pan (each with a padlock underneath, locked by default), **Copy / Paste / Copy to all**, **Randomize all** |
 | **Filter** | All in the display: click the type button in the top-left corner (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
 | **Dist / FM** (share one spot) | Left half: the display (distortion curve or FM wave; drag up/down for Amount). Right half: four knobs. **Dist**: Type (Soft, Hard, Fold, Tube, Rectify, Crush), Amount, Bias, Mix. **FM**: Wave, Amount, Pitch, Fine. The button in the top-left corner names the module shown; click it to switch (both always run, and the choice is saved with the set). Padlock in the bottom-left corner, one per module |
-| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. Three buttons under the graph pick **AMP**, **FILTER** (neon green) or **PITCH** (pink). Drag the points (a readout shows the value) or use the knobs: Attack, Decay, Sustain, Release (times up to 30 s; Release always lasts its full time), plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
+| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. Three buttons under the graph pick **AMP**, **FILTER** (neon green) or **PITCH** (pink). Drag the four points (attack; decay, where up/down also sets Sustain; sustain; release) or anywhere in their part of the graph; the part a click would edit lights up under the mouse and a readout shows the value. Or use the knobs: Attack, Decay, Sustain, Release (times up to 30 s; Release always lasts its full time), plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
@@ -50,7 +50,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - `src/simplest_view.js` draws the waveform view. The colours are at the top of the file.
 - `build_simplest.py` regenerates everything in `dist/`. Edit the source files or the layout, then run `python3 build_simplest.py`.
 
-- `tests/voice_test.js` runs the gen~ voice code in Node (no Max needed) and checks the filters, envelopes, FM, play modes, choke, stretch and distortion: `node tests/voice_test.js dist` after a build.
+- `tests/voice_test.js` runs the gen~ voice code in Node (no Max needed) and checks the filters, envelopes, FM, play modes, choke, stretch and distortion: `node tests/voice_test.js dist` after a build. `tests/env_test.js` does the same for the envelope display wired to the brain.
 
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 

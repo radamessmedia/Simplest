@@ -4,6 +4,8 @@
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
 //   drag the end point               Release (left/right)
+//   drag the sustain point or line   Sustain (up/down)
+//   hover                            the part a click would edit lights up
 //   Alt + drag a segment             bend it (up = bulge up, down = bulge down); the segment lights up
 //   Alt + double-click a segment     straighten it
 //   (the knobs under the display edit the same values; Amt is a knob)
@@ -23,6 +25,7 @@ var lockOn = { envamp: 0, envflt: 0, envpitch: 0 };
 var A = 1, D = 300, S = 1, Rl = 60, amt = 0;
 var CA = 0, CD = 0, CR = 0;            // segment curves, -100..100 (+ bulges up)
 var hoverSeg = null;                   // segment under the mouse while Alt is held
+var hoverK = null;                     // handle a click would grab: "a", "d", "s" or "r"
 var MAXMS = 30000;                     // longest attack / decay / release
 var C_HILITE = [1, 1, 1, 0.12];        // curve-edit highlight behind the segment
 var drag = null;
@@ -139,7 +142,27 @@ function segAt(x, p) {
 	if (x >= p.xs && x <= p.xr + 2) return "rcurve";
 	return null;
 }
-function segSpan(k, p) { return k === "acurve" ? [p.x0, p.xa] : (k === "dcurve" ? [p.xa, p.xd] : [p.xs, p.xr]); }
+function segSpan(k, p) {
+	if (k === "acurve" || k === "a") return [p.x0, p.xa];
+	if (k === "dcurve" || k === "d") return [p.xa, p.xd];
+	if (k === "s") return [p.xd, p.xs];
+	return [p.xs, p.xr];
+}
+// the four handles: attack peak, decay end (= sustain level), sustain end, release end
+function handles(p) { return [["a", p.xa, p.top], ["d", p.xd, p.ys], ["s", p.xs, p.ys], ["r", p.xr, p.bot]]; }
+// what a click at x, y edits: a handle within reach, otherwise the part of the envelope under the mouse
+function pick(x, y, p) {
+	var hs = handles(p), best = null, bd = 9;
+	for (var i = 0; i < hs.length; i++) {
+		var d = Math.sqrt((hs[i][1] - x) * (hs[i][1] - x) + (hs[i][2] - y) * (hs[i][2] - y));
+		if (d < bd) { bd = d; best = hs[i][0]; }
+	}
+	if (best) return best;
+	if (x <= p.xa) return "a";
+	if (x <= p.xd) return "d";
+	if (x <= p.xs) return "s";
+	return "r";
+}
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + " s" : (ms < 10 ? Math.round(ms * 10) / 10 : Math.round(ms)) + " ms"; }
@@ -156,7 +179,8 @@ function paint() {
 
 	var p = points(w, h), col = CURVES[target], pts = path(p), j;
 	// curve-edit highlight: the segment being bent (or under the mouse with Alt held)
-	var hs = drag && drag.curve ? drag.curve : hoverSeg;
+	var hk = drag && drag.k ? drag.k : (drag ? null : hoverK);        // handle being dragged / under the mouse
+	var hs = drag && drag.curve ? drag.curve : (hoverSeg || hk);
 	if (hs) {
 		var sp = segSpan(hs, p);
 		rgba(C_HILITE);
@@ -186,11 +210,13 @@ function paint() {
 	}
 	rgba(C_DOT);
 	// handles: drawn fully inside the plot even when their point sits on an edge or in a corner
-	var dots = [[p.xa, p.top], [p.xd, p.ys], [p.xr, p.bot]];
+	var dots = handles(p);
 	for (var i = 0; i < dots.length; i++) {
-		var dxc = Math.max(r[0] + 4, Math.min(r[0] + r[2] - 4, dots[i][0]));
-		var dyc = Math.max(r[1] + 4, Math.min(r[1] + r[3] - 4, dots[i][1]));
-		mgraphics.ellipse(dxc - 3, dyc - 3, 6, 6);
+		var dxc = Math.max(r[0] + 4, Math.min(r[0] + r[2] - 4, dots[i][1]));
+		var dyc = Math.max(r[1] + 4, Math.min(r[1] + r[3] - 4, dots[i][2]));
+		var rad = dots[i][0] === hk ? 4.5 : 3;                        // the handle you are on is bigger
+		if (dots[i][0] === hk) mgraphics.set_source_rgba(1, 1, 1, 1); else rgba(C_DOT);
+		mgraphics.ellipse(dxc - rad, dyc - rad, rad * 2, rad * 2);
 		mgraphics.fill();
 	}
 	// readout (top right) while dragging: the value being changed
@@ -199,6 +225,7 @@ function paint() {
 		if (drag.curve) { var cv = drag.curve === "acurve" ? CA : (drag.curve === "dcurve" ? CD : CR); ro = "Curve " + (cv > 0 ? "+" : "") + Math.round(cv); }
 		else if (drag.k === "a") ro = "A " + fmt(A);
 		else if (drag.k === "d") ro = "D " + fmt(D) + "  S " + Math.round(S * 100) + "%";
+		else if (drag.k === "s") ro = "S " + Math.round(S * 100) + "%";
 		else if (drag.k === "r") ro = "R " + fmt(Rl);
 		if (ro) {
 			mgraphics.select_font_face("Arial");
@@ -253,13 +280,8 @@ function onclick(x, y, button, mod1, shift, caps, opt) {
 		}
 		return;
 	}
-	var cands = [["a", p.xa, p.top], ["d", p.xd, p.ys], ["r", p.xr, p.bot]];
-	var best = null, bd = 1e9;
-	for (var i = 0; i < cands.length; i++) {
-		var dd = Math.abs(cands[i][1] - x) + Math.abs(cands[i][2] - y) * 0.5;
-		if (dd < bd) { bd = dd; best = cands[i][0]; }
-	}
-	drag = { k: best, x: x, y: y, A: A, D: D, S: S, R: Rl, sc: p.sc, us: p.us };
+	drag = { k: pick(x, y, p), x: x, y: y, A: A, D: D, S: S, R: Rl, sc: p.sc, us: p.us };
+	mgraphics.redraw();
 }
 onclick.local = 1;
 
@@ -284,10 +306,16 @@ function ondrag(x, y, button) {
 	} else if (drag.k === "a") {
 		A = wt(tw(drag.A) + du); outlet(0, "eset", "attack", Math.round(A * 10) / 10);
 	} else if (drag.k === "d") {
-		D = wt(tw(drag.D) + du);
-		S = Math.max(0, Math.min(1, drag.S - (y - drag.y) / (p.bot - p.top)));
-		outlet(0, "eset", "decay", Math.round(D * 10) / 10);
-		outlet(0, "eset", "sustain", Math.round(S * 1000) / 1000);
+		// Each message is answered at once by the brain with the stored values (which overwrite D and S
+		// here), so work both new values out first and only then send them.
+		var nD = Math.round(wt(tw(drag.D) + du) * 10) / 10;
+		var nS = Math.round(Math.max(0, Math.min(1, drag.S - (y - drag.y) / (p.bot - p.top))) * 1000) / 1000;
+		D = nD; outlet(0, "eset", "decay", nD);
+		S = nS; outlet(0, "eset", "sustain", nS);
+		D = nD;
+	} else if (drag.k === "s") {
+		S = Math.round(Math.max(0, Math.min(1, drag.S - (y - drag.y) / (p.bot - p.top))) * 1000) / 1000;
+		outlet(0, "eset", "sustain", S);
 	} else if (drag.k === "r") {
 		Rl = Math.max(5, wt(tw(drag.R) + du)); outlet(0, "eset", "release", Math.round(Rl * 10) / 10);
 	}
@@ -309,10 +337,14 @@ ondblclick.local = 1;
 
 // highlight the segment under the mouse while Alt is held (curve editing is on)
 function onidle(x, y, button, mod1, shift, caps, opt) {
-	var w = mgraphics.size[0], h = mgraphics.size[1], hs = null;
-	if (opt && inRect(x, y, plotRect(w, h))) hs = segAt(x, points(w, h));
-	if (hs !== hoverSeg) { hoverSeg = hs; mgraphics.redraw(); }
+	var w = mgraphics.size[0], h = mgraphics.size[1], hs = null, hk = null;
+	if (inRect(x, y, plotRect(w, h)) && !inRect(x, y, lockRect(h))) {
+		var p = points(w, h);
+		if (opt) hs = segAt(x, p);            // Alt: the segment whose curve a drag would bend
+		else hk = pick(x, y, p);              // otherwise: the handle a click would grab
+	}
+	if (hs !== hoverSeg || hk !== hoverK) { hoverSeg = hs; hoverK = hk; mgraphics.redraw(); }
 }
 onidle.local = 1;
-function onidleout() { if (hoverSeg) { hoverSeg = null; mgraphics.redraw(); } }
+function onidleout() { if (hoverSeg || hoverK) { hoverSeg = null; hoverK = null; mgraphics.redraw(); } }
 onidleout.local = 1;

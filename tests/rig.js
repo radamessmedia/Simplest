@@ -8,11 +8,11 @@ module.exports = function rig(dist, opts) {
               play: g.makeBuf(88, 2), chk: g.makeBuf(88, 1) };
   const fill = opts.fill || (i => Math.sin(2 * Math.PI * 440 * i / SR) * 0.5);
   for (let c = 0; c < B.smp.ch; c++) for (let i = 0; i < N; i++) B.smp.data[c][i] = fill(i, c);
-  const names = { S: B.smp, SL: B.slc, PR: B.prm }; const out = [];
+  const names = { S: B.smp, SL: B.slc, PR: B.prm }; const out = []; const api = { hook: null };
   function Buffer(n) { const b = names[n]; return { framecount: () => b.frames, channelcount: () => b.ch, length: () => b.frames / SR * 1000,
     peek: (c, s, k) => Array.from(b.data[c - 1].subarray(s, s + k)),
     poke: (c, s, v) => { [].concat(v).forEach((x, i) => { if (s + i < b.frames) b.data[c - 1][s + i] = x; else throw new Error('poke past end of buffer ' + n + ' at ' + (s + i)); }); } }; }
-  const ctx = { Buffer, post() {}, outlet: (n, ...a) => out.push([n, ...[].concat(...a)]), setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
+  const ctx = { Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
   const src = fs.readFileSync(dist + '/simplest_brain.js', 'utf8');
   const exp = 'init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
@@ -21,7 +21,8 @@ module.exports = function rig(dist, opts) {
   function run(n, each) { const L = new Float64Array(n), R = new Float64Array(n), A = new Float64Array(n);
     for (let i = 0; i < n; i++) { let l = 0, r = 0, a = 0; for (const v of voices) { const o = v.step(); l += o[0]; r += o[1]; a += o[2]; } L[i] = l; R[i] = r; A[i] = a; if (each) each(i); }
     return { L, R, A }; }
-  return { brain, voices, B, run, SR, out, comp };
+  Object.assign(api, { brain, voices, B, run, SR, out, comp });
+  return api;
 };
 module.exports.rms = a => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
 module.exports.finite = a => a.every(Number.isFinite);
