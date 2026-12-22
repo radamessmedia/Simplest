@@ -152,5 +152,6 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   ok(Math.abs(rep(12, b => b.p('fkey', 0)) - 400) < 1, 'Keytrack 0%: every key the same');
   ok(Math.abs(rep(12, b => { b.p('fkey', 100); b.p('pitch', -12); }) - 400) < 1, 'key offset and slice Pitch add up (+12 keys, Pitch -12 = no shift)');
   ok(Math.abs(rep(12, b => b.p('fkey', 200)) - 1600) < 4 && Math.abs(rep(12, b => b.p('fkey', -200)) - 100) < 1, 'Keytrack +-200%: an octave of keys moves the cutoff two octaves (' + rep(12, b => b.p('fkey', 200)).toFixed(0) + ' / ' + rep(12, b => b.p('fkey', -200)).toFixed(0) + ' Hz)');
+  ok(Math.abs(rep(12, b => b.p('fkey', 300)) - 3200) < 8 && Math.abs(rep(12, b => b.p('fkey', -300)) - 50) < 1, 'Keytrack +-300%: an octave of keys moves the cutoff three octaves (' + rep(12, b => b.p('fkey', 300)).toFixed(0) + ' / ' + rep(12, b => b.p('fkey', -300)).toFixed(0) + ' Hz)');
   const custom = rep(5, b => { b.p('fkey', 100); b.globalmode(0); b.select(6); b.p('note', 36 + 24); });
   ok(Math.abs(custom - 1600) < 4, 'a slice mapped to its own note tracks that note (2 octaves above Root: ' + custom.toFixed(0) + ' Hz)'); }

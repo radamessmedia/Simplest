@@ -2382,7 +2382,7 @@
        "parameter_mmax": 1.0,
        "parameter_initial_enable": 1,
        "parameter_initial": [
-        0
+        1
        ]
       }
      },
@@ -3684,12 +3684,12 @@
        "parameter_type": 0,
        "parameter_invisible": 0,
        "parameter_unitstyle": 5,
-       "parameter_mmin": -200.0,
-       "parameter_mmax": 200.0,
+       "parameter_mmin": -300.0,
+       "parameter_mmax": 300.0,
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-200% for twice that. Negative = the opposite way.",
+     "annotation": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-300% for three times that. Negative = the opposite way.",
      "annotation_name": "Slice Key",
      "activedialcolor": [
       0.62,

@@ -323,7 +323,7 @@ INFO = {
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
     "S Dist Mix": "Dry/wet balance of the distortion.",
     "S Filter Type": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
-    "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-200% for twice that. Negative = the opposite way.",
+    "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-300% for three times that. Negative = the opposite way.",
     "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
     "S Filter Res": "Filter resonance.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
@@ -597,7 +597,7 @@ def build_device():
     mono = text([OUT_X, -1, OUT_W, OBH + 2], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1, style=seglook)   # mono by default
     to_brain(mono, "g mono", 1840, 1000)
     foll = text([OUT_X, OBH, OUT_W, OBH + 1], "Show Last Played", "Last Played", "Last Played", 1, initial=1, style=seglook)
-    glob = text([OUT_X, 2 * OBH, OUT_W, OBH + 1], "Global Mode", "Global", "Global", 1, initial=0, style=seglook)
+    glob = text([OUT_X, 2 * OBH, OUT_W, OBH + 1], "Global Mode", "Global", "Global", 1, initial=1, style=seglook)   # on by default
     to_brain(glob, "globalmode", 1240, 1000)
     to_brain(foll, "follow", 1960, 1000)
 
@@ -640,7 +640,7 @@ def build_device():
     per += [
         ("ftype", dial(618, 13, "S Filter Type", "Type", ptype=2, enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"],
                        unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
-        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=-200, mx=200, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=-300, mx=300, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("cutoff", dial(618, 53, "S Filter Freq", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("res", dial(660, 53, "S Filter Res", "Res", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]

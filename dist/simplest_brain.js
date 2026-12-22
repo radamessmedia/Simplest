@@ -622,7 +622,7 @@ function p(name, v) {
 
 // ---- Global mode: every edit applies to all slices (except each slice's own note and start position).
 // The padlocks only guard Copy / Paste / Randomize, so they are greyed out while it is on.
-var globalMode = 0;
+var globalMode = 1;       // on by default (the Global button sends its real state when the device loads)
 function spread(i) {
 	var v = P[sel * NP + i];
 	for (var s = 0; s < MAXS; s++) {
