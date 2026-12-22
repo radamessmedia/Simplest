@@ -682,6 +682,7 @@ function sendEnv() {
 		envShown = envTarget;
 		outlet(7, "script", envTarget === 1 ? "show" : "hide", "EFAmt");
 		outlet(7, "script", envTarget === 2 ? "show" : "hide", "EPAmt");
+		outlet(7, "script", envTarget === 0 ? "hide" : "show", "EAmtL");     // the Amount knob's name
 	}
 	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"),
 	       ev(pre + "acurve"), ev(pre + "dcurve"), ev(pre + "rcurve"));

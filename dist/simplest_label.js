@@ -1,4 +1,4 @@
-// Simplest knob label: a name drawn centred in its box, in the same bold neon-green lettering as the Dist / FM
+// Simplest knob label: a name drawn centred in its box, in the same bold white lettering as the Dist / FM
 // knob names. Under the waveform it uses the very same box as the Stretch button, so the row of names lines up.
 //
 // jsarguments: the text.     dim 1 / dim 0: grey it out with its knob.
@@ -14,8 +14,8 @@ var label = jsarguments.length > 1 ? String(jsarguments[1]) : "";
 var dimmed = 0;
 var FONT = "Arial Bold";                   // the Dist / FM knob names use Arial Bold 9
 var FONT_SIZE = 9;
-var C_TEXT = [0.22, 1.00, 0.08, 1.00];     // neon green, as every knob name. Edit freely
-var C_DIM  = [0.22, 1.00, 0.08, 0.35];
+var C_TEXT = [1.00, 1.00, 1.00, 1.00];     // white, as every knob name. Edit freely
+var C_DIM  = [1.00, 1.00, 1.00, 0.35];
 
 function dim(v) { dimmed = v ? 1 : 0; mgraphics.redraw(); }
 

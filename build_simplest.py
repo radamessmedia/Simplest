@@ -237,7 +237,7 @@ def build_voice():
 # --------------------------------------------------------------------- device
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
-NEON = [0.22, 1.00, 0.08, 1.0]     # neon green: knob names (and the filter envelope / live filter curve)
+KNOBTXT = [1.0, 1.0, 1.0, 1.0]      # knob names and values: bold white
 PANEL_BG = [0.16, 0.165, 0.19, 1.0]
 GRAIN_BG = [0.12, 0.125, 0.145, 1.0]    # Grain / Out modules: a darker shade of PANEL_BG
 
@@ -373,7 +373,8 @@ JSUI_INFO = {
 def build_device():
     p = Patch()
     c = p.connect
-    tint = {"activedialcolor": LILAC, "activeneedlecolor": LILAC}
+    tint = {"activedialcolor": LILAC, "activeneedlecolor": LILAC,
+            "textcolor": KNOBTXT, "fontname": "Arial Bold", "fontsize": 9.0}    # the value under each knob
     tabtint = {"activebgoncolor": LILAC}
     # Per-slice controls. 0 = "Automated and Stored": they show up in Live's automation, can be MIDI / key
     # mapped and get Live's right-click menu. A knob always shows the SELECTED slice, so automating it edits
@@ -647,7 +648,7 @@ def build_device():
     ]
     for label, x, y in (("Type", 618, 1), ("Key", 660, 1), ("Cutoff", 618, 41), ("Res", 660, 41)):
         p.comment(label, [x, 900 + y, 40, 12], pres=[x, y, 40, 12], fontsize=9.0,
-                  textjustification=1, textcolor=NEON, ignoreclick=1)
+                  textjustification=1, textcolor=KNOBTXT, ignoreclick=1)
 
     def autoparam(k, ln, sn, **kw):      # a parameter with no control of its own on the device
         return p.live("live.dial", [2600 + 60 * k, 300, 44, 48], None, ln, sn, 1, 2, ["", "float"], invisible=H, **kw)
@@ -685,7 +686,7 @@ def build_device():
                                  ("FML1", "Wave", 618, 85, 1), ("FML2", "Amount", 660, 85, 1),
                                  ("FML3", "Pitch", 618, 125, 1), ("FML4", "Fine", 660, 125, 1)):
         lb = p.comment(label, [x, 700 + y, 40, 12], pres=[x, y, 40, 12], varname=vn, fontsize=9.0,
-                       textjustification=1, textcolor=NEON, ignoreclick=1)
+                       textjustification=1, textcolor=KNOBTXT, ignoreclick=1)
         if hid:
             p.boxes[-1]["box"]["hidden"] = 1
     direct = ()           # actions, not stored slice values
@@ -693,13 +694,18 @@ def build_device():
     # ---- ENV knobs (global; A/D/S/R follow the AMP/FILTER button, Amt = filter envelope depth)
     ex = spread([42] * 5, x0=706, width=212)
     envk = [
-        ("eatt", dial(ex[0], KNOB_Y, "E Attack", "Attack", dw=42, mn=0.5, mx=30000, unit=2, exponent=4, invisible=H), "kset attack"),
-        ("edec", dial(ex[1], KNOB_Y, "E Decay", "Decay", dw=42, mn=1, mx=30000, unit=2, exponent=3, invisible=H), "kset decay"),
-        ("esus", dial(ex[2], KNOB_Y, "E Sustain", "Sustain", dw=42, mn=0, mx=100, unit=5, invisible=H), "ksetpct sustain"),
-        ("erel", dial(ex[3], KNOB_Y, "E Release", "Release", dw=42, mn=5, mx=30000, unit=2, exponent=3, invisible=H), "kset release"),
-        ("famt", dial(ex[4], KNOB_Y, "E Filter Amount", "Flt Amt", dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
-        ("pamt", dial(ex[4], KNOB_Y, "E Pitch Amount", "Pitch Amt", dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
+        ("eatt", dial(ex[0], KNOB_Y2, "E Attack", "Attack", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=0.5, mx=30000, unit=2, exponent=4, invisible=H), "kset attack"),
+        ("edec", dial(ex[1], KNOB_Y2, "E Decay", "Decay", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=1, mx=30000, unit=2, exponent=3, invisible=H), "kset decay"),
+        ("esus", dial(ex[2], KNOB_Y2, "E Sustain", "Sustain", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=0, mx=100, unit=5, invisible=H), "ksetpct sustain"),
+        ("erel", dial(ex[3], KNOB_Y2, "E Release", "Release", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=5, mx=30000, unit=2, exponent=3, invisible=H), "kset release"),
+        ("famt", dial(ex[4], KNOB_Y2, "E Filter Amount", "Flt Amt", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=-100, mx=100, unit=5, invisible=H), "p famt"),
+        ("pamt", dial(ex[4], KNOB_Y2, "E Pitch Amount", "Pitch Amt", extra={"showname": 0}, dh=KNOB_H, dw=42, mn=-48, mx=48, unit=7, invisible=H), "p pamt"),
     ]
+    for label, k in (("Attack", 0), ("Decay", 1), ("Sustain", 2), ("Release", 3), ("Amount", 4)):
+        jsui("simplest_label.js", [ex[k], KNOB_Y, 42, LABEL_H], "label", [label])
+        p.boxes[-1]["box"]["ignoreclick"] = 1
+        if label == "Amount":                  # only with the FILTER or PITCH envelope open (it has no AMP knob)
+            p.boxes[-1]["box"].update({"varname": "EAmtL", "hidden": 1})
     for name, oid, _ in envk:     # amount knobs: named so the brain can show/hide them; AMP shows neither
         if name in ("famt", "pamt"):
             box = [b["box"] for b in p.boxes if b["box"]["id"] == oid][0]
