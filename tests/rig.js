@@ -13,7 +13,7 @@ module.exports = function rig(dist, opts) {
     peek: (c, s, k) => Array.from(b.data[c - 1].subarray(s, s + k)),
     poke: (c, s, v) => { [].concat(v).forEach((x, i) => { if (s + i < b.frames) b.data[c - 1][s + i] = x; else throw new Error('poke past end of buffer ' + n + ' at ' + (s + i)); }); } }; }
   // Max's Folder class, backed by opts.folders = { "dir path": ["file", ...] } ("x/" = a subfolder)
-  function Folder(dir) { const list = (opts.folders || {})[dir]; if (!list) throw new Error('no such folder'); let i = 0;
+  function Folder(dir) { const list = (opts.folders || {})[dir] || []; let i = 0;   // like Max: a folder that isn't found is simply at its end
     const self = { get end() { return i >= list.length; }, get filename() { return list[i].replace(/\/$/, ''); }, get filetype() { return list[i].endsWith('/') ? 'fold' : 'WAVE'; }, next() { i++; }, close() {} };
     return self; }
   const ctx = { Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };

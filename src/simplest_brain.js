@@ -159,8 +159,8 @@ function splitPath(p) {
 	return k < 0 ? null : { dir: p.substring(0, k), name: p.substring(k + 1) };
 }
 
-// the audio files in a folder, sorted by name
-function audioFiles(dir) {
+// the audio files in a folder, sorted by name. Returns null when the folder cannot be opened.
+function listFolder(dir) {
 	var out = [], f;
 	try {
 		f = new Folder(dir);
@@ -171,17 +171,34 @@ function audioFiles(dir) {
 			f.next();
 		}
 		f.close();
-	} catch (err) { return []; }
+	} catch (err) { post("Simplest: could not open folder", dir, "(" + err + ")\n"); return null; }
 	out.sort(function (a, b) { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? -1 : (a > b ? 1 : 0); });
 	return out;
 }
 
+// The same folder can be written several ways (with or without the disk name in front, with a trailing
+// slash...). Try them in turn and use the first that lists any audio file.
+function audioFiles(dir) {
+	var tries = [dir, dir + "/"], colon = dir.indexOf(":/");
+	if (colon > 1) { tries.push(dir.substring(colon + 1)); tries.push(dir.substring(colon + 1) + "/"); }   // "Disk:/Users/x" -> "/Users/x"
+	var opened = false;
+	for (var i = 0; i < tries.length; i++) {
+		var l = listFolder(tries[i]);
+		if (l) { opened = true; if (l.length) return l; }
+	}
+	return opened ? [] : null;
+}
+
+function say(t) { outlet(1, "note", t); post("Simplest:", t, "\n"); }
+
 // mode: -1 = previous, 1 = next (both wrap around), 0 = a random other file
 function stepSample(mode) {
-	var sp = samplePath ? splitPath(samplePath) : null;
-	if (!sp) return;
+	if (!samplePath) { say("Drop the sample again first (its folder isn't known yet)"); return; }
+	var sp = splitPath(samplePath);
+	if (!sp) { say("Can't find a folder in: " + samplePath); return; }
 	var files = audioFiles(sp.dir);
-	if (files.length < 2) return;                      // nothing else in the folder
+	if (files === null) { say("Can't open folder: " + sp.dir); return; }
+	if (files.length < 2) { say("No other samples in: " + sp.dir + " (" + files.length + " found)"); return; }
 	var i = files.indexOf(sp.name), j;
 	if (mode === 0) {
 		do { j = Math.floor(Math.random() * files.length); } while (j === i);
@@ -190,6 +207,7 @@ function stepSample(mode) {
 	}
 	samplePath = sp.dir + "/" + files[j];
 	outlet(9, "symbol", samplePath);                   // the patch loads it exactly like a dropped file
+	say(files[j] + "  (" + (j + 1) + " of " + files.length + ")");
 }
 function sampleprev() { stepSample(-1); }
 function samplenext() { stepSample(1); }

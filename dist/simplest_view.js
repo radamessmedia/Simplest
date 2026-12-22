@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.40";
+var VERSION = "0.41";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -91,6 +91,30 @@ function buffer(name) { buf = new Buffer(name); resetAnalysis(); }
 function playbuf(name) { playBuf = new Buffer(name); anim.repeat(); }
 function reload() { resetAnalysis(); zoom = zTarget = 1; viewStart = 0; }
 function info() { infoText = arrayfromargs(arguments).join(" "); mgraphics.redraw(); }
+
+// note <text>: a short message shown over the waveform for a few seconds (e.g. which sample was loaded,
+// or why the dice / previous / next buttons could not load one)
+var noteText = "";
+var noteTask = new Task(function () { noteText = ""; mgraphics.redraw(); }, this);
+function note() {
+	noteText = arrayfromargs(arguments).join(" ");
+	mgraphics.redraw();
+	noteTask.cancel();
+	noteTask.schedule(3500);
+}
+function drawNote(w, h) {
+	if (!noteText) return;
+	mgraphics.select_font_face("Arial");
+	mgraphics.set_font_size(9.5);
+	var t = noteText, tw = mgraphics.text_measure(t)[0];
+	while (tw > w - 100 && t.length > 8) { t = "…" + t.substring(Math.max(2, Math.ceil(t.length * 0.15))); tw = mgraphics.text_measure(t)[0]; }
+	rgba(C_BTN);                                   // opaque strip in the bottom-left corner, level with the buttons
+	mgraphics.rectangle(0, h - 14, tw + 10, 14);
+	mgraphics.fill();
+	rgba(C_BTN_TXT);
+	mgraphics.move_to(5, h - 4);
+	mgraphics.show_text(t);
+}
 
 function resetAnalysis() { pyr = null; bstate = null; bins = null; layer = null; builder.cancel(); }
 
@@ -400,7 +424,8 @@ function paint() {
 		var tw = mgraphics.text_measure(t)[0];
 		mgraphics.move_to((w - tw) / 2, mid + 4);
 		mgraphics.show_text(t);
-		border(w, h);
+		drawNote(w, h);
+	border(w, h);
 		return;
 	}
 	paintWave(w, h);
@@ -557,6 +582,7 @@ function paint() {
 	var bs = buttons(w);
 	for (var bi = 0; bi < bs.length; bi++) drawButton(bs[bi]);
 
+	drawNote(w, h);
 	border(w, h);
 }
 

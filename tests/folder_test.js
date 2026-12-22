@@ -21,3 +21,13 @@ const r2 = rig(DIST, { folders: { 'C:/One': ['only.wav'] } }); r2.brain.samplepa
 ok(r2.out.filter(o => o[0] === 9).length === 0, 'only one audio file in the folder: nothing happens');
 r2.brain.samplepath('C:/Gone/x.wav'); r2.brain.samplenext(); ok(r2.out.filter(o => o[0] === 9).length === 0, 'unreadable folder: nothing happens, no error');
 r2.brain.samplepath('C:', 'My', 'Stuff/x.wav'); ok(true, 'a path split into several words is put back together');
+
+// what the device says on the waveform
+{ const notes = x => x.out.filter(o => o[0] === 1 && o[1] === 'note').map(o => o.slice(2).join(' '));
+  const a = rig(DIST, { folders: { [DIR]: ['a.wav', 'b.wav', 'c.wav'] } });
+  a.out.length = 0; a.brain.samplenext(); ok(/Drop the sample again/.test(notes(a)[0]), 'no path known: says to drop the sample again');
+  a.brain.samplepath(DIR + '/a.wav'); a.out.length = 0; a.brain.samplenext(); ok(notes(a)[0] === 'b.wav  (2 of 3)', 'after loading: shows the file name and its place in the folder');
+  a.brain.samplepath('D:/Nowhere/x.wav'); a.out.length = 0; a.brain.samplenext(); ok(/No other samples in: D:\/Nowhere \(0 found\)/.test(notes(a)[0]), 'folder not found or empty: says so, with the folder it tried');
+  // the same folder written without the disk name in front
+  const b = rig(DIST, { folders: { '/Users/me/Kit': ['k.wav', 's.wav'] } }); b.brain.samplepath('Macintosh HD:/Users/me/Kit/k.wav'); b.out.length = 0; b.brain.samplenext();
+  ok(b.out.some(o => o[0] === 9 && o[2] === 'Macintosh HD:/Users/me/Kit/s.wav'), 'falls back to the path without the disk name when the first form lists nothing'); }
