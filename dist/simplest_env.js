@@ -54,7 +54,23 @@ function lockstate(g, v) {
 	mgraphics.redraw();
 }
 function lockRect(h) { return [4, h - BTN_ROW - 17, 13, 13]; }   // bottom-left of the plot
+// Global mode: the padlocks have no job (every edit goes to every slice), so they are greyed out and ignore clicks
+var lockDim = 0;
+function lockdim(v) { lockDim = v ? 1 : 0; mgraphics.redraw(); }
 function drawLock(h) {
+	drawLockInner(h);
+	if (!lockDim) return;
+	var lr = lockRect(h);
+	mgraphics.set_source_rgba(C_PLOT[0], C_PLOT[1], C_PLOT[2], 0.72);
+	mgraphics.rectangle(lr[0] - 1, lr[1] - 1, lr[2] + 2, lr[3] + 2);
+	mgraphics.fill();
+}
+function clickLock(x, y, h) {
+	if (lockDim) return inRect(x, y, lockRect(h));     // swallow the click, change nothing
+	return clickLockInner(x, y, h);
+}
+
+function drawLockInner(h) {
 	var lr = lockRect(h);
 	if (locked) mgraphics.set_source_rgba(0.62, 0.65, 0.96, 1); else mgraphics.set_source_rgba(0.11, 0.115, 0.14, 1);
 	mgraphics.rectangle_rounded(lr[0], lr[1], lr[2], lr[3], 3, 3);
@@ -71,7 +87,7 @@ function drawLock(h) {
 	mgraphics.arc(cx, cy - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
 	mgraphics.stroke();
 }
-function clickLock(x, y, h) {
+function clickLockInner(x, y, h) {
 	var r = lockRect(h);
 	if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) {
 		locked = locked ? 0 : 1;

@@ -127,6 +127,7 @@ function init(sampleName, slicesName, paramsName) {
 	sendEnv();
 	showSliceControls();
 	showFx();
+	sendLockDim();
 	doSlice();
 	if (samplePath && dropPath && samplePath !== dropPath) {     // a set saved with a stepped-to sample
 		restoreUntil = Date.now() + 8000;
@@ -581,6 +582,10 @@ function p(name, v) {
 	}
 	P[sel * NP + i] = v;
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
+	if (globalMode && i !== NOTE && i !== SOFF) {      // Global mode: the same value for every slice
+		spread(i);
+		if (name === "ftype") spread(7);               // ...and the cutoff that goes with a new filter type
+	}
 	if (i === NOTE) sendMap();
 	if (name === "mode") outlet(6, "modestate", v);
 	if (name === "algo") sendGrainActive();
@@ -590,6 +595,27 @@ function p(name, v) {
 	if (LOCKGROUPS.envamp.indexOf(name) >= 0 || LOCKGROUPS.envflt.indexOf(name) >= 0 ||
 	    LOCKGROUPS.envpitch.indexOf(name) >= 0) sendEnv();
 	notifyclients();
+}
+
+// ---- Global mode: every edit applies to all slices (except each slice's own note and start position).
+// The padlocks only guard Copy / Paste / Randomize, so they are greyed out while it is on.
+var globalMode = 0;
+function spread(i) {
+	var v = P[sel * NP + i];
+	for (var s = 0; s < MAXS; s++) {
+		if (s === sel) continue;
+		P[s * NP + i] = v;
+		if (prmBuf) prmBuf.poke(1, s * NP + i, v);
+	}
+}
+function globalmode(v) {
+	globalMode = v ? 1 : 0;
+	sendLockDim();
+}
+function sendLockDim() {
+	outlet(6, "lockdim", globalMode);     // padlock icons, filter and distortion displays
+	outlet(5, "lockdim", globalMode);     // envelope display
+	outlet(8, "lockdim", globalMode);     // FM display
 }
 
 // pset <name> <value>: change from a display (curve) -> store it AND move the knob
@@ -762,7 +788,7 @@ function unlockedIndices(forReset) {
 
 // lock <group> <0/1>  (play, grain, filter, dist)
 function lock(group, v) {
-	if (!locks.hasOwnProperty(group)) return;
+	if (!locks.hasOwnProperty(group) || globalMode) return;
 	locks[group] = v ? 1 : 0;
 	outlet(6, "lockstate", group, locks[group]);
 	if (ENVLOCK.indexOf(group) >= 0) outlet(5, "lockstate", group, locks[group]);

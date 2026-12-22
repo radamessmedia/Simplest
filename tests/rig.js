@@ -20,7 +20,7 @@ module.exports = function rig(dist, opts) {
   function Task(fn, self) { const t = { fire: () => fn.call(self), schedule() {}, cancel() {} }; api.tasks.push(t); return t; }
   const ctx = { Task, Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
   const src = fs.readFileSync(dist + '/simplest_brain.js', 'utf8');
-  const exp = 'samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
+  const exp = 'globalmode,samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
   if (!opts.noinit) { brain.init('S', 'SL', 'PR'); brain.nslices(opts.slices || 4); }
   const voices = []; const first = g.counterStart(dist + '/simplest.voice.maxpat');

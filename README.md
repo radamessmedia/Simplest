@@ -37,6 +37,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - Click a slice in the waveform, or use the **Sl** number box, to edit it. All the slice controls show and edit only the selected slice.
 - **Copy**, **Paste** and **Copy to all** move the selected slice's settings around; the padlocks keep a module's settings out of Copy / Paste / Copy to all / Randomize all.
 - Gate is on for new slices and the device starts in Mono.
+- **Global** (under Last Played): while on, every knob and display edit goes to **all** slices at once, not just the selected one. Each slice keeps its own note and start position, and settings you don't touch keep their per-slice values. The padlocks are greyed out while it is on.
 - The **DIST / FM** button (top-left corner of the module) names the module you're looking at; click it to switch that spot between Distortion and FM. Both always run; the button only changes which one you see.
 - **Envelopes** (AMP / FILTER / PITCH, per slice): attack, decay and release up to 30 s; the graph always fills the display. **Alt + drag** a segment to bend its curve (the segment lights up while Alt is held); **Alt + double-click** straightens it.
 - **Filter**: type button in the top-left corner (DJ, LP, HP, BP, Comb, Formant, Off).
@@ -50,7 +51,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - `src/simplest_view.js` draws the waveform view. The colours are at the top of the file.
 - `build_simplest.py` regenerates everything in `dist/`. Edit the source files or the layout, then run `python3 build_simplest.py`.
 
-- `tests/voice_test.js` runs the gen~ voice code in Node (no Max needed) and checks the filters, envelopes, FM, play modes, choke, stretch and distortion: `node tests/voice_test.js dist` after a build. `tests/env_test.js` does the same for the envelope display wired to the brain. `tests/folder_test.js` checks the dice / previous / next sample buttons.
+- `tests/voice_test.js` runs the gen~ voice code in Node (no Max needed) and checks the filters, envelopes, FM, play modes, choke, stretch and distortion: `node tests/voice_test.js dist` after a build. `tests/env_test.js` does the same for the envelope display wired to the brain. `tests/folder_test.js` checks the dice / previous / next sample buttons. `tests/global_test.js` checks Global mode.
 
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 

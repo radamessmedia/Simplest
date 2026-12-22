@@ -1,0 +1,20 @@
+// Global mode: every edit goes to all slices; padlocks are told to grey out
+const rig = require(__dirname + '/rig.js'); const DIST = process.argv[2] || 'dist';
+const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
+const r = rig(DIST, { slices: 8 }); const NP = r.brain.NP, P = r.B.prm.data[0], ix = n => r.brain.NAMES.indexOf(n);
+r.brain.select(3); r.brain.p('pitch', 5); ok(P[2 * NP + ix('pitch')] === 5 && P[0 * NP + ix('pitch')] === 0, 'Global off: an edit touches the selected slice only');
+r.out.length = 0; r.brain.globalmode(1); ok([6, 5, 8].every(o => r.out.some(m => m[0] === o && m[1] === 'lockdim' && m[2] === 1)), 'Global on: every padlock is told to grey out');
+r.brain.p('gain', -6); let all = true; for (let s = 0; s < 128; s++) if (P[s * NP + ix('gain')] !== -6) all = false; ok(all, 'Global on: Gain goes to all 128 slices');
+ok(P[0 * NP + ix('pitch')] === 0 && P[2 * NP + ix('pitch')] === 5, '  untouched settings keep their per-slice values');
+r.brain.eset('attack', 40); ok(P[7 * NP + ix('attack')] === 40, '  envelope knob edits are global too');
+r.brain.envtarget(1); r.brain.eset('acurve', 30); ok(P[5 * NP + ix('facurve')] === 30 && P[5 * NP + ix('acurve')] === 0, '  curve edits go to the open envelope on all slices');
+r.brain.pset('ftype', 1); ok(P[6 * NP + ix('ftype')] === 1 && P[6 * NP + ix('cutoff')] === P[2 * NP + ix('cutoff')], '  filter type from the display: type and its cutoff on all slices');
+r.brain.pset('fmamt', 25); r.brain.p('algo', 1); ok(P[1 * NP + ix('fmamt')] === 25 && P[1 * NP + ix('algo')] === 1, '  FM and Stretch too');
+const n0 = P[0 * NP + ix('note')], n4 = P[4 * NP + ix('note')]; r.brain.p('note', 60);
+ok(P[2 * NP + ix('note')] === 60 && P[0 * NP + ix('note')] === n0 && P[4 * NP + ix('note')] === n4, '  Note mapping stays per slice');
+r.out.length = 0; r.brain.lock('filter', 1); ok(!r.out.some(m => m[1] === 'lockstate'), '  padlocks cannot be changed while Global is on');
+r.out.length = 0; r.brain.globalmode(0); ok([6, 5, 8].every(o => r.out.some(m => m[0] === o && m[1] === 'lockdim' && m[2] === 0)), 'Global off: padlocks light up again');
+r.brain.select(1); r.brain.p('pan', 20); ok(P[5 * NP + ix('pan')] !== 20, '  and edits are per slice again');
+r.out.length = 0; r.brain.lock('filter', 1); ok(r.out.some(m => m[0] === 6 && m[1] === 'lockstate' && m[2] === 'filter' && m[3] === 1), '  and padlocks work again');
+const r2 = rig(DIST, { fill: () => 1 }); r2.brain.globalmode(1); r2.brain.select(1); r2.brain.p('gain', -6); r2.voices[0].noteOn(3, 127); const o = r2.run(2000);
+ok(Math.abs(o.L[1999] - Math.pow(10, -6 / 20)) < 0.01, 'the voice plays a different slice with the global setting (' + o.L[1999].toFixed(3) + ')');

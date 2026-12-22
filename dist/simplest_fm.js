@@ -29,6 +29,8 @@ var C_TEXT  = [0.80, 0.82, 1.00, 0.85];
 // "fm wave pitch fine amount" from the brain
 function fm(wv, p, f, a) { wave = Math.round(wv); fpitch = p; fine = f; amt = a; mgraphics.redraw(); }
 function lockstate(g, v) { if (String(g) === LOCKGROUP) { locked = v ? 1 : 0; mgraphics.redraw(); } }
+var lockDim = 0;                       // Global mode: padlock greyed out and ignores clicks
+function lockdim(v) { lockDim = v ? 1 : 0; mgraphics.redraw(); }
 
 function osc(ph) {
 	if (wave === 4) {                    // Noise: one random step per cycle (always the same picture)
@@ -102,6 +104,11 @@ function paint() {
 	mgraphics.set_line_width(1.2);
 	mgraphics.arc(cx, cyl - 0.5, 2.3, Math.PI, locked ? 2 * Math.PI : 1.75 * Math.PI);
 	mgraphics.stroke();
+	if (lockDim) {                                  // Global mode: padlock greyed out
+		mgraphics.set_source_rgba(C_PLOT[0], C_PLOT[1], C_PLOT[2], 0.72);
+		mgraphics.rectangle(lr[0] - 1, lr[1] - 1, lr[2] + 2, lr[3] + 2);
+		mgraphics.fill();
+	}
 	drawToggle("FM");     // names the module you are looking at; click to switch to Dist
 }
 
@@ -124,6 +131,7 @@ function drawToggle(label) {
 function onclick(x, y) {
 	var h = mgraphics.size[1];
 	drag = null;
+	if (lockDim && inRect(x, y, lockRect(h))) return;            // Global mode: padlock is off duty
 	if (inRect(x, y, lockRect(h))) { locked = locked ? 0 : 1; outlet(0, "lock", LOCKGROUP, locked); mgraphics.redraw(); return; }
 	if (inRect(x, y, togRect())) { outlet(0, "fxview", 0); return; }
 	drag = { y: y, v: amt };

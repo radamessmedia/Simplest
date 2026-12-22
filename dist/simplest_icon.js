@@ -35,7 +35,18 @@ function modestate(n) { if (kind === "mode") { on = (Math.round(n) === Math.roun
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
+// Global mode: padlocks have no job, so they are greyed out and ignore clicks
+var lockDim = 0;
+function lockdim(v) { lockDim = v ? 1 : 0; mgraphics.redraw(); }
 function paint() {
+	paintInner();
+	if (kind === "lock" && lockDim) {
+		mgraphics.set_source_rgba(0.15, 0.155, 0.18, 0.72);
+		mgraphics.rectangle(0, 0, mgraphics.size[0], mgraphics.size[1]);
+		mgraphics.fill();
+	}
+}
+function paintInner() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	rgba(on ? C_BG_ON : C_BG);
 	mgraphics.rectangle_rounded(0.5, 0.5, w - 1, h - 1, 3, 3);
@@ -101,6 +112,7 @@ function paint() {
 }
 
 function onclick() {
+	if (kind === "lock" && lockDim) return;
 	if (kind === "view") { outlet(0, "fxview", Math.round(arg)); return; }
 	if (kind === "link") { on = on ? 0 : 1; outlet(0, "bpmlink", on); }
 	else if (kind === "lock") { on = on ? 0 : 1; outlet(0, "lock", arg, on); }

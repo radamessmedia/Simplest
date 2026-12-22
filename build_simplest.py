@@ -301,6 +301,7 @@ INFO = {
     "Show Last Played": "When on, the slice controls jump to the last slice you played.",
     "Voices": "Poly plays up to 8 slices at once. Mono lets only one sound at a time.",
     "Volume": "Output volume.",
+    "Global Mode": "On: every knob and display edits ALL slices at once (each slice keeps its own note and start position). The padlocks are greyed out. Off: edits go to the selected slice only.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
     "S Algo": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
     "S Gate": "One Shot and Thru stop when you release the key.",
@@ -516,7 +517,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [930, 46, 42, 118], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [930, 65, 42, 100], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -565,6 +566,8 @@ def build_device():
     mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1)   # mono by default
     to_brain(mono, "g mono", 1840, 1000)
     foll = text([926, 26, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
+    glob = text([926, 45, 50, 16], "Global Mode", "Global", "Global", 1, fontsize=7.5, initial=0)
+    to_brain(glob, "globalmode", 1240, 1000)
     to_brain(foll, "follow", 1960, 1000)
 
     # ---- per-slice controls
