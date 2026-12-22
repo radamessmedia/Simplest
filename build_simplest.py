@@ -323,7 +323,7 @@ INFO = {
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
     "S Dist Mix": "Dry/wet balance of the distortion.",
     "S Filter Type": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
-    "S Filter Keytrack": "How much the cutoff follows the slice's Pitch. +100% = it moves by the same interval, so a repitched slice keeps its tone colour. Negative = it moves the opposite way.",
+    "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter. Negative = the opposite way.",
     "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
     "S Filter Res": "Filter resonance.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
@@ -348,8 +348,8 @@ JSUI_INFO = {
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
     "filter": ("Filter", "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
-               "The knobs on the right do the same, plus Keytrack. While a note plays, a green outline shows where "
-               "its filter is right now (envelope and keytrack included). Padlock (bottom left): lock the filter."),
+               "The knobs on the right do the same, plus Keytrack. While a note plays, the curve is redrawn in green where "
+               "that note's filter is right now (envelope and keytrack included). Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
             "below): Attack, Decay (up/down also sets Sustain), Sustain; drag the last part left/right for Release "
             "(times up to 30 s), for the selected slice. "

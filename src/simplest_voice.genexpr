@@ -82,7 +82,7 @@ History h_fr32(0);
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
-// 48 filter keytrack (%, -100..100): how much the cutoff follows the slice's Pitch (negative = the other way)
+// 48 filter keytrack (%, -100..100): how much the cutoff follows the played key (from Root) + the slice's Pitch
 NP = 49;
 G = 6272;
 dummy = in1 * 0;
@@ -529,8 +529,11 @@ h_dxr = dxr;
 h_dyr = dyr;
 
 // ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant, 6 DJ
-// Keytrack: the cutoff moves with the slice's Pitch (100% = the same interval, so the tone keeps its colour).
-ktm = pow(2, fkey * pitch / 12);
+// Keytrack: the cutoff follows the key that was played (counted from the Root note) plus the slice's Pitch.
+// +100% = the same interval as the keys; negative = the other way.
+knote = peek(prm, b + 17, 0);                                     // this slice's own note, or -1 = automatic
+knote = (knote >= 0) ? knote : (peek(prm, G + 2, 0) + slice);     // automatic: Root + slice number
+ktm = pow(2, fkey * (knote - peek(prm, G + 2, 0) + pitch) / 12);
 fcb = clamp(csm * pow(2, famt * fout * 6), 20, samplerate * 0.45);    // before keytrack (DJ position, vowel)
 fc = clamp(fcb * ktm, 20, samplerate * 0.45);
 

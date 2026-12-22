@@ -188,11 +188,10 @@ function paint() {
 	mgraphics.stroke();
 
 	// the filter as it is right now for each playing note (after the filter envelope and keytrack):
-	// a neon-green outline that moves while the note sounds
+	// a neon-green outline, drawn for as long as the note sounds, that moves with the cutoff
 	if (ftype > 0 && live.length) {
 		var keep = cutoff;
 		for (var li = 0; li < live.length; li++) {
-			if (Math.abs(Math.log(live[li] / keep)) < 0.01) continue;      // same as the knob: nothing to add
 			cutoff = live[li];
 			var lp = curvePts(w, h);
 			mgraphics.move_to(lp[0][0], lp[0][1]);

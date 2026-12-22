@@ -141,3 +141,15 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   const djl = rep(b => { b.p('cutoff', 200); }), djk = rep(b => { b.p('cutoff', 200); b.p('fkey', 100); b.p('pitch', 12); });
   ok(Math.abs(djl - 200) < 1 && djk > djl * 1.2 && djk < 632, 'DJ low-pass side: reports the knob position, and Keytrack moves it (' + djl.toFixed(0) + ' -> ' + djk.toFixed(0) + ')');
   const r = rig(DIST); r.voices[0].noteOn(0, 127); r.run(100); r.voices[0].noteOff(0); r.run(ms(r, 200)); ok(r.B.play.data[2][0] === 0, 'idle voice reports nothing'); }
+// 19. Keytrack follows the key that is played (counted from Root), plus the slice's Pitch
+{ const rep = (slice, set) => { const r = rig(DIST, { fill: noiseFill(), slices: 16 }); r.brain.globalmode(1); r.brain.p('ftype', 1); r.brain.p('cutoff', 400); set(r.brain);
+    r.voices[0].noteOn(slice, 127); r.run(ms(r, 30)); return r.B.play.data[2][0]; };
+  const k100 = b => b.p('fkey', 100);
+  ok(Math.abs(rep(0, k100) - 400) < 1, 'Keytrack +100%: the Root key leaves the cutoff where the knob is');
+  ok(Math.abs(rep(12, k100) - 800) < 2, '  the key an octave above Root doubles it (' + rep(12, k100).toFixed(0) + ' Hz)');
+  ok(Math.abs(rep(7, k100) - 400 * Math.pow(2, 7 / 12)) < 2, '  seven keys up: up a fifth (' + rep(7, k100).toFixed(0) + ' Hz)');
+  ok(Math.abs(rep(12, b => b.p('fkey', -100)) - 200) < 1, 'Keytrack -100%: an octave above Root halves it');
+  ok(Math.abs(rep(12, b => b.p('fkey', 0)) - 400) < 1, 'Keytrack 0%: every key the same');
+  ok(Math.abs(rep(12, b => { b.p('fkey', 100); b.p('pitch', -12); }) - 400) < 1, 'key offset and slice Pitch add up (+12 keys, Pitch -12 = no shift)');
+  const custom = rep(5, b => { b.p('fkey', 100); b.globalmode(0); b.select(6); b.p('note', 36 + 24); });
+  ok(Math.abs(custom - 1600) < 4, 'a slice mapped to its own note tracks that note (2 octaves above Root: ' + custom.toFixed(0) + ' Hz)'); }

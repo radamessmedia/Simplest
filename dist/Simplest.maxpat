@@ -1025,7 +1025,7 @@
      ],
      "filename": "simplest_filter.js",
      "parameter_enable": 0,
-     "annotation": "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff (DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. The knobs on the right do the same, plus Keytrack. While a note plays, a green outline shows where its filter is right now (envelope and keytrack included). Padlock (bottom left): lock the filter.",
+     "annotation": "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff (DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. The knobs on the right do the same, plus Keytrack. While a note plays, the curve is redrawn in green where that note's filter is right now (envelope and keytrack included). Padlock (bottom left): lock the filter.",
      "annotation_name": "Filter",
      "border": 0
     }
@@ -3689,7 +3689,7 @@
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "How much the cutoff follows the slice's Pitch. +100% = it moves by the same interval, so a repitched slice keeps its tone colour. Negative = it moves the opposite way.",
+     "annotation": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter. Negative = the opposite way.",
      "annotation_name": "Slice Key",
      "activedialcolor": [
       0.62,
