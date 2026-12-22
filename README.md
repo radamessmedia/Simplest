@@ -13,7 +13,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
-- **Drop** a sample anywhere on the waveform. The buttons in the bottom-right corner step through the folder that sample is in: **dice** loads a random other audio file from it, **◀ / ▶** load the previous / next one (by name, wrapping round).
+- **Drop** a sample anywhere on the waveform. The buttons in the bottom-right corner step through the folder that sample is in: **dice** loads a random other audio file from it, **◀ / ▶** load the previous / next one (by name, wrapping round). A sample chosen this way is loaded straight into the device and remembered with the set; a short note on the waveform names the file, or says why it could not be loaded.
 - **Mouse wheel** zooms in and out around the mouse (Max 9). Shift+wheel or sideways scrolling moves left and right. **Drag empty space** to scroll. **Fit** (bottom-right corner) zooms all the way out.
 - **Click** empty space to select a slice.
 - **Slice markers** light up neon green when the mouse is over them, which means a click grabs the marker instead of scrolling. Drag one to move that slice's start. **Double-click** empty space to add a marker, or a marker to delete it.

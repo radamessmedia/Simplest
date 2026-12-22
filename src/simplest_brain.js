@@ -128,9 +128,14 @@ function init(sampleName, slicesName, paramsName) {
 	showSliceControls();
 	showFx();
 	doSlice();
+	if (samplePath && dropPath && samplePath !== dropPath) {     // a set saved with a stepped-to sample
+		restoreUntil = Date.now() + 8000;
+		loadPath(samplePath);
+	}
 }
 
 function loaded() {
+	loadCount++;
 	envDb = null;
 	// when a Live set reopens, the sample finishes loading after the saved markers were applied
 	if (justRestored && smpBuf && smpBuf.framecount() === frames) {
@@ -148,11 +153,36 @@ function loaded() {
 
 // ---------------------------------------------------------------- sample folder (dice / previous / next)
 // The waveform's buttons load another audio file from the folder the current sample is in.
-var samplePath = "";                                  // full path of the current sample
+//
+// Live's drop box only knows the file that was dropped on it. A file chosen with the buttons is loaded
+// straight into the buffer and remembered here (it is saved with the set by getvalueof), and put back when
+// the set reopens and the drop box restores its own, older file.
+var samplePath = "";                                  // full path of the sample that is loaded now
+var dropPath = "";                                    // the file Live's drop box last reported
+var restoreUntil = 0;                                 // while a set is reopening: time until which the drop
+                                                      // box reporting its old file means "restore", not "new drop"
+var loadCount = 0;                                    // counts finished loads (to notice one that never arrives)
 var AUDIO_EXT = [".wav", ".aif", ".aiff", ".aifc", ".flac", ".mp3", ".m4a"];
 
-// samplepath <path>: sent by the patch whenever a file is dropped (or restored with the set)
-function samplepath() { samplePath = arrayfromargs(arguments).join(" "); }
+// samplepath <path>: sent by the patch whenever the drop box reports a file (a drop, or a set reopening)
+function samplepath() {
+	var pth = arrayfromargs(arguments).join(" ");
+	if (Date.now() < restoreUntil && pth === dropPath && samplePath && samplePath !== pth) {
+		loadPath(samplePath);                          // the set is reopening: bring back the stepped-to sample
+		return;
+	}
+	dropPath = pth;
+	samplePath = pth;
+	notifyclients();
+}
+
+// load a file into the sample buffer (the buffer then reports "loaded", like after a drop)
+function loadPath(pth) {
+	var before = loadCount;
+	outlet(9, "replace", pth);
+	var t = new Task(function () { if (loadCount === before) say("Could not load: " + pth); }, this);
+	t.schedule(2500);
+}
 
 function splitPath(p) {
 	var k = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
@@ -206,7 +236,8 @@ function stepSample(mode) {
 		j = i < 0 ? 0 : (i + mode + files.length) % files.length;
 	}
 	samplePath = sp.dir + "/" + files[j];
-	outlet(9, "symbol", samplePath);                   // the patch loads it exactly like a dropped file
+	loadPath(samplePath);
+	notifyclients();                                   // remembered with the set
 	say(files[j] + "  (" + (j + 1) + " of " + files.length + ")");
 }
 function sampleprev() { stepSample(-1); }
@@ -876,6 +907,12 @@ function getvalueof() {
 	var out = [10, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
+	out.push(2);                                       // two paths follow, each as [length, character codes...]
+	var paths = [dropPath, samplePath];
+	for (var pi = 0; pi < paths.length; pi++) {
+		out.push(paths[pi].length);
+		for (var ci = 0; ci < paths[pi].length; ci++) out.push(paths[pi].charCodeAt(ci));
+	}
 	return out;
 }
 
@@ -915,6 +952,24 @@ function setvalueof() {
 			k += 1 + nf;
 		}
 		var ed = a[k + 2];
+		var tail = ed === 1 ? k + 4 + Math.round(a[k + 3]) : k + 3;      // where the saved paths start (if any)
+		if (tail < a.length && Math.round(a[tail]) === 2) {
+			var got = [], q = tail + 1;
+			for (var pn = 0; pn < 2 && q < a.length; pn++) {
+				var len = Math.round(a[q]), str = "";
+				for (var cc = 0; cc < len && q + 1 + cc < a.length; cc++) str += String.fromCharCode(Math.round(a[q + 1 + cc]));
+				got.push(str);
+				q += 1 + len;
+			}
+			if (got.length === 2) {
+				dropPath = got[0];
+				samplePath = got[1];
+				if (samplePath && samplePath !== dropPath) {
+					restoreUntil = Date.now() + 8000;
+					if (ready) loadPath(samplePath);
+				}
+			}
+		}
 		if (fr > 0) {
 			pending = { frames: fr, master: ms, starts: null };
 			if (ed === 1) {

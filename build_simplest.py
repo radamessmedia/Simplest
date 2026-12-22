@@ -480,11 +480,7 @@ def build_device():
     # loaded, and sends back the file to load next.
     psp = p.obj("prepend samplepath", 700, 60)
     c(drop, 0, psp, 0); c(psp, 0, brain, 0)
-    tss = p.obj("t s s", 1400, 510, outs=2)
-    pset_drop = p.obj("prepend set", 1500, 545)
-    c(brain, 9, tss, 0)
-    c(tss, 1, pset_drop, 0); c(pset_drop, 0, drop, 0)   # first: tell live.drop, so Live saves the new sample with the set
-    c(tss, 0, prep, 0)                                  # then load it (same path a drop takes)
+    c(brain, 9, bsmp, 0)        # "replace <file>" straight into the sample buffer (dice / previous / next)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 86, 85], "curve", 3),
                                        ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
                                        ("simplest_env.js", [702, 0, 220, ROW_Y], "env", 5)):   # plot 0-84 = Filter, buttons 84-102

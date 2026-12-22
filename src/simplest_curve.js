@@ -140,10 +140,10 @@ function drawToggle(label) {
 	mgraphics.rectangle(r[0], r[1], r[2], r[3]);
 	mgraphics.fill();
 	mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(8.5);
+	mgraphics.select_font_face("Arial Bold");      // same bold lettering as the knob names
+	mgraphics.set_font_size(9);
 	var tw = mgraphics.text_measure(label)[0];
-	mgraphics.move_to(Math.round(r[0] + (r[2] - tw) / 2), Math.round(r[1] + (r[3] + 8.5 * 0.7) / 2));
+	mgraphics.move_to(Math.round(r[0] + (r[2] - tw) / 2), Math.round(r[1] + (r[3] + 9 * 0.7) / 2));
 	mgraphics.show_text(label);
 }
 

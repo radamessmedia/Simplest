@@ -161,11 +161,13 @@ function paint() {
 	mgraphics.rectangle(tr[0], tr[1], tr[2], tr[3]);
 	mgraphics.fill();
 	mgraphics.set_source_rgba(0.88, 0.90, 1.00, 1);
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(8.5);
+	mgraphics.select_font_face("Arial Bold");      // same bold lettering as the knob names
+	mgraphics.set_font_size(9);
 	var tl = SHORT[ftype] || "Off", tlw = mgraphics.text_measure(tl)[0];
-	mgraphics.move_to(Math.round(tr[0] + (tr[2] - tlw) / 2), Math.round(tr[1] + (tr[3] + 8.5 * 0.7) / 2));
+	mgraphics.move_to(Math.round(tr[0] + (tr[2] - tlw) / 2), Math.round(tr[1] + (tr[3] + 9 * 0.7) / 2));
 	mgraphics.show_text(tl);
+	mgraphics.select_font_face("Arial");           // the readout on the right stays regular
+	mgraphics.set_font_size(8.5);
 	rgba(C_TEXT);
 	var lab = ftype === 0 ? "" : (ftype === 5 ? vowelName() : (ftype === 6 ? djLabel() : fmtHz(cutoff))) + "  " + Math.round(res) + "%";
 	var tw = mgraphics.text_measure(lab)[0];

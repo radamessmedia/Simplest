@@ -8,7 +8,7 @@ module.exports = function rig(dist, opts) {
               play: g.makeBuf(88, 2), chk: g.makeBuf(88, 1) };
   const fill = opts.fill || (i => Math.sin(2 * Math.PI * 440 * i / SR) * 0.5);
   for (let c = 0; c < B.smp.ch; c++) for (let i = 0; i < N; i++) B.smp.data[c][i] = fill(i, c);
-  const names = { S: B.smp, SL: B.slc, PR: B.prm }; const out = []; const api = { hook: null };
+  const names = { S: B.smp, SL: B.slc, PR: B.prm }; const out = []; const api = { hook: null, tasks: [] };
   function Buffer(n) { const b = names[n]; return { framecount: () => b.frames, channelcount: () => b.ch, length: () => b.frames / SR * 1000,
     peek: (c, s, k) => Array.from(b.data[c - 1].subarray(s, s + k)),
     poke: (c, s, v) => { [].concat(v).forEach((x, i) => { if (s + i < b.frames) b.data[c - 1][s + i] = x; else throw new Error('poke past end of buffer ' + n + ' at ' + (s + i)); }); } }; }
@@ -16,11 +16,13 @@ module.exports = function rig(dist, opts) {
   function Folder(dir) { const list = (opts.folders || {})[dir] || []; let i = 0;   // like Max: a folder that isn't found is simply at its end
     const self = { get end() { return i >= list.length; }, get filename() { return list[i].replace(/\/$/, ''); }, get filetype() { return list[i].endsWith('/') ? 'fold' : 'WAVE'; }, next() { i++; }, close() {} };
     return self; }
-  const ctx = { Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
+  // Max's Task: remembered so a test can fire it by hand (api.tasks[i].fire())
+  function Task(fn, self) { const t = { fire: () => fn.call(self), schedule() {}, cancel() {} }; api.tasks.push(t); return t; }
+  const ctx = { Task, Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
   const src = fs.readFileSync(dist + '/simplest_brain.js', 'utf8');
   const exp = 'samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
-  brain.init('S', 'SL', 'PR'); brain.nslices(opts.slices || 4);
+  if (!opts.noinit) { brain.init('S', 'SL', 'PR'); brain.nslices(opts.slices || 4); }
   const voices = []; const first = g.counterStart(dist + '/simplest.voice.maxpat');
   for (let v = 0; v < (opts.voices || 1); v++) { const vv = g.Voice(comp, B, SR, v, first); vv.step(); voices.push(vv); }   // one idle sample, as in Live
   function run(n, each) { const L = new Float64Array(n), R = new Float64Array(n), A = new Float64Array(n);
