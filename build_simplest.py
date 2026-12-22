@@ -398,11 +398,12 @@ def build_device():
     def menu(pres, ln, sn, enum, **kw):
         return L("live.menu", pres, ln, sn, 1, 3, ["", "", "float"], ptype=2, enum=enum, unit=10, **kw)
 
-    def text(pres, ln, sn, label, mode, texton=None, fontsize=None, **kw):
+    def text(pres, ln, sn, label, mode, texton=None, fontsize=None, style=None, **kw):
         ex = {"mode": mode, "text": label, "texton": texton or label}
         if fontsize:
             ex["fontsize"] = fontsize
         ex.update(tabtint)
+        ex.update(style or {})
         return L("live.text", pres, ln, sn, 1, 2, ["", ""], ptype=2, enum=["off", "on"], unit=10, extra=ex, **kw)
 
     def numbox(pres, ln, sn, ptype=0, **kw):
@@ -527,7 +528,7 @@ def build_device():
     pmn = p.obj("prepend midinote", 20, 695)
     pni = p.obj("prepend notein", 160, 590)
     poly = p.obj("poly~ simplest.voice 8 @steal 1", 20, 730, ins=1, outs=2, otypes=["signal", "signal"])
-    gain = p.live("live.gain~", [20, 770, 40, 150], [930, 65, 42, 100], "Volume", "Volume", 2, 5,
+    gain = p.live("live.gain~", [20, 770, 40, 150], [930, 55, 42, 110], "Volume", "Volume", 2, 5,
                   ["signal", "signal", "", "float", "list"], mn=-70, mx=6, unit=4, initial=0.0,
                   info=INFO["Volume"])
     out = p.obj("plugout~ 1 2", 20, 940, ins=2, outs=0)
@@ -573,10 +574,20 @@ def build_device():
     to_brain(vel, "g vel", 880, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
-    mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1)   # mono by default
+    # OUT module buttons: full module width, stacked with no gaps from the top edge, square corners, and the
+    # same look as the Region / Beat / Transient selector (bold lilac lettering; lilac with dark text when on).
+    OUT_X, OUT_W, OBH = 922, int(DEVICE_W) - 922, 17
+    DARK = [0.08, 0.08, 0.10, 1.0]
+    OFFBG = [0.11, 0.115, 0.14, 1.0]
+    LILTXT = [0.80, 0.82, 1.00, 0.85]
+    seglook = {"fontname": "Arial Bold", "fontsize": 9.0, "rounded": 0.0,
+               "activebgcolor": OFFBG, "bgcolor": OFFBG, "activebgoncolor": LILAC, "bgoncolor": LILAC,
+               "activetextcolor": LILTXT, "textcolor": LILTXT, "activetextoncolor": DARK, "textoffcolor": LILTXT,
+               "bordercolor": DARK, "focusbordercolor": DARK}
+    mono = text([OUT_X, 0, OUT_W, OBH], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1, style=seglook)   # mono by default
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([926, 26, 50, 16], "Show Last Played", "Last Played", "Last Played", 1, fontsize=7.5, initial=1)
-    glob = text([926, 45, 50, 16], "Global Mode", "Global", "Global", 1, fontsize=7.5, initial=0)
+    foll = text([OUT_X, OBH, OUT_W, OBH], "Show Last Played", "Last Played", "Last Played", 1, initial=1, style=seglook)
+    glob = text([OUT_X, 2 * OBH, OUT_W, OBH], "Global Mode", "Global", "Global", 1, initial=0, style=seglook)
     to_brain(glob, "globalmode", 1240, 1000)
     to_brain(foll, "follow", 1960, 1000)
 

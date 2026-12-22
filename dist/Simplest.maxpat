@@ -1394,9 +1394,9 @@
      "presentation": 1,
      "presentation_rect": [
       930.0,
-      65.0,
+      55.0,
       42.0,
-      100.0
+      110.0
      ],
      "parameter_enable": 1,
      "varname": "Volume",
@@ -2030,10 +2030,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1926.0,
-      1007.0,
-      50.0,
-      16.0
+      1922.0,
+      1000.0,
+      58.0,
+      17.0
      ],
      "outlettype": [
       "",
@@ -2042,10 +2042,10 @@
      "text": "Poly",
      "presentation": 1,
      "presentation_rect": [
-      926.0,
-      7.0,
-      50.0,
-      16.0
+      922.0,
+      0.0,
+      58.0,
+      17.0
      ],
      "parameter_enable": 1,
      "varname": "Voices",
@@ -2076,6 +2076,63 @@
       0.65,
       0.96,
       1.0
+     ],
+     "fontname": "Arial Bold",
+     "fontsize": 9.0,
+     "rounded": 0.0,
+     "activebgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgoncolor": [
+      0.62,
+      0.65,
+      0.96,
+      1.0
+     ],
+     "activetextcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "textcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "activetextoncolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "textoffcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "bordercolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "focusbordercolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
      ]
     }
    },
@@ -2104,10 +2161,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1926.0,
-      1026.0,
-      50.0,
-      16.0
+      1922.0,
+      1017.0,
+      58.0,
+      17.0
      ],
      "outlettype": [
       "",
@@ -2116,10 +2173,10 @@
      "text": "Last Played",
      "presentation": 1,
      "presentation_rect": [
-      926.0,
-      26.0,
-      50.0,
-      16.0
+      922.0,
+      17.0,
+      58.0,
+      17.0
      ],
      "parameter_enable": 1,
      "varname": "Show Last Played",
@@ -2145,11 +2202,67 @@
      "annotation_name": "Last Played",
      "mode": 1,
      "texton": "Last Played",
-     "fontsize": 7.5,
      "activebgoncolor": [
       0.62,
       0.65,
       0.96,
+      1.0
+     ],
+     "fontname": "Arial Bold",
+     "fontsize": 9.0,
+     "rounded": 0.0,
+     "activebgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgoncolor": [
+      0.62,
+      0.65,
+      0.96,
+      1.0
+     ],
+     "activetextcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "textcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "activetextoncolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "textoffcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "bordercolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "focusbordercolor": [
+      0.08,
+      0.08,
+      0.1,
       1.0
      ]
     }
@@ -2161,10 +2274,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1926.0,
-      1045.0,
-      50.0,
-      16.0
+      1922.0,
+      1034.0,
+      58.0,
+      17.0
      ],
      "outlettype": [
       "",
@@ -2173,10 +2286,10 @@
      "text": "Global",
      "presentation": 1,
      "presentation_rect": [
-      926.0,
-      45.0,
-      50.0,
-      16.0
+      922.0,
+      34.0,
+      58.0,
+      17.0
      ],
      "parameter_enable": 1,
      "varname": "Global Mode",
@@ -2202,11 +2315,67 @@
      "annotation_name": "Global",
      "mode": 1,
      "texton": "Global",
-     "fontsize": 7.5,
      "activebgoncolor": [
       0.62,
       0.65,
       0.96,
+      1.0
+     ],
+     "fontname": "Arial Bold",
+     "fontsize": 9.0,
+     "rounded": 0.0,
+     "activebgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgcolor": [
+      0.11,
+      0.115,
+      0.14,
+      1.0
+     ],
+     "bgoncolor": [
+      0.62,
+      0.65,
+      0.96,
+      1.0
+     ],
+     "activetextcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "textcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "activetextoncolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "textoffcolor": [
+      0.8,
+      0.82,
+      1.0,
+      0.85
+     ],
+     "bordercolor": [
+      0.08,
+      0.08,
+      0.1,
+      1.0
+     ],
+     "focusbordercolor": [
+      0.08,
+      0.08,
+      0.1,
       1.0
      ]
     }
