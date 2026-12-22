@@ -5,6 +5,12 @@ function loadCode(path) {
   const gen = pat.boxes.map(b => b.box).find(b => b.patcher && b.patcher.classnamespace === 'dsp.gen').patcher;
   return gen.boxes.map(b => b.box).find(b => b.maxclass === 'codebox').code;
 }
+// first number the voice patch's [counter] sends (it numbers every note message for the gen~ code)
+function counterStart(path) {
+  const pat = JSON.parse(fs.readFileSync(path, 'utf8')).patcher;
+  const t = pat.boxes.map(b => b.box.text || '').find(x => x.split(' ')[0] === 'counter');
+  const a = t.split(' ').slice(1).map(Number); return a.length >= 2 ? a[0] : 0;
+}
 function makeBuf(frames, ch) { const d = []; for (let c = 0; c < ch; c++) d.push(new Float64Array(frames)); return { data: d, frames, ch }; }
 function compile(code) {
   const hist = {}, params = {}, bufs = [], delays = [];
@@ -39,7 +45,7 @@ function compile(code) {
     return [out1,out2,out3];`);
   return { fn, hist, params, bufs, delays, unknown: [...unknown], locals };
 }
-function Voice(comp, B, sr, voiceIndex) {
+function Voice(comp, B, sr, voiceIndex, firstCount) {
   const S = Object.assign({}, comp.hist), P = Object.assign({}, comp.params, { pvoice: voiceIndex || 0 });
   const D = {};
   for (const [n, len] of comp.delays) {
@@ -55,10 +61,10 @@ function Voice(comp, B, sr, voiceIndex) {
     mix: (a, b, t) => a + (b - a) * t, clamp: (x, lo, hi) => Math.min(hi, Math.max(lo, x)),
     wrap(x, lo, hi) { const r = hi - lo; if (r <= 0) return lo; return lo + ((((x - lo) % r) + r) % r); },
     dbtoa: d => Math.pow(10, d / 20), noise: () => { nseed = (nseed * 1664525 + 1013904223) % 4294967296; return nseed / 2147483648 - 1; }, log2: Math.log2 };
-  let trig = 0, nseed = 12345 + (voiceIndex || 0);
+  let trig = (firstCount || 0) - 1, nseed = 12345 + (voiceIndex || 0);
   return { S, P,
     noteOn(slice, vel) { trig++; P.ptrig = trig; P.pnote = slice; P.pvel = vel; P.pgate = 1; },
     noteOff(slice) { trig++; P.ptrig = trig; P.pnote = slice; P.pvel = 0; P.pgate = 0; },
     step() { return comp.fn(S, P, B, D, E); } };
 }
-module.exports = { loadCode, compile, makeBuf, Voice };
+module.exports = { loadCode, compile, makeBuf, Voice, counterStart };

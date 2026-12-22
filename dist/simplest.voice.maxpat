@@ -124,7 +124,7 @@
      "patching_rect": [
       20.0,
       165.0,
-      61.0,
+      131.0,
       22.0
      ],
      "outlettype": [
@@ -133,7 +133,7 @@
       "",
       "int"
      ],
-     "text": "counter"
+     "text": "counter 1 1000000"
     }
    },
    {

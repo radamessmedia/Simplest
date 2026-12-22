@@ -17,7 +17,8 @@ module.exports = function rig(dist, opts) {
   const exp = 'init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
   brain.init('S', 'SL', 'PR'); brain.nslices(opts.slices || 4);
-  const voices = []; for (let v = 0; v < (opts.voices || 1); v++) voices.push(g.Voice(comp, B, SR, v));
+  const voices = []; const first = g.counterStart(dist + '/simplest.voice.maxpat');
+  for (let v = 0; v < (opts.voices || 1); v++) { const vv = g.Voice(comp, B, SR, v, first); vv.step(); voices.push(vv); }   // one idle sample, as in Live
   function run(n, each) { const L = new Float64Array(n), R = new Float64Array(n), A = new Float64Array(n);
     for (let i = 0; i < n; i++) { let l = 0, r = 0, a = 0; for (const v of voices) { const o = v.step(); l += o[0]; r += o[1]; a += o[2]; } L[i] = l; R[i] = r; A[i] = a; if (each) each(i); }
     return { L, R, A }; }

@@ -192,7 +192,9 @@ def build_voice():
     route = p.obj("route midinote bufs", 20, 55, outs=3)
     up = p.obj("unpack 0 0", 20, 90, outs=2, otypes=["int", "int"])
     tbi = p.obj("t b i", 20, 130, outs=2, otypes=["bang", "int"])
-    cnt = p.obj("counter", 20, 165, ins=3, outs=4, otypes=["int", "", "", "int"])
+    # Numbers every note message so the gen~ code sees each one as new. It must start at 1: the gen~ side
+    # starts at 0, so a first message numbered 0 looked like "nothing new" and that note was dropped.
+    cnt = p.obj("counter 1 1000000", 20, 165, ins=3, outs=4, otypes=["int", "", "", "int"])
     ptrig = p.obj("prepend ptrig", 20, 200)
     pnote = p.obj("prepend pnote", 120, 165)
     pvel = p.obj("prepend pvel", 230, 165)
@@ -247,14 +249,21 @@ def fill(color):
 DEVICE_W = 980.0
 #
 # Layout: modules tile the device edge to edge (no gaps, no lines):
-#   waveform 0-378 x 0-102, SLICING 0-202 / GRAIN 202-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
+#   waveform 0-378 x 0-102, SLICING 0-188 / GRAIN 188-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
 #   DIST 530-702 (bottom) | ENV 702-922 | OUT 922-980
 #
 WAVE = [0, 0, 378, 102]          # bottom edge = bottom of the envelope buttons
 ROW_Y = 102                      # top of the bottom strip (slicing / grain / env knobs)
 KNOB_Y = ROW_Y + (169 - ROW_Y - 48) // 2     # every bottom-row knob: same height, centred in the strip
 SLICE_X, SLICE_W = 384, 140     # Slice module content area (6 px margin each side)
-GRAIN_X = 202                    # where the Grain module starts (the slicing strip is everything left of it)
+SEG_W = 46                       # Slice By selector (left corner of the strip under the waveform)
+COLW = (378 - SEG_W) / 7.0       # the rest of the strip: 7 equal knob columns (3 slicing + 4 grain)
+GRAIN_X = int(round(SEG_W + 3 * COLW))   # where the Grain module starts (188)
+
+
+def col(i, w=44):
+    """x of a w-wide control centred in knob column i (0-6) under the waveform."""
+    return int(round(SEG_W + (i + 0.5) * COLW - w / 2.0))
 SEG_OVER = 2                     # the Slice By selector reaches this far past the device's bottom edge (no gap)
 
 
@@ -507,11 +516,9 @@ def build_device():
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
     # Slice By selector: snapped into the left corner, full height of the strip. The rest of the strip is
     # three equal knob slots (mode knob area | Root | Velocity), so the knobs are centred and evenly spaced.
-    SEG_W = 46
-    KW = (GRAIN_X - SEG_W) / 3.0                    # width of one knob slot
-    sx = [0] + [round(SEG_W + k * KW, 1) for k in range(3)]
-    KD = int(KW)                                    # slot width in whole pixels (menu / BPM box)
-    kx = [0] + [round(x + (KW - 44) / 2, 1) for x in sx[1:]]     # 44 px knobs centred in their slots
+    KD = int(COLW)                                  # column width in whole pixels (menu / BPM box): 47
+    sx = [0, col(0, KD)]                            # mode controls (menu, BPM box) fill column 0
+    kx = [0, col(0), col(1), col(2)]                # Slices or Sensitivity | Root | Velocity
     # Slice By: a hidden live.tab stores the value (saved with the set); a gapless jsui selector shows it
     smode = tab([0, ROW_Y, SEG_W, 169 - ROW_Y + SEG_OVER], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
     p.boxes[-1]["box"]["hidden"] = 1
@@ -545,7 +552,7 @@ def build_device():
     slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
     r2 = spread([36, 58, 36])          # Gate / Choke / Note
-    gx = spread([42] * 4, x0=GRAIN_X + 4, width=168)   # Grain knobs fill the module; the padlock sits under the first
+    gx = [col(3), col(4), col(5), col(6)]           # Grain knobs: same spacing as the slicing knobs
     dx = spread([44, 44, 44])          # Pitch / Gain / Pan knobs
     per = [
         # SLICE panel (mode icons at 386-450)
@@ -557,12 +564,12 @@ def build_device():
         ("gain", dial(dx[1], 52, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("algo", text([gx[0], KNOB_Y, 42, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
-        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=42, dh=33, mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("algo", text([gx[0], KNOB_Y, 44, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
+        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=33, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=42, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=42, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(gx[1], KNOB_Y, "S Speed", sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(gx[2], KNOB_Y, "S Grain", sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(gx[3], KNOB_Y, "S Spray", sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
         ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),

@@ -112,3 +112,7 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   ok(Math.abs(a - 64 / 127) < 1e-3 && Math.abs(d - 1) < 1e-3, 'Velocity 100%: level follows velocity (vel 64 -> ' + a.toFixed(2) + ')');
   ok(Math.abs(b - 1) < 1e-3 && Math.abs(e - 1) < 1e-3, 'Velocity 0%: every note at full level');
   ok(Math.abs(c - (0.5 + 0.5 * 64 / 127)) < 1e-3, 'Velocity 50%: halfway (vel 64 -> ' + c.toFixed(2) + ')'); }
+// 16. the very first note a voice ever gets must sound (the device idles first, like in Live)
+{ const r = rig(DIST, { voices: 8 }); r.brain.g('mono', 0); r.run(ms(r, 50)); let silent = 0;
+  for (let v = 0; v < 8; v++) { r.voices[v].noteOn(v % 4, 100); const o = r.run(ms(r, 20)); if (rms(o.L) < 0.01) silent++; r.voices[v].noteOff(v % 4); r.run(ms(r, 100)); }
+  ok(silent === 0, 'first note on each of the 8 voices sounds (' + silent + ' silent)'); }
