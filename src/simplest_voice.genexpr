@@ -27,6 +27,8 @@ History h_pos(0);
 History h_gph(0);
 History h_ga(0);
 History h_gb(0);
+History h_goa(0);    // how far each grain has travelled since it started (frames)
+History h_gob(0);
 History h_env(0);
 History h_velg(0);
 History h_l1(0);
@@ -94,6 +96,8 @@ pos = h_pos;
 gph = h_gph;
 ga = h_ga;
 gb = h_gb;
+goa = h_goa;
+gob = h_gob;
 env = h_env;
 velg = h_velg;
 l1 = h_l1;
@@ -146,6 +150,8 @@ if (ptrig != lasttrig) {
 				gph = 0;
 				ga = st;
 				gb = st;
+				goa = 0;
+				gob = 0;
 				env = 0;
 				rel = 0;
 				active = 1;
@@ -412,8 +418,10 @@ if (active > 0.5) {
 		sprayf = sprayms * 0.001 * samplerate * srr;
 		pha = gph;
 		phb = wrap(gph + 0.5, 0, 1);
-		pa = ga + pha * glen * grr;
-		pb = gb + phb * glen * grr;
+		// each grain advances by the current rate every sample. (Position = phase x rate would make the whole
+		// grain jump whenever the rate changes, which turns audio-rate FM into noise.)
+		pa = ga + goa;
+		pb = gb + gob;
 		wa = sin(pi * pha);
 		wa = wa * wa;
 		wb = sin(pi * phb);
@@ -433,14 +441,18 @@ if (active > 0.5) {
 		  + mix(peek(smp, ib, 0), peek(smp, ib + 1, 0), fb) * wb;
 		R = mix(peek(smp, ia, rch), peek(smp, ia + 1, rch), fa) * wa
 		  + mix(peek(smp, ib, rch), peek(smp, ib + 1, rch), fb) * wb;
+		goa = goa + grr;
+		gob = gob + grr;
 		nph = gph + 1 / glen;
 		if (nph >= 1) {
 			nph = nph - 1;
+			goa = 0;
 			ga = pos + noise() * sprayf;
 			ga = (mode == 1) ? wrap(ga, s0, e0) : clamp(ga, lo, hi);
 		}
 		nphb = wrap(nph + 0.5, 0, 1);
 		if (nphb < phb) {
+			gob = 0;
 			gb = pos + noise() * sprayf;
 			gb = (mode == 1) ? wrap(gb, s0, e0) : clamp(gb, lo, hi);
 		}
@@ -629,6 +641,8 @@ h_pos = pos;
 h_gph = gph;
 h_ga = ga;
 h_gb = gb;
+h_goa = goa;
+h_gob = gob;
 h_env = env;
 h_velg = velg;
 h_l1 = l1;

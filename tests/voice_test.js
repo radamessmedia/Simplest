@@ -93,3 +93,9 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   const worst = res.reduce((a, b) => Math.abs(b[1] - 1) > Math.abs(a[1] - 1) ? b : a);
   ok(Math.abs(worst[1] - 1) < 0.01, 'FM keeps the average speed/pitch (worst: ' + worst[0] + ' plays ' + ((1 / worst[1] - 1) * 100).toFixed(1) + '% fast)');
   console.log('   speed with FM:', res.map(x => x[0] + ' x' + (1 / x[1]).toFixed(3)).join(', ')); }
+// 13. FM in Stretch mode: must sound like FM in normal mode, not noise. Measure how much of the output is
+//     "jumps" (sample-to-sample steps far larger than a sine at these rates can make).
+{ const jumps = (algo, amt) => { const r = rig(DIST, { frames: 44100 }); r.brain.p('algo', algo); r.brain.p('gate', 0); r.brain.p('fmamt', amt); r.brain.p('fmpitch', 12);
+    r.voices[0].noteOn(0, 127); const o = r.run(9000); let n = 0; for (let i = 500; i < 9000; i++) if (Math.abs(o.L[i] - o.L[i - 1]) > 0.25) n++; return n; };
+  const dry = jumps(1, 0), norm = jumps(0, 60), str = jumps(1, 60);
+  ok(str <= norm + 5, 'FM in Stretch mode is as clean as in normal mode (big jumps: stretch ' + str + ', normal ' + norm + ', stretch without FM ' + dry + ')'); }
