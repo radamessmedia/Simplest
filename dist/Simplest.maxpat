@@ -675,7 +675,7 @@
       "float",
       "bang"
      ],
-     "text": "buffer~ ---params 200 1"
+     "text": "buffer~ ---params 400 1"
     }
    },
    {
@@ -2686,7 +2686,7 @@
        "parameter_longname": "S Dist Type",
        "parameter_shortname": "Type",
        "parameter_type": 2,
-       "parameter_invisible": 0,
+       "parameter_invisible": 2,
        "parameter_unitstyle": 10,
        "parameter_enum": [
         "Soft",
@@ -2748,7 +2748,7 @@
        "parameter_longname": "S Dist Amount",
        "parameter_shortname": "Amount",
        "parameter_type": 0,
-       "parameter_invisible": 0,
+       "parameter_invisible": 2,
        "parameter_unitstyle": 5,
        "parameter_mmin": 0.0,
        "parameter_mmax": 100.0,
@@ -2803,7 +2803,7 @@
        "parameter_longname": "S Dist Bias",
        "parameter_shortname": "Bias",
        "parameter_type": 0,
-       "parameter_invisible": 0,
+       "parameter_invisible": 2,
        "parameter_unitstyle": 5,
        "parameter_mmin": -100.0,
        "parameter_mmax": 100.0,
@@ -2858,7 +2858,7 @@
        "parameter_longname": "S Dist Mix",
        "parameter_shortname": "Mix",
        "parameter_type": 0,
-       "parameter_invisible": 0,
+       "parameter_invisible": 2,
        "parameter_unitstyle": 5,
        "parameter_mmin": 0.0,
        "parameter_mmax": 100.0,

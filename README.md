@@ -7,9 +7,9 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Slicing** (under the waveform) | Region / Beat / Transient selector. One knob area shows only the controls for the current mode: **Slices** (Region), **Division + BPM** (Beat) or **Sensitivity** (Transient). Plus **Root**. In Beat mode the BPM is **linked to the Live set's tempo** by default. Click the chain button (or type a BPM) to unlink and set your own (0 = guess it from the sample length) |
 | **Grain** (under the waveform) | **Stretch** button (on = granular: pitch and time independent; off = classic repitch), Stretch amount, Speed (bipolar, 0 = freeze), Grain, Spray |
 | **Slice** | Header: padlock, play mode buttons (▶\| One Shot, ↻ Loop, ▶▶ Thru), slice number. Then Gate, Choke group, MIDI Note, Pitch, Gain and Pan (each with a padlock underneath, locked by default), **Copy / Paste / Copy to all**, **Randomize all** |
-| **Filter** | All in the display: click the type name to change it (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
-| **Dist** | Just the curve and a type button: click the type name (Soft, Hard, Fold, Tube, Rectify, Crush) and drag up/down for Drive. Padlock in the bottom-left corner |
-| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. Three buttons across the top pick **AMP**, **FILTER** (neon green) or **PITCH** (pink). Drag the points or use the knobs: Attack, Decay, Sustain, Release, plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
+| **Filter** | All in the display: click the type button in the top-left corner (**DJ** by default, then LP, HP, BP, Comb, Formant, Off), drag left/right for Cutoff and up/down for Resonance. **DJ**: left = low-pass, centre = off, right = high-pass. Padlock in the bottom-left corner |
+| **Dist / FM** (share one spot) | Left half: the display (distortion curve or FM wave; drag up/down for Amount). Right half: four knobs. **Dist**: Type (Soft, Hard, Fold, Tube, Rectify, Crush), Amount, Bias, Mix. **FM**: Wave, Amount, Pitch, Fine. The button in the top-left corner names the module shown; click it to switch (both always run, and the choice is saved with the set). Padlock in the bottom-left corner, one per module |
+| **Env** (per slice) | Each slice has its own **amp**, **filter** and **pitch** envelopes. Three buttons under the graph pick **AMP**, **FILTER** (neon green) or **PITCH** (pink). Drag the points (a readout shows the value) or use the knobs: Attack, Decay, Sustain, Release (times up to 30 s; Release always lasts its full time), plus the amount knob for the open envelope: **Flt Amt** (±6 octaves) or **Pitch Amt** (±48 semitones). The padlock (bottom left) locks the open envelope only, so each envelope has its own lock |
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
@@ -26,7 +26,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 **Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
 
 ## Install
-1. Keep all five files in `dist/` together in one folder, for example in your User Library.
+1. Keep all the files in `dist/` together in one folder, for example in your User Library.
 2. Drag `Simplest.amxd` onto a MIDI track.
 3. Click the device's Edit button, then **Freeze** and save, so that the device carries its .js and .maxpat files with it.
 
@@ -50,9 +50,11 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 - `src/simplest_view.js` draws the waveform view. The colours are at the top of the file.
 - `build_simplest.py` regenerates everything in `dist/`. Edit the source files or the layout, then run `python3 build_simplest.py`.
 
+- `tests/voice_test.js` runs the gen~ voice code in Node (no Max needed) and checks the filters, envelopes, FM, play modes, choke, stretch and distortion: `node tests/voice_test.js dist` after a build.
+
 The voices read slice settings from a buffer every sample, so you can change a looping slice while it plays.
 
-Buffer layout: `---params` holds 35 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset, note, dist shape, dist bias, dist mix, amp A/D/S/R, filter A/D/S/R, filter env amount, pitch A/D/S/R, pitch env amount), and the globals start at index 4480 (sample rate, slice count, root, -, -, mono). poly~ receives *slice numbers* as its note numbers. The [coll] in front of it translates incoming MIDI notes into slice numbers. `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
+Buffer layout: `---params` holds 48 values per slice (pitch, stretch, algo, mode, gate, gain, ftype, cutoff, res, drive, dtype, pan, grain, spray, speed, choke, start offset, note, dist shape, dist bias, dist mix, amp A/D/S/R, filter A/D/S/R, filter env amount, pitch A/D/S/R, pitch env amount, FM wave/pitch/fine/amount, and the A/D/R curves of the three envelopes), and the globals start at index 6144 (sample rate, slice count, root, -, -, mono). poly~ receives *slice numbers* as its note numbers. The [coll] in front of it translates incoming MIDI notes into slice numbers. `---choke` holds, for each choke group (index 17 = mono), the ID of the voice that currently owns it. `---play` has one row per voice: playhead position (or −1 when idle) and the slice that voice is playing. `---slices` stores each slice's start in channel 1 and its end in channel 2.
 
 ## Known limits / ideas for next steps
 - The per-slice controls can't be automated in Live, because they only show the selected slice.

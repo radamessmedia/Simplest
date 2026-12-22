@@ -291,12 +291,6 @@ INFO = {
     "S Speed": "Stretch mode: playback speed and direction. Negative plays backwards, 0 freezes the sound.",
     "S Grain": "Stretch mode: grain length. Short = buzzy and precise, long = smooth.",
     "S Spray": "Stretch mode: random jitter of each grain's position, for a cloudier sound.",
-    "S Dist": "Distortion curve: Soft, Hard, Fold, Tube, Rectify or Crush.",
-    "S Drive": "How hard the slice hits the distortion curve. 0 = off.",
-    "S Shape": "Changes the character of the chosen curve (knee, clip point, folds, steps...).",
-    "S Bias": "Offsets the signal into the curve: asymmetry and even harmonics.",
-    "S Mix": "Dry/wet balance of the distortion.",
-    "S Filter": "Filter type: LP, HP, BP, Comb (tuned to Cutoff) or Formant (vowels).",
     "B Copy1": "Copy this slice's settings (to paste onto another slice).",
     "B Paste": "Paste the copied settings onto this slice. Locked parts are skipped.",
     "B Copy": "Copy this slice's settings to every slice. Locked parts are skipped.",
@@ -338,7 +332,6 @@ JSUI_INFO = {
     "lockpitch": ("Lock Pitch", "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockgain": ("Lock Gain", "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default)."),
     "lockpan": ("Lock Pan", "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default)."),
-    "lockenv": ("Lock envelopes", "When locked, Reset all and Randomize all leave the envelopes alone."),
     "mode0": ("One Shot", "Plays the slice to its end."),
     "mode1": ("Loop", "Loops the slice while the key is held."),
     "mode2": ("Thru", "Plays from the slice start on to the end of the sample."),
@@ -432,7 +425,7 @@ def build_device():
     prep = p.obj("prepend replace", 700, 95)
     bsmp = p.obj("buffer~ ---sample", 700, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
-    p.obj("buffer~ ---params 200 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---params 400 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---play 2 2", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---choke 2 1", 1380, 130, ins=1, outs=2, otypes=["float", "bang"])
     m_loaded = p.msg("loaded", 700, 165)
@@ -558,14 +551,12 @@ def build_device():
         ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=42, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
         ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=42, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
         ("spray", dial(gx[3], KNOB_Y, "S Spray", dw=42, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
-        # FILTER and DIST are controlled entirely from their displays
-        # FM knobs (right half of the FM module; hidden while Dist is shown)
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
-        ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
-        ("drive", dial(660, 97, "S Dist Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
-        ("dbias", dial(618, 137, "S Dist Bias", "Bias", mn=-100, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
-        ("dmix", dial(660, 137, "S Dist Mix", "Mix", mn=0, mx=100, unit=5, dw=40, dh=26, extra={"showname": 0, "shownumber": 0})),
+        ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("drive", dial(660, 97, "S Dist Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("dbias", dial(618, 137, "S Dist Bias", "Bias", mn=-100, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("dmix", dial(660, 137, "S Dist Mix", "Mix", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmwave", dial(618, 97, "S FM Wave", "Wave", ptype=2, enum=["Sine", "Tri", "Saw", "Square"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmamt", dial(660, 97, "S FM Amount", "Amount", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmpitch", dial(618, 137, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),

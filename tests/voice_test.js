@@ -1,0 +1,87 @@
+const rig = require(__dirname + '/rig.js'); const { rms, finite } = rig; const DIST = process.argv[2] || 'dist';
+const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) process.exitCode = 1; };
+const ms = (r, t) => Math.round(r.SR * t / 1000);
+let seed = 1; const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefined ? a[i] : (a[i] = rand() * 2 - 1) * 0.5); };
+
+// 1. defaults: DJ filter at centre must be a clean bypass
+{ const r = rig(DIST, { fill: noiseFill() }); r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 100));
+  let maxd = 0; for (let i = ms(r, 10); i < o.L.length; i++) maxd = Math.max(maxd, Math.abs(o.L[i] - r.B.smp.data[0][i]));
+  ok(maxd < 1e-6, 'default slice plays the sample untouched (DJ centre = bypass), max diff ' + maxd.toExponential(1)); }
+// 2. filter types change the sound; all stay finite
+{ const names = ['Off', 'LP', 'HP', 'BP', 'Comb', 'Formant', 'DJ']; const res = [];
+  for (let t = 0; t <= 6; t++) { const r = rig(DIST, { fill: noiseFill() }); r.brain.p('ftype', t); r.brain.p('cutoff', 300); r.brain.p('res', 40);
+    r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 150)); res.push([names[t], rms(o.L.subarray(ms(r, 30))), finite(o.L)]); }
+  ok(res.every(x => x[2]), 'all filter types give finite output');
+  const R = Object.fromEntries(res.map(x => [x[0], x[1]]));
+  ok(R.LP < R.Off * 0.35, 'LP @300 Hz darkens noise (' + (R.LP / R.Off).toFixed(2) + ')');
+  ok(R.HP > R.Off * 0.9, 'HP @300 Hz keeps most of noise (' + (R.HP / R.Off).toFixed(2) + ')');
+  ok(R.DJ < R.Off * 0.6 && Math.abs(R.DJ - R.LP) > 1e-4, 'DJ left of centre = its own low-pass (' + (R.DJ / R.Off).toFixed(2) + '), not the formant');
+  console.log('   rms by type:', res.map(x => x[0] + ' ' + x[1].toFixed(3)).join(', ')); }
+// 3. amp envelope: release time and voice free; gate
+{ const r = rig(DIST, { fill: () => 1 }); r.brain.eset('release', 200); r.brain.eset('sustain', 0.5); r.brain.eset('decay', 50);
+  const v = r.voices[0]; v.noteOn(0, 127); const a = r.run(ms(r, 150)); ok(Math.abs(a.L[a.L.length - 1] - 0.5) < 1e-3, 'decays to sustain 0.5');
+  v.noteOff(0); const b = r.run(ms(r, 400)); let end = b.A.findIndex(x => x < 0.5);
+  ok(Math.abs(end / r.SR * 1000 - 200) < 3, 'release from sustain 0.5 lasts the Release time: ' + (end / r.SR * 1000).toFixed(1) + ' ms (set 200)');
+  ok(b.L.every((x, i) => i === 0 || x <= b.L[i - 1] + 1e-9), 'release is monotonic'); }
+// 4. curves: bulge direction, continuity, matches display maths
+{ const bend = (t, k) => Math.abs(k) < 0.01 ? t : (Math.exp(k * t) - 1) / (Math.exp(k) - 1);
+  const r = rig(DIST, { fill: () => 1 }); r.brain.eset('attack', 100); r.brain.eset('acurve', 60); r.brain.eset('release', 100); r.brain.eset('rcurve', -80);
+  const v = r.voices[0]; v.noteOn(0, 127); const a = r.run(ms(r, 50));
+  ok(Math.abs(a.L[a.L.length - 1] - bend(0.5, -3.6)) < 0.01, 'attack curve +60 at half time = ' + a.L[a.L.length - 1].toFixed(3) + ' (display: ' + bend(0.5, -3.6).toFixed(3) + ')');
+  v.noteOff(0); const b = r.run(ms(r, 150)); const jump = Math.abs(b.L[0] - a.L[a.L.length - 1]);
+  ok(jump < 0.02, 'release from mid-attack: no jump (' + jump.toFixed(4) + ')');
+  let maxstep = 0; for (let i = 1; i < b.L.length; i++) maxstep = Math.max(maxstep, Math.abs(b.L[i] - b.L[i - 1]));
+  ok(maxstep < 0.01 && b.L[b.L.length - 1] === 0, 'curved release is smooth and ends at 0 (max step ' + maxstep.toFixed(4) + ')'); }
+// 5. retrigger right after a release: no stale envelope level
+{ const r = rig(DIST, { fill: () => 1 }); r.brain.eset('attack', 50); const v = r.voices[0];
+  v.noteOn(0, 127); r.run(ms(r, 100)); v.noteOff(0); r.run(ms(r, 5)); v.noteOn(0, 127); v.P.pgate = 0; const o = r.run(ms(r, 3));
+  ok(Math.max(...o.L) < 0.1, 'note-on with the key already up starts from silence (peak ' + Math.max(...o.L).toFixed(3) + ')'); }
+// 6. pitch env + FM: finite, change the sound, pitch tracks
+{ const r0 = rig(DIST), r1 = rig(DIST); r1.brain.p('fmamt', 50); r1.brain.p('fmwave', 3); r1.brain.p('fmpitch', 12);
+  r0.voices[0].noteOn(0, 127); r1.voices[0].noteOn(0, 127); const a = r0.run(ms(r0, 200)), b = r1.run(ms(r1, 200));
+  let d = 0; for (let i = 0; i < a.L.length; i++) d = Math.max(d, Math.abs(a.L[i] - b.L[i]));
+  ok(finite(b.L) && d > 0.1 && Math.max(...b.L.map(Math.abs)) <= 0.51, 'FM changes the sound, stays finite and bounded');
+  const r2 = rig(DIST); r2.brain.p('pitch', 12); r2.voices[0].noteOn(0, 127); const c = r2.run(ms(r2, 100));
+  let zc = 0; for (let i = ms(r2, 10) + 1; i < c.L.length; i++) if (c.L[i - 1] < 0 && c.L[i] >= 0) zc++;
+  ok(Math.abs(zc / 0.09 - 880) < 15, 'Pitch +12 doubles the frequency (' + (zc / 0.09).toFixed(0) + ' Hz)'); }
+// 7. play modes: one shot stops at slice end, loop keeps going, gate off ignores note-off
+{ const r = rig(DIST, { frames: 44100 }); const len = 44100 / 4; r.brain.p('gate', 0); const v = r.voices[0];
+  v.noteOn(0, 127); r.run(100); v.noteOff(0); const o = r.run(len + 500); const end = o.A.findIndex(x => x < 0.5);
+  ok(Math.abs(end + 100 - len) < 3, 'One Shot without Gate plays to the slice end after note-off (' + (end + 100) + ' of ' + len + ' frames)');
+  r.brain.p('mode', 1); v.noteOn(0, 127); const l = r.run(len * 3); ok(l.A[l.A.length - 1] > 0.5, 'Loop keeps playing while held');
+  v.noteOff(0); const l2 = r.run(ms(r, 200)); ok(l2.A[l2.A.length - 1] < 0.5, 'Loop releases on note-off');
+  r.brain.p('mode', 2); r.brain.p('gate', 0); v.noteOn(0, 127); const t = r.run(44100 + 500); const te = t.A.findIndex(x => x < 0.5);
+  ok(Math.abs(te - 44100) < 3, 'Thru plays to the end of the sample (' + te + ')'); }
+// 8. mono / choke: a new note cuts the old voice fast
+{ const r = rig(DIST, { voices: 2, fill: () => 1 }); r.voices[0].noteOn(0, 127); r.run(ms(r, 50)); r.voices[1].noteOn(1, 127); const o = r.run(ms(r, 20));
+  ok(r.voices[0].S.h_active < 0.5 && r.voices[1].S.h_active > 0.5, 'Mono: second note chokes the first within 20 ms');
+  r.brain.g('mono', 0); r.voices[0].noteOn(0, 127); r.run(ms(r, 20)); r.voices[1].noteOn(1, 127); r.run(ms(r, 20));
+  ok(r.voices[0].S.h_active > 0.5 && r.voices[1].S.h_active > 0.5, 'Poly: both keep playing');
+  r.brain.select(1); r.brain.p('choke', 2); r.brain.select(2); r.brain.p('choke', 2); r.voices[0].noteOn(0, 127); r.run(ms(r, 20)); r.voices[1].noteOn(1, 127); r.run(ms(r, 20));
+  ok(r.voices[0].S.h_active < 0.5, 'Poly: same choke group cuts the other slice'); }
+// 9. stretch (granular): finite, about the right length; reverse; freeze releases
+{ const r = rig(DIST, { frames: 44100 }); r.brain.p('algo', 1); r.brain.p('stretch', 2); r.brain.p('gate', 0); const v = r.voices[0];
+  v.noteOn(0, 127); const o = r.run(44100); const end = o.A.findIndex(x => x < 0.5);
+  ok(finite(o.L) && Math.abs(end - 22050) < 50 && rms(o.L.subarray(2000, 20000)) > 0.1, 'Stretch 2x: slice lasts twice as long (' + end + ' frames), audible');
+  r.brain.p('speed', -100); r.brain.p('stretch', 1); v.noteOn(1, 127); const b = r.run(20000); const e2 = b.A.findIndex(x => x < 0.5);
+  ok(finite(b.L) && Math.abs(e2 - 11025) < 50, 'Reverse plays the slice backwards and stops at its start (' + e2 + ')');
+  r.brain.p('speed', 0); v.noteOn(0, 127); const f = r.run(30000); ok(f.A[f.A.length - 1] > 0.5 && finite(f.L), 'Speed 0 freezes (keeps sounding)');
+  v.noteOff(0); const f2 = r.run(ms(r, 300)); ok(f2.A[f2.A.length - 1] < 0.5, 'frozen sound releases on note-off'); }
+// 10. distortion: every type finite, bias/mix behave, Amount 0 = bypass
+{ let allok = true; const lv = [];
+  for (let t = 0; t < 6; t++) { const r = rig(DIST); r.brain.p('dtype', t); r.brain.p('drive', 60); r.brain.p('dbias', 40); r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 100));
+    allok = allok && finite(o.L) && Math.max(...o.L.map(Math.abs)) < 2; lv.push(rms(o.L).toFixed(2)); }
+  ok(allok, 'all 6 distortion types finite and bounded with bias (rms ' + lv.join(' ') + ')');
+  const r = rig(DIST); r.brain.p('drive', 60); r.brain.p('dmix', 0); r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 50));
+  let d = 0; for (let i = ms(r, 10); i < o.L.length; i++) d = Math.max(d, Math.abs(o.L[i] - r.B.smp.data[0][i])); ok(d < 1e-6, 'Mix 0% = dry signal'); }
+// 11. fuzz: Randomize all, play every slice, release: never NaN, never stuck, never loud
+{ const r = rig(DIST, { slices: 16, fill: noiseFill(), ch: 2 }); let bad = 0, stuck = 0, peak = 0; const v = r.voices[0];
+  for (let round = 0; round < 12; round++) { r.brain.randomizeall(); r.brain.select(1 + round % 16);
+    for (const nm of ['acurve', 'dcurve', 'rcurve']) for (const t of [0, 1, 2]) { r.brain.envtarget(t); r.brain.eset(nm, Math.round(rand() * 200 - 100)); }
+    for (let s = 0; s < 16; s++) { v.noteOn(s, 100); const a = r.run(ms(r, 40)); v.noteOff(s); const b = r.run(ms(r, 30));
+      if (!finite(a.L) || !finite(a.R) || !finite(b.L) || !finite(b.R)) bad++; peak = Math.max(peak, ...a.L.map(Math.abs), ...b.R.map(Math.abs)); } }
+  ok(bad === 0, 'fuzz (12 x Randomize all x 16 slices, stereo): no NaN/Inf'); ok(peak < 8, 'fuzz: peak level stays sane (' + peak.toFixed(2) + ')');
+  // every voice must end after note-off + longest release when Gate is on
+  r.brain.randomizeall(); for (let s = 0; s < 16; s++) { r.brain.select(s + 1); r.brain.p('gate', 1); r.brain.envtarget(0); r.brain.eset('release', 50); v.noteOn(s, 100); r.run(ms(r, 30)); v.noteOff(s); const o = r.run(ms(r, 80)); if (o.A[o.A.length - 1] > 0.5) stuck++; }
+  ok(stuck === 0, 'fuzz: with Gate on every voice is free 80 ms after note-off (Release 50 ms)'); }

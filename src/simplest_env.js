@@ -142,7 +142,7 @@ function segAt(x, p) {
 function segSpan(k, p) { return k === "acurve" ? [p.x0, p.xa] : (k === "dcurve" ? [p.xa, p.xd] : [p.xs, p.xr]); }
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
-function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(1) + "s" : Math.round(ms) + "ms"; }
+function fmt(ms) { return ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + " s" : (ms < 10 ? Math.round(ms * 10) / 10 : Math.round(ms)) + " ms"; }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
@@ -185,8 +185,29 @@ function paint() {
 		mgraphics.stroke();
 	}
 	rgba(C_DOT);
+	// handles: drawn fully inside the plot even when their point sits on an edge or in a corner
 	var dots = [[p.xa, p.top], [p.xd, p.ys], [p.xr, p.bot]];
-	for (var i = 0; i < dots.length; i++) { mgraphics.ellipse(dots[i][0] - 3, dots[i][1] - 3, 6, 6); mgraphics.fill(); }
+	for (var i = 0; i < dots.length; i++) {
+		var dxc = Math.max(r[0] + 4, Math.min(r[0] + r[2] - 4, dots[i][0]));
+		var dyc = Math.max(r[1] + 4, Math.min(r[1] + r[3] - 4, dots[i][1]));
+		mgraphics.ellipse(dxc - 3, dyc - 3, 6, 6);
+		mgraphics.fill();
+	}
+	// readout (top right) while dragging: the value being changed
+	if (drag) {
+		var ro = "";
+		if (drag.curve) { var cv = drag.curve === "acurve" ? CA : (drag.curve === "dcurve" ? CD : CR); ro = "Curve " + (cv > 0 ? "+" : "") + Math.round(cv); }
+		else if (drag.k === "a") ro = "A " + fmt(A);
+		else if (drag.k === "d") ro = "D " + fmt(D) + "  S " + Math.round(S * 100) + "%";
+		else if (drag.k === "r") ro = "R " + fmt(Rl);
+		if (ro) {
+			mgraphics.select_font_face("Arial");
+			mgraphics.set_font_size(8.5);
+			rgba(C_TEXT);
+			mgraphics.move_to(r[0] + r[2] - mgraphics.text_measure(ro)[0] - 4, r[1] + 10.5);
+			mgraphics.show_text(ro);
+		}
+	}
 
 	mgraphics.select_font_face("Arial");
 	// AMP / FILTER / PITCH buttons

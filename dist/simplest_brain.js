@@ -58,6 +58,7 @@ var P = [];
 var GLOB = { root: 36, mono: 1 };   // mono on by default
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var envTarget = 0;    // envelope display: 0 = amp, 1 = filter, 2 = pitch
+var envShown = -1;    // which amount knob is currently visible (-1 = not set yet)
 var ENVPRE = ["", "f", "p"];                        // parameter name prefix per envelope
 var ENVLOCK = ["envamp", "envflt", "envpitch"];     // lock group per envelope
 
@@ -119,9 +120,10 @@ function init(sampleName, slicesName, paramsName) {
 	envDb = null;
 	ready = true;
 	writeAllParams();
+	envShown = -1;
 	sendEnv();
 	showSliceControls();
-	fxview(fxView);
+	showFx();
 	doSlice();
 }
 
@@ -511,8 +513,11 @@ function sendEnv() {
 	outlet(0, "famt", ev("famt"));                            // filter amount knob (percent)
 	outlet(0, "pamt", ev("pamt"));                            // pitch amount knob (semitones)
 	// the two amount knobs share one spot: show the one for the open envelope (none for AMP)
-	outlet(7, "script", envTarget === 1 ? "show" : "hide", "EFAmt");
-	outlet(7, "script", envTarget === 2 ? "show" : "hide", "EPAmt");
+	if (envShown !== envTarget) {
+		envShown = envTarget;
+		outlet(7, "script", envTarget === 1 ? "show" : "hide", "EFAmt");
+		outlet(7, "script", envTarget === 2 ? "show" : "hide", "EPAmt");
+	}
 	outlet(5, "env", envTarget, ev(pre + "attack"), ev(pre + "decay"), ev(pre + "sustain"), ev(pre + "release"),
 	       ev(pre + "acurve"), ev(pre + "dcurve"), ev(pre + "rcurve"));
 	for (var t = 0; t < 3; t++) outlet(5, "lockstate", ENVLOCK[t], locks[ENVLOCK[t]]);
@@ -528,8 +533,7 @@ function esetpct(stage, v) { eset(stage, v / 100); }
 function eset(stage, v) {
 	var key = ENVPRE[envTarget] + stage;
 	if (NAMES.indexOf(key) < 0) return;
-	p(key, v);
-	sendEnv();
+	p(key, v);                 // p() refreshes the envelope display and knobs
 }
 
 function sendFM() {
@@ -541,6 +545,10 @@ function sendFM() {
 // fxview 0/1: show the Dist module or the FM module (same spot; both keep running)
 function fxview(v) {
 	fxView = v ? 1 : 0;
+	showFx();
+	notifyclients();           // remembered with the set
+}
+function showFx() {
 	var dist = ["DistView", "DistType", "DistAmt", "DistBias", "DistMix", "DistL1", "DistL2", "DistL3", "DistL4"];
 	for (var d = 0; d < dist.length; d++) outlet(7, "script", fxView ? "hide" : "show", dist[d]);
 	var fm = ["FMView", "FMWave", "FMPitch", "FMFine", "FMAmt", "FML1", "FML2", "FML3", "FML4"];
@@ -781,7 +789,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [10, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [1, bpmLink]);
+	var out = [10, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	return out;
@@ -819,6 +827,7 @@ function setvalueof() {
 		if (a[0] >= 8) {                      // flags: BPM link
 			var nf = Math.round(a[k + 2]);
 			if (nf >= 1) bpmLink = a[k + 3] ? 1 : 0;
+			if (nf >= 2) { fxView = a[k + 4] ? 1 : 0; if (ready) showFx(); }
 			k += 1 + nf;
 		}
 		var ed = a[k + 2];

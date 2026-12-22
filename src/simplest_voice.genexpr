@@ -162,6 +162,9 @@ if (ptrig != lasttrig) {
 				penv = 0;
 				pst = 0;
 				fmph = 0;
+				aout = 0;
+				fout = 0;
+				pout = 0;
 				// choke: claim the group; any other voice in it fades out
 				id = ptrig * 16 + pvoice + 1;
 				eg = (mono > 0.5) ? 17 : floor(peek(prm, sl * NP + 15, 0) + 0.5);
@@ -283,7 +286,7 @@ if (ast < 0.5) {
 } else if (ast < 2.5) {
 	env = susl;
 } else {
-	env = env - 1 / (((fast > 0.5) ? 4 : relms) * 0.001 * samplerate);
+	env = env - arl / (((fast > 0.5) ? 4 : relms) * 0.001 * samplerate);   // arl = level at release start
 }
 if (ast > 2.5 && env <= 0) {
 	env = 0;
@@ -308,7 +311,7 @@ if (fst < 0.5) {
 } else if (fst < 2.5) {
 	fenv = fsus;
 } else {
-	fenv = max(fenv - 1 / (frel * 0.001 * samplerate), 0);
+	fenv = max(fenv - frl / (frel * 0.001 * samplerate), 0);
 }
 
 if (pst < 0.5) {
@@ -326,7 +329,7 @@ if (pst < 0.5) {
 } else if (pst < 2.5) {
 	penv = psus;
 } else {
-	penv = max(penv - 1 / (prel * 0.001 * samplerate), 0);
+	penv = max(penv - prl / (prel * 0.001 * samplerate), 0);
 }
 
 // shaped output of the linear envelope env
@@ -563,7 +566,7 @@ fr21 = h_fr21;
 fr22 = h_fr22;
 fr31 = h_fr31;
 fr32 = h_fr32;
-if (ftype > 4.5) {
+if (ftype > 4.5 && ftype < 5.5) {
 	vw = clamp(log2(fc / 20) / log2(1000) * 4, 0, 4);
 	vi = min(floor(vw), 3);
 	vf = vw - vi;

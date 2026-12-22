@@ -39,7 +39,6 @@ function osc(ph) {
 }
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
-function typeRect() { return [4, 3, 50, 13]; }
 function lockRect(h) { return [4, h - 17, 13, 13]; }
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
