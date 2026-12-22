@@ -329,7 +329,7 @@ JSUI_INFO = {
     "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
                          "Typing a BPM also turns the link off."),
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
-    "wave": ("Waveform", "Circling-arrows button (bottom right): choose another sample. Wheel: zoom (or the - / + / Fit buttons). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
+    "wave": ("Waveform", "Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
@@ -449,8 +449,8 @@ def build_device():
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
 
     # ---- brain + persistence
-    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=9,
-                  otypes=[""] * 9, varname="brain")
+    brain = p.add("newobj", [20, 300, 200, 22], text="js simplest_brain.js", ins=1, outs=10,
+                  otypes=[""] * 10, varname="brain")
     pattr = p.add("newobj", [240, 300, 200, 22], text="pattr slicedata @bindto brain", ins=1, outs=3,
                   otypes=["", "", ""], parameter_enable=1, varname="slicedata",
                   saved_attribute_attributes={"valueof": {
@@ -467,13 +467,14 @@ def build_device():
     tp = p.obj("thispatcher", 480, 265, ins=1, outs=2, otypes=["", ""])
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
-    # the view's swap button ("hotswap") opens a file chooser; everything else the view sends goes to the brain
-    rswap = p.obj("route hotswap", 1400, 440, outs=2)
-    odlg = p.obj("opendialog sound", 1400, 475, outs=2, otypes=["", "bang"])
+    c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
+    # Sample folder buttons (dice / previous / next in the waveform): the brain needs to know which file is
+    # loaded, and sends back the file to load next.
+    psp = p.obj("prepend samplepath", 700, 60)
+    c(drop, 0, psp, 0); c(psp, 0, brain, 0)
     tss = p.obj("t s s", 1400, 510, outs=2)
     pset_drop = p.obj("prepend set", 1500, 545)
-    c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, rswap, 0); c(rswap, 1, brain, 0)
-    c(rswap, 0, odlg, 0); c(odlg, 0, tss, 0)
+    c(brain, 9, tss, 0)
     c(tss, 1, pset_drop, 0); c(pset_drop, 0, drop, 0)   # first: tell live.drop, so Live saves the new sample with the set
     c(tss, 0, prep, 0)                                  # then load it (same path a drop takes)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 86, 85], "curve", 3),

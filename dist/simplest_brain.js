@@ -3,7 +3,7 @@
 
 autowatch = 1;
 inlets = 1;
-outlets = 9;
+outlets = 10;
 setinletassist(0, "messages from UI and patch");
 setoutletassist(0, "UI updates: name value");
 setoutletassist(1, "to waveform view");
@@ -14,6 +14,7 @@ setoutletassist(5, "to envelope display");
 setoutletassist(6, "to icon buttons (locks, play mode)");
 setoutletassist(7, "to thispatcher: show/hide controls");
 setoutletassist(8, "to FM display");
+setoutletassist(9, "sample file to load (dice / previous / next buttons)");
 
 var NP = 48;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
@@ -144,6 +145,55 @@ function loaded() {
 	outlet(1, "reload");
 	doSlice();
 }
+
+// ---------------------------------------------------------------- sample folder (dice / previous / next)
+// The waveform's buttons load another audio file from the folder the current sample is in.
+var samplePath = "";                                  // full path of the current sample
+var AUDIO_EXT = [".wav", ".aif", ".aiff", ".aifc", ".flac", ".mp3", ".m4a"];
+
+// samplepath <path>: sent by the patch whenever a file is dropped (or restored with the set)
+function samplepath() { samplePath = arrayfromargs(arguments).join(" "); }
+
+function splitPath(p) {
+	var k = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+	return k < 0 ? null : { dir: p.substring(0, k), name: p.substring(k + 1) };
+}
+
+// the audio files in a folder, sorted by name
+function audioFiles(dir) {
+	var out = [], f;
+	try {
+		f = new Folder(dir);
+		while (!f.end) {
+			var n = String(f.filename), dot = n.lastIndexOf(".");
+			if (f.filetype !== "fold" && n.charAt(0) !== "." && dot > 0 &&     // skip folders and hidden files
+			    AUDIO_EXT.indexOf(n.substring(dot).toLowerCase()) >= 0) out.push(n);
+			f.next();
+		}
+		f.close();
+	} catch (err) { return []; }
+	out.sort(function (a, b) { a = a.toLowerCase(); b = b.toLowerCase(); return a < b ? -1 : (a > b ? 1 : 0); });
+	return out;
+}
+
+// mode: -1 = previous, 1 = next (both wrap around), 0 = a random other file
+function stepSample(mode) {
+	var sp = samplePath ? splitPath(samplePath) : null;
+	if (!sp) return;
+	var files = audioFiles(sp.dir);
+	if (files.length < 2) return;                      // nothing else in the folder
+	var i = files.indexOf(sp.name), j;
+	if (mode === 0) {
+		do { j = Math.floor(Math.random() * files.length); } while (j === i);
+	} else {
+		j = i < 0 ? 0 : (i + mode + files.length) % files.length;
+	}
+	samplePath = sp.dir + "/" + files[j];
+	outlet(9, "symbol", samplePath);                   // the patch loads it exactly like a dropped file
+}
+function sampleprev() { stepSample(-1); }
+function samplenext() { stepSample(1); }
+function samplerandom() { stepSample(0); }
 
 // ---------------------------------------------------------------- slicing controls
 

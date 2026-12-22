@@ -12,9 +12,13 @@ module.exports = function rig(dist, opts) {
   function Buffer(n) { const b = names[n]; return { framecount: () => b.frames, channelcount: () => b.ch, length: () => b.frames / SR * 1000,
     peek: (c, s, k) => Array.from(b.data[c - 1].subarray(s, s + k)),
     poke: (c, s, v) => { [].concat(v).forEach((x, i) => { if (s + i < b.frames) b.data[c - 1][s + i] = x; else throw new Error('poke past end of buffer ' + n + ' at ' + (s + i)); }); } }; }
-  const ctx = { Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
+  // Max's Folder class, backed by opts.folders = { "dir path": ["file", ...] } ("x/" = a subfolder)
+  function Folder(dir) { const list = (opts.folders || {})[dir]; if (!list) throw new Error('no such folder'); let i = 0;
+    const self = { get end() { return i >= list.length; }, get filename() { return list[i].replace(/\/$/, ''); }, get filetype() { return list[i].endsWith('/') ? 'fold' : 'WAVE'; }, next() { i++; }, close() {} };
+    return self; }
+  const ctx = { Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
   const src = fs.readFileSync(dist + '/simplest_brain.js', 'utf8');
-  const exp = 'init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
+  const exp = 'samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
   brain.init('S', 'SL', 'PR'); brain.nslices(opts.slices || 4);
   const voices = []; const first = g.counterStart(dist + '/simplest.voice.maxpat');

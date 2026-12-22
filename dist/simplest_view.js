@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.39";
+var VERSION = "0.40";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -337,10 +337,11 @@ function paintWave(w, h) {
 }
 
 // buttons: [label, x, y, w, h], snapped flush into the bottom-right corner.
-// "swap" (two circling arrows) opens a file chooser to replace the sample; the rest zoom.
+// dice = a random other sample from the current sample's folder, prev / next = step through that folder,
+// Fit = zoom all the way out. (Zooming in and out is on the mouse wheel.)
 function buttons(w) {
 	var h = mgraphics.size[1], bh = 14;
-	return [["swap", w - 80, h - bh, 18, bh], ["−", w - 62, h - bh, 18, bh], ["+", w - 44, h - bh, 18, bh],
+	return [["dice", w - 80, h - bh, 18, bh], ["prev", w - 62, h - bh, 18, bh], ["next", w - 44, h - bh, 18, bh],
 	        ["Fit", w - 26, h - bh, 26, bh]];
 }
 
@@ -353,31 +354,35 @@ function drawButton(bb) {
 	mgraphics.rectangle(bb[1], bb[2], 1, bb[4]);
 	mgraphics.fill();
 	rgba(C_BTN_TXT);
-	if (bb[0] === "swap") { swapIcon(bb[1] + bb[3] / 2 + 0.5, bb[2] + bb[4] / 2); return; }
+	var icx = bb[1] + bb[3] / 2 + 0.5, icy = bb[2] + bb[4] / 2;
+	if (bb[0] === "dice") { diceIcon(icx, icy); return; }
+	if (bb[0] === "prev" || bb[0] === "next") { arrowIcon(icx, icy, bb[0] === "next" ? 1 : -1); return; }
 	mgraphics.set_font_size(10);
 	var bw = mgraphics.text_measure(bb[0])[0];
 	mgraphics.move_to(bb[1] + (bb[3] - bw) / 2, bb[2] + 10);
 	mgraphics.show_text(bb[0]);
 }
 
-// swap icon: two arrows chasing each other round a circle
-function swapIcon(cx, cy) {
-	var r = 3.6, gap = 0.5, a0, a1, k;
-	mgraphics.set_line_width(1.3);
-	for (k = 0; k < 2; k++) {
-		a0 = k * Math.PI + gap;                       // each arrow covers a bit under half the circle
-		a1 = (k + 1) * Math.PI - gap - 0.35;
-		mgraphics.arc(cx, cy, r, a0, a1);
-		mgraphics.stroke();
-		// arrowhead at the end of the arc, pointing along it
-		var px = cx + r * Math.cos(a1), py = cy + r * Math.sin(a1);
-		var tx = -Math.sin(a1), ty = Math.cos(a1), nx = Math.cos(a1), ny = Math.sin(a1);
-		mgraphics.move_to(px + tx * 2.6, py + ty * 2.6);
-		mgraphics.line_to(px + nx * 2.1, py + ny * 2.1);
-		mgraphics.line_to(px - nx * 2.1, py - ny * 2.1);
-		mgraphics.close_path();
+// dice icon: a rounded square showing five pips
+function diceIcon(cx, cy) {
+	var s = 4.6, d = 2.2, pr = 0.85;
+	mgraphics.set_line_width(1.1);
+	mgraphics.rectangle_rounded(cx - s, cy - s, s * 2, s * 2, 2.5, 2.5);
+	mgraphics.stroke();
+	var pips = [[-d, -d], [d, -d], [0, 0], [-d, d], [d, d]];
+	for (var i = 0; i < pips.length; i++) {
+		mgraphics.ellipse(cx + pips[i][0] - pr, cy + pips[i][1] - pr, pr * 2, pr * 2);
 		mgraphics.fill();
 	}
+}
+
+// arrow icon: a solid triangle pointing left (dir -1) or right (dir 1)
+function arrowIcon(cx, cy, dir) {
+	mgraphics.move_to(cx + dir * 3.2, cy);
+	mgraphics.line_to(cx - dir * 2.6, cy - 3.6);
+	mgraphics.line_to(cx - dir * 2.6, cy + 3.6);
+	mgraphics.close_path();
+	mgraphics.fill();
 }
 
 function paint() {
@@ -395,8 +400,6 @@ function paint() {
 		var tw = mgraphics.text_measure(t)[0];
 		mgraphics.move_to((w - tw) / 2, mid + 4);
 		mgraphics.show_text(t);
-		var sb = buttons(w)[0];                      // no sample yet: the swap button sits alone in the corner
-		drawButton([sb[0], w - sb[3], sb[2], sb[3], sb[4]]);
 		border(w, h);
 		return;
 	}
@@ -616,16 +619,12 @@ function onclick(x, y, button) {
 	hover = null;
 	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "button", button, "\n");
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	if (frames <= 0 || starts.length === 0) {         // empty: only the swap button (alone in the corner) works
-		if (x >= w - 18 && y >= h - 14) outlet(0, "hotswap");
-		return;
-	}
+	if (frames <= 0 || starts.length === 0) return;
 	var btn = hitButton(x, y, w);
-	if (btn === "swap") { outlet(0, "hotswap"); drag = { kind: "button" }; return; }
 	if (btn) {
-		var centre = viewStart + viewLen() / 2;
-		if (btn === "+") zoomTo(zTarget * 2, centre, 0.5);
-		else if (btn === "−") zoomTo(zTarget / 2, centre, 0.5);
+		if (btn === "dice") outlet(0, "samplerandom");
+		else if (btn === "prev") outlet(0, "sampleprev");
+		else if (btn === "next") outlet(0, "samplenext");
 		else zoomTo(1, 0, 0);
 		drag = { kind: "button" };
 		return;
