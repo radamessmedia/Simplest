@@ -575,6 +575,8 @@ function sendGrainActive() {
 	grainShown = on;
 	var knobs = ["GStretch", "GSpeed", "GGrain", "GSpray"];
 	for (var i = 0; i < knobs.length; i++) outlet(7, "script", "send", knobs[i], "active", on);
+	var labels = ["SpeedL", "GrainL", "SprayL"];             // their name labels grey out with them
+	for (var j = 0; j < labels.length; j++) outlet(7, "script", "send", labels[j], "dim", on ? 0 : 1);
 }
 
 function sendFilter() {

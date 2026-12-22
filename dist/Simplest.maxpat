@@ -1653,7 +1653,7 @@
      "numoutlets": 3,
      "patching_rect": [
       1046.0,
-      1117.0,
+      1112.0,
       47.0,
       15.0
      ],
@@ -1665,7 +1665,7 @@
      "presentation": 1,
      "presentation_rect": [
       46.0,
-      117.0,
+      112.0,
       47.0,
       15.0
      ],
@@ -1706,7 +1706,7 @@
      "numoutlets": 2,
      "patching_rect": [
       1046.0,
-      1137.0,
+      1144.0,
       35.0,
       15.0
      ],
@@ -1717,7 +1717,7 @@
      "presentation": 1,
      "presentation_rect": [
       46.0,
-      137.0,
+      144.0,
       35.0,
       15.0
      ],
@@ -1758,7 +1758,7 @@
      "numoutlets": 1,
      "patching_rect": [
       1481.0,
-      437.0,
+      444.0,
       12.0,
       15.0
      ],
@@ -1768,7 +1768,7 @@
      "presentation": 1,
      "presentation_rect": [
       81.0,
-      137.0,
+      144.0,
       12.0,
       15.0
      ],
@@ -3271,16 +3271,18 @@
    {
     "box": {
      "id": "obj-92",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      48.0,
-      871.0,
+      1448.0,
+      411.0,
       44.0,
       13.0
      ],
-     "text": "Slices",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       48.0,
@@ -3288,24 +3290,33 @@
       44.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Slices"
+     ],
      "varname": "SlicesL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },
    {
     "box": {
      "id": "obj-93",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      48.0,
-      871.0,
+      1448.0,
+      411.0,
       44.0,
       13.0
      ],
-     "text": "Sens",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       48.0,
@@ -3313,8 +3324,15 @@
       44.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Sens"
+     ],
      "varname": "SensL",
-     "textjustification": 1,
      "ignoreclick": 1,
      "hidden": 1
     }
@@ -3322,16 +3340,18 @@
    {
     "box": {
      "id": "obj-94",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      95.0,
-      871.0,
+      1495.0,
+      411.0,
       44.0,
       13.0
      ],
-     "text": "Root",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       95.0,
@@ -3339,24 +3359,33 @@
       44.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Root"
+     ],
      "varname": "RootL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },
    {
     "box": {
      "id": "obj-95",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      143.0,
-      871.0,
+      1543.0,
+      411.0,
       44.0,
       13.0
      ],
-     "text": "Vel",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       143.0,
@@ -3364,24 +3393,33 @@
       44.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Vel"
+     ],
      "varname": "VelL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },
    {
     "box": {
      "id": "obj-96",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      241.0,
-      871.0,
+      1641.0,
+      411.0,
       36.0,
       13.0
      ],
-     "text": "Speed",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       241.0,
@@ -3389,24 +3427,33 @@
       36.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Speed"
+     ],
      "varname": "SpeedL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },
    {
     "box": {
      "id": "obj-97",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      289.0,
-      871.0,
+      1689.0,
+      411.0,
       36.0,
       13.0
      ],
-     "text": "Grain",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       289.0,
@@ -3414,24 +3461,33 @@
       36.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Grain"
+     ],
      "varname": "GrainL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },
    {
     "box": {
      "id": "obj-98",
-     "maxclass": "live.comment",
+     "maxclass": "jsui",
      "numinlets": 1,
-     "numoutlets": 0,
+     "numoutlets": 1,
      "patching_rect": [
-      332.0,
-      871.0,
+      1732.0,
+      411.0,
       44.0,
       13.0
      ],
-     "text": "Spray",
+     "outlettype": [
+      ""
+     ],
      "presentation": 1,
      "presentation_rect": [
       332.0,
@@ -3439,8 +3495,15 @@
       44.0,
       13.0
      ],
+     "filename": "simplest_label.js",
+     "parameter_enable": 0,
+     "annotation": "",
+     "annotation_name": "",
+     "border": 0,
+     "jsarguments": [
+      "Spray"
+     ],
      "varname": "SprayL",
-     "textjustification": 1,
      "ignoreclick": 1
     }
    },

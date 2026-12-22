@@ -333,6 +333,7 @@ INFO = {
     "E PAmt": "This slice's pitch envelope amount in semitones (up to +-48).",
 }
 JSUI_INFO = {
+    "label": ("", ""),
     "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
                          "Typing a BPM also turns the link off."),
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
@@ -546,10 +547,12 @@ def build_device():
     c(seg, 0, smode, 0); c(smode, 0, seg, 0)
     nsl = dial(kx[1], KNOB_Y2, "Slices", "Slices", extra={"showname": 0}, dh=KNOB_H, ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(kx[1], KNOB_Y2, "Sensitivity", "Sens", extra={"showname": 0}, dh=KNOB_H, mn=0, mx=100, unit=5, initial=50.0)
-    div = menu([sx[1], KNOB_Y + 6, KD, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([sx[1], KNOB_Y + 26, KD - 12, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
+    # Beat mode: Division on top, BPM below, the same distance (BEAT_M) from the strip's top and bottom edges
+    BEAT_M = 10
+    div = menu([sx[1], ROW_Y + BEAT_M, KD, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([sx[1], 169 - BEAT_M - 15, KD - 12, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
-    link = jsui("simplest_icon.js", [sx[1] + KD - 12, KNOB_Y + 26, 12, 15], "link", ["link"])   # BPM link (on by default)
+    link = jsui("simplest_icon.js", [sx[1] + KD - 12, 169 - BEAT_M - 15, 12, 15], "link", ["link"])   # BPM link (on by default)
     p.boxes[-1]["box"]["varname"] = "BPMLink"
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
@@ -618,8 +621,9 @@ def build_device():
                                  ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
                                  ("SpeedL", "Speed", gx[1], 36, 0), ("GrainL", "Grain", gx[2], 36, 0),
                                  ("SprayL", "Spray", gx[3], 44, 0)):
-        p.add("live.comment", [x, 760 + KNOB_Y, w, LABEL_H], text=label, ins=1, outs=0,
-              pres=[x, KNOB_Y, w, LABEL_H], varname=vn, textjustification=1, ignoreclick=1)
+        # drawn by a small script in the very same box as the Stretch button, so the names sit level with it
+        jsui("simplest_label.js", [x, KNOB_Y, w, LABEL_H], "label", [label])
+        p.boxes[-1]["box"].update({"varname": vn, "ignoreclick": 1})
         if hid:
             p.boxes[-1]["box"]["hidden"] = 1
     # knob name labels (shown/hidden with their module)
