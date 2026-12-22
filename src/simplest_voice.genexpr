@@ -385,7 +385,16 @@ if (active > 0.5) {
 		} else if (fmwave > 2.5) {
 			fmo = (fmph < 0.5) ? 1 : -1;
 		}
-		fmmul = pow(2, fmo * fmamt * 2);
+		// Bending pitch up and down by equal intervals speeds playback up more than it slows it down, which
+		// would raise the overall pitch. Divide by the wave's average speed-up so the average rate stays 1.
+		fmx = fmamt * 2 * 0.693147;                               // peak deviation as a natural log
+		fmavg = 1 + fmx * fmx * 0.25 + fmx * fmx * fmx * fmx / 64 + fmx * fmx * fmx * fmx * fmx * fmx / 2304;   // sine (Bessel I0)
+		if (fmwave > 0.5 && fmwave < 2.5) {
+			fmavg = (exp(fmx) - exp(0 - fmx)) / (2 * fmx);        // tri, saw
+		} else if (fmwave > 2.5) {
+			fmavg = (exp(fmx) + exp(0 - fmx)) * 0.5;              // square
+		}
+		fmmul = pow(2, fmo * fmamt * 2) / fmavg;
 	}
 	if (granular < 0.5) {
 		// Repitch: pitch changes speed (classic sampler)

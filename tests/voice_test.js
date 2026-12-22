@@ -85,3 +85,11 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   // every voice must end after note-off + longest release when Gate is on
   r.brain.randomizeall(); for (let s = 0; s < 16; s++) { r.brain.select(s + 1); r.brain.p('gate', 1); r.brain.envtarget(0); r.brain.eset('release', 50); v.noteOn(s, 100); r.run(ms(r, 30)); v.noteOff(s); const o = r.run(ms(r, 80)); if (o.A[o.A.length - 1] > 0.5) stuck++; }
   ok(stuck === 0, 'fuzz: with Gate on every voice is free 80 ms after note-off (Release 50 ms)'); }
+// 12. FM must not shift the pitch: the average playback speed stays 1, so a one-shot slice still lasts its own length
+{ const res = [];
+  for (let wv = 0; wv < 4; wv++) for (const amt of [30, 100]) { const r = rig(DIST, { frames: 44100 }); const len = 44100 / 4;
+    r.brain.p('gate', 0); r.brain.p('fmwave', wv); r.brain.p('fmamt', amt); r.voices[0].noteOn(0, 127);
+    const o = r.run(len * 2); res.push([['Sine', 'Tri', 'Saw', 'Square'][wv] + ' ' + amt + '%', o.A.findIndex(x => x < 0.5) / len]); }
+  const worst = res.reduce((a, b) => Math.abs(b[1] - 1) > Math.abs(a[1] - 1) ? b : a);
+  ok(Math.abs(worst[1] - 1) < 0.01, 'FM keeps the average speed/pitch (worst: ' + worst[0] + ' plays ' + ((1 / worst[1] - 1) * 100).toFixed(1) + '% fast)');
+  console.log('   speed with FM:', res.map(x => x[0] + ' x' + (1 / x[1]).toFixed(3)).join(', ')); }
