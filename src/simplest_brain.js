@@ -16,7 +16,7 @@ setoutletassist(7, "to thispatcher: show/hide controls");
 setoutletassist(8, "to FM display");
 setoutletassist(9, "sample file to load (dice / previous / next buttons)");
 
-var NP = 48;          // params per slice (must match the gen~ voice)
+var NP = 49;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
@@ -26,7 +26,8 @@ var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutof
              "attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt",
              "pattack", "pdecay", "psustain", "prelease", "pamt",
              "fmwave", "fmpitch", "fmfine", "fmamt",
-             "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve"];
+             "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve",
+             "fkey"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
@@ -34,7 +35,8 @@ var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
              1, 300, 1, 60, 1, 300, 0, 200, 0,    // envelopes (per slice): ms, sustain 0-1, famt in %
              1, 300, 0, 200, 0,                  // pitch envelope: ms, sustain 0-1, amount in semitones
              0, 0, 0, 0,                         // FM: wave, pitch (st), fine (cents), amount (%)
-             0, 0, 0, 0, 0, 0, 0, 0, 0];         // envelope curves A/D/R for amp, filter, pitch (-100..100)
+             0, 0, 0, 0, 0, 0, 0, 0, 0,          // envelope curves A/D/R for amp, filter, pitch (-100..100)
+             0];                                 // filter keytrack (%)
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -73,7 +75,7 @@ var LOCKGROUPS = {
 	gain:     ["gain"],
 	pan:      ["pan"],
 	grain:    ["stretch", "speed", "grain", "spray"],
-	filter:   ["ftype", "cutoff", "res"],
+	filter:   ["ftype", "cutoff", "res", "fkey"],
 	dist:     ["dtype", "drive", "dshape", "dbias", "dmix"],
 	envamp:   ["attack", "decay", "sustain", "release", "acurve", "dcurve", "rcurve"],
 	envflt:   ["fattack", "fdecay", "fsustain", "frelease", "famt", "facurve", "fdcurve", "frcurve"],
@@ -611,7 +613,7 @@ function p(name, v) {
 	if (name === "mode") outlet(6, "modestate", v);
 	if (name === "algo") sendGrainActive();
 	if (CURVE.indexOf(name) >= 0) sendCurve();
-	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
+	if (name === "ftype" || name === "cutoff" || name === "res" || name === "fkey") sendFilter();
 	if (FMNAMES.indexOf(name) >= 0) sendFM();
 	if (LOCKGROUPS.envamp.indexOf(name) >= 0 || LOCKGROUPS.envflt.indexOf(name) >= 0 ||
 	    LOCKGROUPS.envpitch.indexOf(name) >= 0) sendEnv();
@@ -659,7 +661,7 @@ function sendGrainActive() {
 
 function sendFilter() {
 	var b = sel * NP;
-	outlet(4, "filter", P[b + 6], P[b + 7], P[b + 8]);
+	outlet(4, "filter", P[b + 6], P[b + 7], P[b + 8], P[b + 48]);
 }
 
 // envelope display: "env target attack decay sustain release amount"
@@ -854,6 +856,7 @@ var RANDOM = {
 	ftype:   function () { return pick([25, 20, 10, 10, 10, 10, 15]); },   // Off, LP, HP, BP, Comb, Formant, DJ
 	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
 	res:     function () { return Math.round(rnd(0, 70)); },
+	fkey:    function () { return Math.random() < 0.7 ? 0 : 100; },
 	dtype:   function () { return Math.floor(rnd(0, 6)); },
 	drive:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(10, 70)); },
 	dshape:  function () { return 30; },     // Shape / Bias / Mix have no controls: keep them neutral
@@ -961,7 +964,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [10, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
+	var out = [11, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	out.push(2);                                       // two paths follow, each as [length, character codes...]
@@ -976,8 +979,8 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 10)) {
-		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : NP)));   // params per slice in older versions
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 11)) {
+		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : (a[0] === 10 ? 48 : NP))));   // params per slice in older versions
 		if (a[0] < 9) for (var gs = 0; gs < MAXS; gs++) P[gs * NP + 4] = 0;   // older sets: gate default was off
 		var n = Math.round(a[1]);
 		var k = 2;

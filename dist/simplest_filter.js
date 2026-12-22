@@ -35,7 +35,8 @@ var C_DOT    = [1.00, 1.00, 1.00, 0.9];
 var C_BORDER = [0.62, 0.65, 0.96, 0.25];
 
 // "filter type cutoff res" from the brain
-function filter(t, c, r) { ftype = Math.round(t); cutoff = c; res = r; mgraphics.redraw(); }
+var fkey = 0;                          // keytrack (%), shown as a readout only
+function filter(t, c, r, k) { ftype = Math.round(t); cutoff = c; res = r; fkey = k || 0; mgraphics.redraw(); }
 
 // ---- padlock (bottom left): lock this module
 var locked = 0;
@@ -185,10 +186,17 @@ function paint() {
 	mgraphics.select_font_face("Arial");           // the readout on the right stays regular
 	mgraphics.set_font_size(8.5);
 	rgba(C_TEXT);
-	var lab = ftype === 0 ? "" : (ftype === 5 ? vowelName() : (ftype === 6 ? djLabel() : fmtHz(cutoff))) + "  " + Math.round(res) + "%";
-	var tw = mgraphics.text_measure(lab)[0];
-	mgraphics.move_to(w - tw - 4, 10.5);
-	mgraphics.show_text(lab);
+	// readouts for the knobs on the right (they show names only): cutoff top right; resonance and keytrack bottom right
+	if (ftype !== 0) {
+		var lab = ftype === 5 ? vowelName() : (ftype === 6 ? djLabel() : fmtHz(cutoff));
+		var tw = mgraphics.text_measure(lab)[0];
+		mgraphics.move_to(w - tw - 4, 10.5);
+		mgraphics.show_text(lab);
+		var lab2 = "Q" + Math.round(res) + (fkey > 0.5 ? " K" + Math.round(fkey) : "");
+		var tw2 = mgraphics.text_measure(lab2)[0];
+		mgraphics.move_to(w - tw2 - 4, h - 6);
+		mgraphics.show_text(lab2);
+	}
 
 	drawLock(h);
 }

@@ -322,6 +322,10 @@ INFO = {
     "S Dist Amount": "Distortion drive (0 = off).",
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
     "S Dist Mix": "Dry/wet balance of the distortion.",
+    "S Filter Type": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
+    "S Filter Keytrack": "How much the cutoff follows the slice's Pitch. 100% = it moves by the same interval, so a repitched slice keeps its tone colour.",
+    "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
+    "S Filter Res": "Filter resonance.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
     "S FM Pitch": "FM modulator pitch in semitones, relative to the slice (it tracks the slice's pitch).",
     "S FM Fine": "FM modulator fine tuning in cents.",
@@ -344,7 +348,7 @@ JSUI_INFO = {
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
     "filter": ("Filter", "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
-               "Padlock (bottom left): lock the filter."),
+               "The knobs on the right do the same, plus Keytrack. Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
             "below): Attack, Decay (up/down also sets Sustain), Sustain; drag the last part left/right for Release "
             "(times up to 30 s), for the selected slice. "
@@ -430,6 +434,7 @@ def build_device():
                         ([378, 0, 152, 169], PANEL_BG),          # SLICE
                         ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),   # ENV knob row (the env display covers 0-102)
                         ([616, 84, 86, 85], GRAIN_BG),           # Dist/FM knobs: darker shade
+                        ([616, 0, 86, 84], GRAIN_BG),            # Filter knobs: same
                         ([922, 0, DEVICE_W - 922, 169], GRAIN_BG)):   # OUT: darker shade
         p.add("panel", rect, ins=1, outs=0, otypes=[], pres=rect, background=1,
               ignoreclick=1, rounded=0, border=0, **fill(color))
@@ -494,7 +499,7 @@ def build_device():
     c(drop, 0, psp, 0); c(psp, 0, brain, 0)
     c(brain, 9, bsmp, 0)        # "replace <file>" straight into the sample buffer (dice / previous / next)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 86, 85], "curve", 3),
-                                       ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
+                                       ("simplest_filter.js", [530, 0, 86, 84], "filter", 4),
                                        ("simplest_env.js", [702, 0, 220, ROW_Y], "env", 5)):   # plot 0-84 = Filter, buttons 84-102
         d = jsui(fname, pres, key)
         c(brain, outlet_n, d, 0); c(d, 0, brain, 0)
@@ -625,14 +630,23 @@ def build_device():
         ("fmpitch", dial(618, 137, "S FM Pitch", "Pitch", ptype=1, mn=-48, mx=48, unit=7, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("fmfine", dial(660, 137, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]
+    # Filter knobs (right half of the Filter module, same layout as Dist / FM): Type, Keytrack / Cutoff, Res.
+    # Names are separate labels above the knobs; values show in the display on the left.
+    per += [
+        ("ftype", dial(618, 13, "S Filter Type", "Type", ptype=2, enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"],
+                       unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("cutoff", dial(618, 53, "S Filter Freq", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("res", dial(660, 53, "S Filter Res", "Res", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+    ]
+    for label, x, y in (("Type", 618, 1), ("Key", 660, 1), ("Cutoff", 618, 41), ("Res", 660, 41)):
+        p.comment(label, [x, 900 + y, 40, 12], pres=[x, y, 40, 12], fontsize=9.0,
+                  textjustification=1, textcolor=[0.80, 0.82, 1.0, 0.85], ignoreclick=1)
+
     def autoparam(k, ln, sn, **kw):      # a parameter with no control of its own on the device
         return p.live("live.dial", [2600 + 60 * k, 300, 44, 48], None, ln, sn, 1, 2, ["", "float"], invisible=H, **kw)
     per += [
         ("mode", autoparam(0, "S Play Mode", "Mode", ptype=2, enum=["One Shot", "Loop", "Thru"], unit=10)),
-        ("ftype", autoparam(1, "S Filter Type", "Flt Type", ptype=2,
-                            enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"], unit=10)),
-        ("cutoff", autoparam(2, "S Filter Freq", "Freq", mn=20, mx=20000, unit=3, exponent=3)),
-        ("res", autoparam(3, "S Filter Res", "Res", mn=0, mx=100, unit=5)),
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",

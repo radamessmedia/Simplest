@@ -116,3 +116,15 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
 { const r = rig(DIST, { voices: 8 }); r.brain.g('mono', 0); r.run(ms(r, 50)); let silent = 0;
   for (let v = 0; v < 8; v++) { r.voices[v].noteOn(v % 4, 100); const o = r.run(ms(r, 20)); if (rms(o.L) < 0.01) silent++; r.voices[v].noteOff(v % 4); r.run(ms(r, 100)); }
   ok(silent === 0, 'first note on each of the 8 voices sounds (' + silent + ' silent)'); }
+// 17. Filter keytrack: the cutoff follows the slice's Pitch
+{ const level = (key, pitch) => { const r = rig(DIST, { fill: noiseFill() }); r.brain.p('ftype', 1); r.brain.p('cutoff', 400); r.brain.p('fkey', key); r.brain.p('pitch', pitch);
+    r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 200)); return rms(o.L.subarray(ms(r, 30))); };
+  const base = level(0, 0), up0 = level(0, 24), up100 = level(100, 24), dn100 = level(100, -24), same = level(100, 0);
+  ok(Math.abs(same - base) < 1e-9, 'Keytrack does nothing at Pitch 0');
+  const dn0 = level(0, -24);
+  // a repitched slice moves all its content up or down; with Keytrack 100% the cutoff moves with it, so the
+  // same share of the sound gets through as at Pitch 0. Without Keytrack the share changes a lot.
+  ok(Math.abs(dn100 / base - 1) < 0.1 && dn0 / base > 1.5, 'Keytrack 100%: a slice pitched down 2 octaves keeps its tone (level x' + (dn100 / base).toFixed(2) + ' of Pitch 0; without Keytrack x' + (dn0 / base).toFixed(2) + ')');
+  ok(up100 > up0 * 1.3, 'Keytrack 100%: pitching up opens the filter with it (x' + (up100 / up0).toFixed(2) + ' the level without Keytrack)');
+  const r = rig(DIST, { fill: noiseFill() }); r.brain.p('fkey', 100); r.brain.p('pitch', 12); r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 60));
+  ok(finite(o.L) && rms(o.L.subarray(ms(r, 10))) > 0.2, 'default DJ filter (centre = off) stays off with Keytrack on'); }

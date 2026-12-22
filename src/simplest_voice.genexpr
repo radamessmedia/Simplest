@@ -82,8 +82,9 @@ History h_fr32(0);
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
-NP = 48;
-G = 6144;
+// 48 filter keytrack (%): how much the cutoff follows the slice's Pitch
+NP = 49;
+G = 6272;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -219,6 +220,7 @@ pdec = max(peek(prm, b + 31, 0), 1);
 psus = clamp(peek(prm, b + 32, 0), 0, 1);
 prel = max(peek(prm, b + 33, 0), 5);
 pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in semitones
+fkey = clamp(peek(prm, b + 48, 0) * 0.01, 0, 1);
 fmwave = floor(peek(prm, b + 35, 0) + 0.5);
 fmst = clamp(peek(prm, b + 36, 0), -48, 48) + clamp(peek(prm, b + 37, 0), -100, 100) * 0.01;
 fmamt = clamp(peek(prm, b + 38, 0) * 0.01, 0, 1);
@@ -527,14 +529,17 @@ h_dxr = dxr;
 h_dyr = dyr;
 
 // ---------- filter: 1 LP, 2 HP, 3 BP (TPT state-variable), 4 Comb, 5 Formant, 6 DJ
-fc = clamp(csm * pow(2, famt * fout * 6), 20, samplerate * 0.45);
+// Keytrack: the cutoff moves with the slice's Pitch (100% = the same interval, so the tone keeps its colour).
+ktm = pow(2, fkey * pitch / 12);
+fcb = clamp(csm * pow(2, famt * fout * 6), 20, samplerate * 0.45);    // before keytrack (DJ position, vowel)
+fc = clamp(fcb * ktm, 20, samplerate * 0.45);
 
 // DJ: one sweep. Cutoff position on the log scale (20 Hz..20 kHz) -> -1..+1:
 // left half = low-pass closing down, centre = bypass, right half = high-pass opening up.
 svfmode = (ftype > 0.5 && ftype < 3.5) ? ftype : 0;
 svffc = fc;
 if (ftype > 5.5) {
-	djp = clamp(log2(fc / 20) / log2(1000), 0, 1) * 2 - 1;
+	djp = clamp(log2(fcb / 20) / log2(1000), 0, 1) * 2 - 1;
 	if (djp < -0.02) {
 		svfmode = 1;
 		svffc = 20 * pow(1000, djp + 1);
@@ -542,7 +547,7 @@ if (ftype > 5.5) {
 		svfmode = 2;
 		svffc = 20 * pow(1000, djp);
 	}
-	svffc = clamp(svffc, 20, samplerate * 0.45);
+	svffc = clamp(svffc * ktm, 20, samplerate * 0.45);
 }
 
 if (svfmode > 0.5) {
@@ -597,7 +602,7 @@ fr22 = h_fr22;
 fr31 = h_fr31;
 fr32 = h_fr32;
 if (ftype > 4.5 && ftype < 5.5) {
-	vw = clamp(log2(fc / 20) / log2(1000) * 4, 0, 4);
+	vw = clamp(log2(fcb / 20) / log2(1000) * 4, 0, 4);
 	vi = min(floor(vw), 3);
 	vf = vw - vi;
 	ff1 = (vi < 0.5) ? mix(730, 530, vf) : ((vi < 1.5) ? mix(530, 270, vf) : ((vi < 2.5) ? mix(270, 570, vf) : mix(570, 300, vf)));
