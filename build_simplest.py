@@ -264,6 +264,13 @@ GRAIN_X = int(round(SEG_W + 3 * COLW))   # where the Grain module starts (188)
 GLOCK_X = int(round(SEG_W + 5 * COLW - 6))    # 12 px grain padlock, centred on the line between columns 4 and 5
 
 
+# The seven knobs under the waveform are all built the same way so they line up exactly: a name label
+# (or, for Stretch, its on/off button) in the top LABEL_H pixels, and below it a knob box with its own name hidden.
+LABEL_H = 13
+KNOB_Y2 = KNOB_Y + LABEL_H
+KNOB_H = 48 - LABEL_H
+
+
 def col(i, w=44):
     """x of a w-wide control centred in knob column i (0-6) under the waveform."""
     return int(round(SEG_W + (i + 0.5) * COLW - w / 2.0))
@@ -537,8 +544,8 @@ def build_device():
     p.boxes[-1]["box"]["hidden"] = 1
     seg = jsui("simplest_seg.js", [0, ROW_Y, SEG_W, 169 - ROW_Y + SEG_OVER], "seg", ["Region", "Beat", "Transient", SEG_OVER])
     c(seg, 0, smode, 0); c(smode, 0, seg, 0)
-    nsl = dial(kx[1], KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(kx[1], KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
+    nsl = dial(kx[1], KNOB_Y2, "Slices", "Slices", extra={"showname": 0}, dh=KNOB_H, ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(kx[1], KNOB_Y2, "Sensitivity", "Sens", extra={"showname": 0}, dh=KNOB_H, mn=0, mx=100, unit=5, initial=50.0)
     div = menu([sx[1], KNOB_Y + 6, KD, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
     bpm = numbox([sx[1], KNOB_Y + 26, KD - 12, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
@@ -547,8 +554,8 @@ def build_device():
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
             b["box"]["hidden"] = 1
-    root = dial(kx[2], KNOB_Y, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
-    vel = dial(kx[3], KNOB_Y, "Velocity", "Vel", mn=0, mx=100, unit=5, initial=100.0)
+    root = dial(kx[2], KNOB_Y2, "Root", "Root", extra={"showname": 0}, dh=KNOB_H, ptype=1, mn=0, mx=127, unit=8, initial=36)
+    vel = dial(kx[3], KNOB_Y2, "Velocity", "Vel", extra={"showname": 0}, dh=KNOB_H, mn=0, mx=100, unit=5, initial=100.0)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
@@ -579,11 +586,11 @@ def build_device():
         ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         ("algo", text([gx[0], KNOB_Y, 44, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
-        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=35, mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("stretch", dial(gx[0], KNOB_Y2, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=KNOB_H, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=36, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=36, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
-        ("spray", dial(gx[3], KNOB_Y, "S Spray", sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(gx[1], KNOB_Y2, "S Speed", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(gx[2], KNOB_Y2, "S Grain", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("spray", dial(gx[3], KNOB_Y2, "S Spray", extra={"showname": 0}, dh=KNOB_H, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
         ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
@@ -606,6 +613,15 @@ def build_device():
                 box["hidden"] = 1
             if box["varname"].startswith("G"):      # Grain knobs start greyed out (Stretch is off by default);
                 box["active"] = 0                   # the brain lights them when Stretch is on for the slice
+    # name labels of the knobs under the waveform (Stretch has its button there instead)
+    for vn, label, x, w, hid in (("SlicesL", "Slices", kx[1], 44, 0), ("SensL", "Sens", kx[1], 44, 1),
+                                 ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
+                                 ("SpeedL", "Speed", gx[1], 36, 0), ("GrainL", "Grain", gx[2], 36, 0),
+                                 ("SprayL", "Spray", gx[3], 44, 0)):
+        p.add("live.comment", [x, 760 + KNOB_Y, w, LABEL_H], text=label, ins=1, outs=0,
+              pres=[x, KNOB_Y, w, LABEL_H], varname=vn, textjustification=1, ignoreclick=1)
+        if hid:
+            p.boxes[-1]["box"]["hidden"] = 1
     # knob name labels (shown/hidden with their module)
     for vn, label, x, y, hid in (("DistL1", "Type", 618, 85, 0), ("DistL2", "Amount", 660, 85, 0),
                                  ("DistL3", "Bias", 618, 125, 0), ("DistL4", "Mix", 660, 125, 0),

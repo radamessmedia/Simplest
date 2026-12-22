@@ -219,8 +219,8 @@ function slicemode(v) { smode = clampi(Math.round(v), 0, 2); showSliceControls()
 
 // only the controls the current slicing mode uses are visible (they share one spot)
 function showSliceControls() {
-	var vis = { "Slices": smode === 0, "Division": smode === 1, "SampleBPM": smode === 1, "BPMLink": smode === 1,
-	            "Sensitivity": smode === 2 };
+	var vis = { "Slices": smode === 0, "SlicesL": smode === 0, "Division": smode === 1, "SampleBPM": smode === 1,
+	            "BPMLink": smode === 1, "Sensitivity": smode === 2, "SensL": smode === 2 };
 	for (var k in vis) outlet(7, "script", vis[k] ? "show" : "hide", k);
 }
 function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) userRebuild(); }
