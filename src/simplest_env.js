@@ -3,7 +3,7 @@
 //   AMP / FILTER / PITCH buttons (below the plot)   choose which envelope you edit
 //   drag the peak point              Attack (left/right)
 //   drag the sustain point           Decay (left/right) and Sustain (up/down)
-//   drag the end point               Release (left/right)
+//   drag the release part            Release (left/right); it has no dot of its own
 //   drag the sustain point or line   Sustain (up/down)
 //   hover                            the part a click would edit lights up
 //   Alt + drag a segment             bend it (up = bulge up, down = bulge down); the segment lights up
@@ -212,6 +212,8 @@ function paint() {
 	// handles: drawn fully inside the plot even when their point sits on an edge or in a corner
 	var dots = handles(p);
 	for (var i = 0; i < dots.length; i++) {
+		if (dots[i][0] === "r") continue;                             // no dot at the end of the release:
+		                                                              // drag anywhere in the release part instead
 		var dxc = Math.max(r[0] + 4, Math.min(r[0] + r[2] - 4, dots[i][1]));
 		var dyc = Math.max(r[1] + 4, Math.min(r[1] + r[3] - 4, dots[i][2]));
 		var rad = dots[i][0] === hk ? 4.5 : 3;                        // the handle you are on is bigger

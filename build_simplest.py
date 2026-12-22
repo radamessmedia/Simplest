@@ -295,7 +295,7 @@ INFO = {
     "Voices": "Poly plays up to 8 slices at once. Mono lets only one sound at a time.",
     "Volume": "Output volume.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
-    "S Algo": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed.",
+    "S Algo": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
@@ -337,7 +337,8 @@ JSUI_INFO = {
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
                "Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
-            "below): Attack, Decay (up/down also sets Sustain), Sustain, Release (up to 30 s), for the selected slice. "
+            "below): Attack, Decay (up/down also sets Sustain), Sustain; drag the last part left/right for Release "
+            "(times up to 30 s), for the selected slice. "
             "The part a click would edit lights up under the mouse. Alt + drag a segment: bend "
             "its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the "
             "filter or pitch amount. Padlock (bottom left): locks the open envelope only."),
@@ -586,13 +587,16 @@ def build_device():
         ("fmfine", dial(660, 137, "S FM Fine", "Fine", mn=-100, mx=100, unit=9, units="%.0f ct", dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
-          "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix"}
+          "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",
+          "stretch": "GStretch", "speed": "GSpeed", "grain": "GGrain", "spray": "GSpray"}
     for name, oid in per:                       # Dist/FM knobs: named for show/hide; FM starts hidden
         if name in VN:
             box = [bb["box"] for bb in p.boxes if bb["box"]["id"] == oid][0]
             box["varname"] = VN[name]
             if name.startswith("fm"):
                 box["hidden"] = 1
+            if box["varname"].startswith("G"):      # Grain knobs start greyed out (Stretch is off by default);
+                box["active"] = 0                   # the brain lights them when Stretch is on for the slice
     # knob name labels (shown/hidden with their module)
     for vn, label, x, y, hid in (("DistL1", "Type", 618, 85, 0), ("DistL2", "Amount", 660, 85, 0),
                                  ("DistL3", "Bias", 618, 125, 0), ("DistL4", "Mix", 660, 125, 0),

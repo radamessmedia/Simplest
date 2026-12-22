@@ -942,7 +942,7 @@
      ],
      "filename": "simplest_env.js",
      "parameter_enable": 0,
-     "annotation": "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay (up/down also sets Sustain), Sustain, Release (up to 30 s), for the selected slice. The part a click would edit lights up under the mouse. Alt + drag a segment: bend its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the filter or pitch amount. Padlock (bottom left): locks the open envelope only.",
+     "annotation": "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay (up/down also sets Sustain), Sustain; drag the last part left/right for Release (times up to 30 s), for the selected slice. The part a click would edit lights up under the mouse. Alt + drag a segment: bend its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the filter or pitch amount. Padlock (bottom left): locks the open envelope only.",
      "annotation_name": "Envelope",
      "border": 0
     }
@@ -2513,7 +2513,7 @@
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed.",
+     "annotation": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
      "annotation_name": "Slice Stretch",
      "mode": 1,
      "texton": "Stretch",
@@ -2550,7 +2550,7 @@
       35.0
      ],
      "parameter_enable": 1,
-     "varname": "S Stretch",
+     "varname": "GStretch",
      "saved_attribute_attributes": {
       "valueof": {
        "parameter_longname": "S Stretch",
@@ -2579,7 +2579,8 @@
       0.96,
       1.0
      ],
-     "showname": 0
+     "showname": 0,
+     "active": 0
     }
    },
    {
@@ -2606,7 +2607,7 @@
       48.0
      ],
      "parameter_enable": 1,
-     "varname": "S Speed",
+     "varname": "GSpeed",
      "saved_attribute_attributes": {
       "valueof": {
        "parameter_longname": "S Speed",
@@ -2632,7 +2633,8 @@
       0.65,
       0.96,
       1.0
-     ]
+     ],
+     "active": 0
     }
    },
    {
@@ -2659,7 +2661,7 @@
       48.0
      ],
      "parameter_enable": 1,
-     "varname": "S Grain",
+     "varname": "GGrain",
      "saved_attribute_attributes": {
       "valueof": {
        "parameter_longname": "S Grain",
@@ -2686,7 +2688,8 @@
       0.65,
       0.96,
       1.0
-     ]
+     ],
+     "active": 0
     }
    },
    {
@@ -2713,7 +2716,7 @@
       48.0
      ],
      "parameter_enable": 1,
-     "varname": "S Spray",
+     "varname": "GSpray",
      "saved_attribute_attributes": {
       "valueof": {
        "parameter_longname": "S Spray",
@@ -2740,7 +2743,8 @@
       0.65,
       0.96,
       1.0
-     ]
+     ],
+     "active": 0
     }
    },
    {

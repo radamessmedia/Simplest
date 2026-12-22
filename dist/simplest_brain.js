@@ -59,6 +59,7 @@ var GLOB = { root: 36, mono: 1, vel: 100 };   // mono on by default; vel = veloc
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var envTarget = 0;    // envelope display: 0 = amp, 1 = filter, 2 = pitch
 var envShown = -1;    // which amount knob is currently visible (-1 = not set yet)
+var grainShown = -1;  // whether the Grain knobs are currently lit (-1 = not set yet)
 var ENVPRE = ["", "f", "p"];                        // parameter name prefix per envelope
 var ENVLOCK = ["envamp", "envflt", "envpitch"];     // lock group per envelope
 
@@ -121,6 +122,7 @@ function init(sampleName, slicesName, paramsName) {
 	ready = true;
 	writeAllParams();
 	envShown = -1;
+	grainShown = -1;
 	sendEnv();
 	showSliceControls();
 	showFx();
@@ -464,6 +466,7 @@ function pushUI() {
 	sendIcons();
 	sendEnv();
 	sendFM();
+	sendGrainActive();
 }
 
 // p <name> <value>: per-slice control changed
@@ -481,6 +484,7 @@ function p(name, v) {
 	if (prmBuf) prmBuf.poke(1, sel * NP + i, v);
 	if (i === NOTE) sendMap();
 	if (name === "mode") outlet(6, "modestate", v);
+	if (name === "algo") sendGrainActive();
 	if (CURVE.indexOf(name) >= 0) sendCurve();
 	if (name === "ftype" || name === "cutoff" || name === "res") sendFilter();
 	if (FMNAMES.indexOf(name) >= 0) sendFM();
@@ -493,6 +497,16 @@ function p(name, v) {
 function pset(name, v) {
 	p(name, v);
 	outlet(0, name, v);
+}
+
+// The Grain knobs (Stretch, Speed, Grain, Spray) only do something while Stretch is on for the selected
+// slice: grey them out (and make them ignore the mouse) when it is off.
+function sendGrainActive() {
+	var on = P[sel * NP + 2] > 0.5 ? 1 : 0;
+	if (on === grainShown) return;
+	grainShown = on;
+	var knobs = ["GStretch", "GSpeed", "GGrain", "GSpray"];
+	for (var i = 0; i < knobs.length; i++) outlet(7, "script", "send", knobs[i], "active", on);
 }
 
 function sendFilter() {
