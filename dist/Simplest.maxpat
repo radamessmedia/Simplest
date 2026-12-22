@@ -1376,10 +1376,10 @@
      "numinlets": 1,
      "numoutlets": 3,
      "patching_rect": [
-      1002.0,
-      1111.0,
-      50.0,
-      48.0
+      1000.0,
+      1102.0,
+      46.0,
+      67.0
      ],
      "outlettype": [
       "",
@@ -1388,10 +1388,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      2.0,
-      111.0,
-      50.0,
-      48.0
+      0.0,
+      102.0,
+      46.0,
+      67.0
      ],
      "parameter_enable": 1,
      "varname": "Slice By",
@@ -1436,20 +1436,20 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1402.0,
-      411.0,
-      50.0,
-      48.0
+      1400.0,
+      402.0,
+      46.0,
+      67.0
      ],
      "outlettype": [
       ""
      ],
      "presentation": 1,
      "presentation_rect": [
-      2.0,
-      111.0,
-      50.0,
-      48.0
+      0.0,
+      102.0,
+      46.0,
+      67.0
      ],
      "filename": "simplest_seg.js",
      "parameter_enable": 0,
@@ -1469,9 +1469,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1056.0,
+      1046.0,
       1111.0,
-      44.0,
+      43.0,
       48.0
      ],
      "outlettype": [
@@ -1480,9 +1480,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      56.0,
+      46.0,
       111.0,
-      44.0,
+      43.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1525,9 +1525,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1056.0,
+      1046.0,
       1111.0,
-      44.0,
+      43.0,
       48.0
      ],
      "outlettype": [
@@ -1536,9 +1536,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      56.0,
+      46.0,
       111.0,
-      44.0,
+      43.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1582,9 +1582,9 @@
      "numinlets": 1,
      "numoutlets": 3,
      "patching_rect": [
-      1052.0,
+      1046.0,
       1117.0,
-      52.0,
+      43.0,
       15.0
      ],
      "outlettype": [
@@ -1594,9 +1594,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      52.0,
+      46.0,
       117.0,
-      52.0,
+      43.0,
       15.0
      ],
      "parameter_enable": 1,
@@ -1635,9 +1635,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1052.0,
+      1046.0,
       1137.0,
-      37.0,
+      31.0,
       15.0
      ],
      "outlettype": [
@@ -1646,9 +1646,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      52.0,
+      46.0,
       137.0,
-      37.0,
+      31.0,
       15.0
      ],
      "parameter_enable": 1,
@@ -1687,9 +1687,9 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1490.0,
+      1477.0,
       437.0,
-      14.0,
+      12.0,
       15.0
      ],
      "outlettype": [
@@ -1697,9 +1697,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      90.0,
+      77.0,
       137.0,
-      14.0,
+      12.0,
       15.0
      ],
      "filename": "simplest_icon.js",
@@ -1720,9 +1720,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1104.0,
+      1089.3,
       1111.0,
-      35.0,
+      43.0,
       48.0
      ],
      "outlettype": [
@@ -1731,9 +1731,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      104.0,
+      89.3,
       111.0,
-      35.0,
+      43.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1776,9 +1776,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1139.0,
+      1132.7,
       1111.0,
-      35.0,
+      43.0,
       48.0
      ],
      "outlettype": [
@@ -1787,9 +1787,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      139.0,
+      132.7,
       111.0,
-      35.0,
+      43.0,
       48.0
      ],
      "parameter_enable": 1,

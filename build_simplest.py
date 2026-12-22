@@ -503,24 +503,29 @@ def build_device():
 
     # ---- under the waveform: slicing setup (saved with the set)
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
-    sx = spread([50, 52, 35, 35], x0=2, width=172)  # Slice By | knob area | Root | Velocity
+    # Slice By selector: snapped into the left corner, full height of the strip. The rest of the strip is
+    # three equal knob slots (mode knob area | Root | Velocity), so the knobs are centred and evenly spaced.
+    SEG_W = 46
+    KW = (176 - SEG_W) / 3.0                        # width of one knob slot
+    sx = [0] + [round(SEG_W + k * KW, 1) for k in range(3)]
+    KD = int(KW)                                    # knob width (43)
     # Slice By: a hidden live.tab stores the value (saved with the set); a gapless jsui selector shows it
-    smode = tab([sx[0], KNOB_Y, 50, 48], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    smode = tab([0, ROW_Y, SEG_W, 169 - ROW_Y], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
     p.boxes[-1]["box"]["hidden"] = 1
-    seg = jsui("simplest_seg.js", [sx[0], KNOB_Y, 50, 48], "seg", ["Region", "Beat", "Transient"])
+    seg = jsui("simplest_seg.js", [0, ROW_Y, SEG_W, 169 - ROW_Y], "seg", ["Region", "Beat", "Transient"])
     c(seg, 0, smode, 0); c(smode, 0, seg, 0)
-    nsl = dial(sx[1] + 4, KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(sx[1] + 4, KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
-    div = menu([sx[1], KNOB_Y + 6, 52, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
-    bpm = numbox([sx[1], KNOB_Y + 26, 37, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
+    nsl = dial(sx[1], KNOB_Y, "Slices", "Slices", dw=KD, ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(sx[1], KNOB_Y, "Sensitivity", "Sens", dw=KD, mn=0, mx=100, unit=5, initial=50.0)
+    div = menu([sx[1], KNOB_Y + 6, KD, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
+    bpm = numbox([sx[1], KNOB_Y + 26, KD - 12, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
-    link = jsui("simplest_icon.js", [sx[1] + 38, KNOB_Y + 26, 14, 15], "link", ["link"])   # BPM link (on by default)
+    link = jsui("simplest_icon.js", [sx[1] + KD - 12, KNOB_Y + 26, 12, 15], "link", ["link"])   # BPM link (on by default)
     p.boxes[-1]["box"]["varname"] = "BPMLink"
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
             b["box"]["hidden"] = 1
-    root = dial(sx[2], KNOB_Y, "Root", "Root", dw=35, ptype=1, mn=0, mx=127, unit=8, initial=36)
-    vel = dial(sx[3], KNOB_Y, "Velocity", "Vel", dw=35, mn=0, mx=100, unit=5, initial=100.0)
+    root = dial(sx[2], KNOB_Y, "Root", "Root", dw=KD, ptype=1, mn=0, mx=127, unit=8, initial=36)
+    vel = dial(sx[3], KNOB_Y, "Velocity", "Vel", dw=KD, mn=0, mx=100, unit=5, initial=100.0)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)

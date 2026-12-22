@@ -30,13 +30,14 @@ function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1], n = labels.length, rh = h / n;
 	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(9);
+	mgraphics.set_font_size(8.5);
 	for (var k = 0; k < n; k++) {
 		rgba(k === value ? C_ON : C_OFF);
 		mgraphics.rectangle(0, k * rh, w, rh);
 		mgraphics.fill();
 		rgba(k === value ? C_TXT_ON : C_TXT);
-		mgraphics.move_to(6, k * rh + rh / 2 + 3.5);
+		// label centred in its button, on whole pixels
+		mgraphics.move_to(Math.round((w - mgraphics.text_measure(labels[k])[0]) / 2), Math.round(k * rh + (rh + 8.5 * 0.7) / 2));
 		mgraphics.show_text(labels[k]);
 	}
 	rgba(C_LINE);                                  // hairline between options
