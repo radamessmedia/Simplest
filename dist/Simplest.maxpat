@@ -1018,8 +1018,8 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1588.0,
-      457.0,
+      1677.0,
+      429.0,
       12.0,
       12.0
      ],
@@ -1028,8 +1028,8 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      188.0,
-      157.0,
+      277.0,
+      129.0,
       12.0,
       12.0
      ],
@@ -2536,7 +2536,7 @@
       1190.0,
       1124.0,
       44.0,
-      33.0
+      35.0
      ],
      "outlettype": [
       "",
@@ -2547,7 +2547,7 @@
       190.0,
       124.0,
       44.0,
-      33.0
+      35.0
      ],
      "parameter_enable": 1,
      "varname": "S Stretch",
@@ -2589,9 +2589,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1237.0,
+      1241.0,
       1111.0,
-      44.0,
+      36.0,
       48.0
      ],
      "outlettype": [
@@ -2600,9 +2600,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      237.0,
+      241.0,
       111.0,
-      44.0,
+      36.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -2642,9 +2642,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1285.0,
+      1289.0,
       1111.0,
-      44.0,
+      36.0,
       48.0
      ],
      "outlettype": [
@@ -2653,9 +2653,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      285.0,
+      289.0,
       111.0,
-      44.0,
+      36.0,
       48.0
      ],
      "parameter_enable": 1,

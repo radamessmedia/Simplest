@@ -261,6 +261,9 @@ COLW = (378 - SEG_W) / 7.0       # the rest of the strip: 7 equal knob columns (
 GRAIN_X = int(round(SEG_W + 3 * COLW))   # where the Grain module starts (188)
 
 
+GLOCK_X = int(round(SEG_W + 5 * COLW - 6))    # 12 px grain padlock, centred on the line between columns 4 and 5
+
+
 def col(i, w=44):
     """x of a w-wide control centred in knob column i (0-6) under the waveform."""
     return int(round(SEG_W + (i + 0.5) * COLW - w / 2.0))
@@ -482,7 +485,7 @@ def build_device():
     icons = []
     # Slice header row: padlock, three play modes, slice number (spread evenly)
     hx = spread([13, 18, 18, 18, 50])
-    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [GRAIN_X, 169 - 12, 12, 12])):     # grain padlock: bottom-left corner
+    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [GLOCK_X, KNOB_Y + 18, 12, 12])):  # grain padlock: dead centre between Speed and Grain
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
     for m in (0, 1, 2):
         icons.append(jsui("simplest_icon.js", [hx[1 + m], 7, 18, 15], "mode%d" % m, ["mode", m]))
@@ -552,7 +555,8 @@ def build_device():
     slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
     r2 = spread([36, 58, 36])          # Gate / Choke / Note
-    gx = [col(3), col(4), col(5), col(6)]           # Grain knobs: same spacing as the slicing knobs
+    gx = [col(3), col(4, 36), col(5, 36), col(6)]   # Grain knobs: same spacing as the slicing knobs. The two
+    # middle ones (Speed, Grain) have narrower boxes (same centres) so the padlock between them overlaps nothing.
     dx = spread([44, 44, 44])          # Pitch / Gain / Pan knobs
     per = [
         # SLICE panel (mode icons at 386-450)
@@ -565,10 +569,10 @@ def build_device():
         ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         ("algo", text([gx[0], KNOB_Y, 44, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
-        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=33, mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=35, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
-        ("speed", dial(gx[1], KNOB_Y, "S Speed", sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
-        ("grain", dial(gx[2], KNOB_Y, "S Grain", sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
+        ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=36, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
+        ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=36, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
         ("spray", dial(gx[3], KNOB_Y, "S Spray", sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
