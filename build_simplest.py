@@ -247,13 +247,15 @@ def fill(color):
 DEVICE_W = 980.0
 #
 # Layout: modules tile the device edge to edge (no gaps, no lines):
-#   waveform 0-378 x 0-98, SLICING 0-176 / GRAIN 176-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
+#   waveform 0-378 x 0-102, SLICING 0-202 / GRAIN 202-378 below it | SLICE 378-530 | FILTER 530-702 (top) /
 #   DIST 530-702 (bottom) | ENV 702-922 | OUT 922-980
 #
 WAVE = [0, 0, 378, 102]          # bottom edge = bottom of the envelope buttons
 ROW_Y = 102                      # top of the bottom strip (slicing / grain / env knobs)
 KNOB_Y = ROW_Y + (169 - ROW_Y - 48) // 2     # every bottom-row knob: same height, centred in the strip
 SLICE_X, SLICE_W = 384, 140     # Slice module content area (6 px margin each side)
+GRAIN_X = 202                    # where the Grain module starts (the slicing strip is everything left of it)
+SEG_OVER = 2                     # the Slice By selector reaches this far past the device's bottom edge (no gap)
 
 
 def spread(widths, x0=SLICE_X, width=SLICE_W):
@@ -383,7 +385,7 @@ def build_device():
 
     def jsui(fname, pres, key, args=None):
         name, txt = JSUI_INFO[key]
-        attrs = {"filename": fname, "parameter_enable": 0, "annotation": txt, "annotation_name": name}
+        attrs = {"filename": fname, "parameter_enable": 0, "annotation": txt, "annotation_name": name, "border": 0}
         if args:
             attrs["jsarguments"] = args
         return p.add("jsui", [pres[0] + 1400, pres[1] + 300, pres[2], pres[3]], ins=1, outs=1, otypes=[""],
@@ -396,8 +398,8 @@ def build_device():
     # ---- panels (background, drawn first). Titles leave room for the lock icon at top left.
     # Background tiles: they never overlap each other (so layer order can't hide anything) and they all sit
     # on the background layer (so every control is drawn on top). The displays draw their own backgrounds.
-    for rect, color in (([0, ROW_Y, 176, 169 - ROW_Y], PANEL_BG),     # SLICING (under the waveform)
-                        ([176, ROW_Y, 202, 169 - ROW_Y], GRAIN_BG),   # GRAIN: darker shade
+    for rect, color in (([0, ROW_Y, GRAIN_X, 169 - ROW_Y], PANEL_BG),     # SLICING (under the waveform)
+                        ([GRAIN_X, ROW_Y, 378 - GRAIN_X, 169 - ROW_Y], GRAIN_BG),   # GRAIN: darker shade
                         ([378, 0, 152, 169], PANEL_BG),          # SLICE
                         ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),   # ENV knob row (the env display covers 0-102)
                         ([616, 84, 86, 85], GRAIN_BG),           # Dist/FM knobs: darker shade
@@ -471,7 +473,7 @@ def build_device():
     icons = []
     # Slice header row: padlock, three play modes, slice number (spread evenly)
     hx = spread([13, 18, 18, 18, 50])
-    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [181, 169 - 17, 13, 13])):
+    for grp, pres in (("play", [hx[0], 8, 13, 13]), ("grain", [GRAIN_X, 169 - 12, 12, 12])):     # grain padlock: bottom-left corner
         icons.append(jsui("simplest_icon.js", pres, "lock", ["lock", grp]))
     for m in (0, 1, 2):
         icons.append(jsui("simplest_icon.js", [hx[1 + m], 7, 18, 15], "mode%d" % m, ["mode", m]))
@@ -506,16 +508,17 @@ def build_device():
     # Slice By selector: snapped into the left corner, full height of the strip. The rest of the strip is
     # three equal knob slots (mode knob area | Root | Velocity), so the knobs are centred and evenly spaced.
     SEG_W = 46
-    KW = (176 - SEG_W) / 3.0                        # width of one knob slot
+    KW = (GRAIN_X - SEG_W) / 3.0                    # width of one knob slot
     sx = [0] + [round(SEG_W + k * KW, 1) for k in range(3)]
-    KD = int(KW)                                    # knob width (43)
+    KD = int(KW)                                    # slot width in whole pixels (menu / BPM box)
+    kx = [0] + [round(x + (KW - 44) / 2, 1) for x in sx[1:]]     # 44 px knobs centred in their slots
     # Slice By: a hidden live.tab stores the value (saved with the set); a gapless jsui selector shows it
-    smode = tab([0, ROW_Y, SEG_W, 169 - ROW_Y], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    smode = tab([0, ROW_Y, SEG_W, 169 - ROW_Y + SEG_OVER], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
     p.boxes[-1]["box"]["hidden"] = 1
-    seg = jsui("simplest_seg.js", [0, ROW_Y, SEG_W, 169 - ROW_Y], "seg", ["Region", "Beat", "Transient"])
+    seg = jsui("simplest_seg.js", [0, ROW_Y, SEG_W, 169 - ROW_Y + SEG_OVER], "seg", ["Region", "Beat", "Transient", SEG_OVER])
     c(seg, 0, smode, 0); c(smode, 0, seg, 0)
-    nsl = dial(sx[1], KNOB_Y, "Slices", "Slices", dw=KD, ptype=1, mn=1, mx=128, unit=0, initial=16)
-    sens = dial(sx[1], KNOB_Y, "Sensitivity", "Sens", dw=KD, mn=0, mx=100, unit=5, initial=50.0)
+    nsl = dial(kx[1], KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
+    sens = dial(kx[1], KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
     div = menu([sx[1], KNOB_Y + 6, KD, 15], "Division", "Division", ["1 Bar", "1/2", "1/4", "1/8", "1/16", "1/32"], initial=4)
     bpm = numbox([sx[1], KNOB_Y + 26, KD - 12, 15], "Sample BPM", "BPM", mn=0, mx=300, unit=9, units="%.1f", initial=0.0)
     p.boxes[-1]["box"]["varname"] = "SampleBPM"     # no spaces: the brain shows/hides it by name
@@ -524,8 +527,8 @@ def build_device():
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
             b["box"]["hidden"] = 1
-    root = dial(sx[2], KNOB_Y, "Root", "Root", dw=KD, ptype=1, mn=0, mx=127, unit=8, initial=36)
-    vel = dial(sx[3], KNOB_Y, "Velocity", "Vel", dw=KD, mn=0, mx=100, unit=5, initial=100.0)
+    root = dial(kx[2], KNOB_Y, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
+    vel = dial(kx[3], KNOB_Y, "Velocity", "Vel", mn=0, mx=100, unit=5, initial=100.0)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
@@ -542,7 +545,7 @@ def build_device():
     slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
                       units="Slice %d", invisible=H)
     r2 = spread([36, 58, 36])          # Gate / Choke / Note
-    gx = spread([42] * 4, x0=198, width=174)        # Grain knobs (left margin holds the padlock)
+    gx = spread([42] * 4, x0=GRAIN_X + 4, width=168)   # Grain knobs fill the module; the padlock sits under the first
     dx = spread([44, 44, 44])          # Pitch / Gain / Pan knobs
     per = [
         # SLICE panel (mode icons at 386-450)
@@ -555,7 +558,7 @@ def build_device():
         ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         ("algo", text([gx[0], KNOB_Y, 42, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
-        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=42, dh=35, mn=0.25, mx=4, unit=9, units="%.2fx",
+        ("stretch", dial(gx[0], KNOB_Y + 13, "S Stretch", "Stretch", extra={"showname": 0}, dw=42, dh=33, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
         ("speed", dial(gx[1], KNOB_Y, "S Speed", dw=42, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
         ("grain", dial(gx[2], KNOB_Y, "S Grain", dw=42, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),

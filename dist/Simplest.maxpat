@@ -48,7 +48,7 @@
      "patching_rect": [
       0.0,
       102.0,
-      176.0,
+      202.0,
       67.0
      ],
      "outlettype": [],
@@ -56,7 +56,7 @@
      "presentation_rect": [
       0.0,
       102.0,
-      176.0,
+      202.0,
       67.0
      ],
      "background": 1,
@@ -103,17 +103,17 @@
      "numinlets": 1,
      "numoutlets": 0,
      "patching_rect": [
-      176.0,
-      102.0,
       202.0,
+      102.0,
+      176.0,
       67.0
      ],
      "outlettype": [],
      "presentation": 1,
      "presentation_rect": [
-      176.0,
-      102.0,
       202.0,
+      102.0,
+      176.0,
       67.0
      ],
      "background": 1,
@@ -818,6 +818,7 @@
      "parameter_enable": 0,
      "annotation": "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points.",
      "annotation_name": "Waveform",
+     "border": 0,
      "varname": "wave"
     }
    },
@@ -884,6 +885,7 @@
      "parameter_enable": 0,
      "annotation": "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the module. DIST button (top left): switch this spot to FM (Distortion keeps running).",
      "annotation_name": "Distortion",
+     "border": 0,
      "varname": "DistView"
     }
    },
@@ -912,7 +914,8 @@
      "filename": "simplest_filter.js",
      "parameter_enable": 0,
      "annotation": "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff (DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. Padlock (bottom left): lock the filter.",
-     "annotation_name": "Filter"
+     "annotation_name": "Filter",
+     "border": 0
     }
    },
    {
@@ -940,7 +943,8 @@
      "filename": "simplest_env.js",
      "parameter_enable": 0,
      "annotation": "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs below): Attack, Decay (up/down also sets Sustain), Sustain, Release (up to 30 s), for the selected slice. The part a click would edit lights up under the mouse. Alt + drag a segment: bend its curve (it lights up while Alt is held); Alt + double-click: straighten it. The Amt knob shows the filter or pitch amount. Padlock (bottom left): locks the open envelope only.",
-     "annotation_name": "Envelope"
+     "annotation_name": "Envelope",
+     "border": 0
     }
    },
    {
@@ -969,6 +973,7 @@
      "parameter_enable": 0,
      "annotation": "The selected slice's FM modulator: it wobbles the playback pitch at audio rate. Drag up/down: Amount. Padlock (bottom left): lock the FM module. FM button (top left): switch this spot back to Distortion.",
      "annotation_name": "FM",
+     "border": 0,
      "varname": "FMView",
      "hidden": 1
     }
@@ -999,6 +1004,7 @@
      "parameter_enable": 0,
      "annotation": "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. The Slice lock covers play mode, Gate and Repitch/Stretch.",
      "annotation_name": "Lock",
+     "border": 0,
      "jsarguments": [
       "lock",
       "play"
@@ -1012,25 +1018,26 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1581.0,
-      452.0,
-      13.0,
-      13.0
+      1602.0,
+      457.0,
+      12.0,
+      12.0
      ],
      "outlettype": [
       ""
      ],
      "presentation": 1,
      "presentation_rect": [
-      181.0,
-      152.0,
-      13.0,
-      13.0
+      202.0,
+      157.0,
+      12.0,
+      12.0
      ],
      "filename": "simplest_icon.js",
      "parameter_enable": 0,
      "annotation": "Locked parts are skipped by Copy, Paste, Copy to all and Randomize all. The Slice lock covers play mode, Gate and Repitch/Stretch.",
      "annotation_name": "Lock",
+     "border": 0,
      "jsarguments": [
       "lock",
       "grain"
@@ -1063,6 +1070,7 @@
      "parameter_enable": 0,
      "annotation": "Plays the slice to its end.",
      "annotation_name": "One Shot",
+     "border": 0,
      "jsarguments": [
       "mode",
       0
@@ -1095,6 +1103,7 @@
      "parameter_enable": 0,
      "annotation": "Loops the slice while the key is held.",
      "annotation_name": "Loop",
+     "border": 0,
      "jsarguments": [
       "mode",
       1
@@ -1127,6 +1136,7 @@
      "parameter_enable": 0,
      "annotation": "Plays from the slice start on to the end of the sample.",
      "annotation_name": "Thru",
+     "border": 0,
      "jsarguments": [
       "mode",
       2
@@ -1379,7 +1389,7 @@
       1000.0,
       1102.0,
       46.0,
-      67.0
+      69.0
      ],
      "outlettype": [
       "",
@@ -1391,7 +1401,7 @@
       0.0,
       102.0,
       46.0,
-      67.0
+      69.0
      ],
      "parameter_enable": 1,
      "varname": "Slice By",
@@ -1439,7 +1449,7 @@
       1400.0,
       402.0,
       46.0,
-      67.0
+      69.0
      ],
      "outlettype": [
       ""
@@ -1449,16 +1459,18 @@
       0.0,
       102.0,
       46.0,
-      67.0
+      69.0
      ],
      "filename": "simplest_seg.js",
      "parameter_enable": 0,
      "annotation": "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits.",
      "annotation_name": "Slice By",
+     "border": 0,
      "jsarguments": [
       "Region",
       "Beat",
-      "Transient"
+      "Transient",
+      2
      ]
     }
    },
@@ -1469,9 +1481,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1046.0,
+      1050.0,
       1111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "outlettype": [
@@ -1480,9 +1492,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      46.0,
+      50.0,
       111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1525,9 +1537,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1046.0,
+      1050.0,
       1111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "outlettype": [
@@ -1536,9 +1548,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      46.0,
+      50.0,
       111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1584,7 +1596,7 @@
      "patching_rect": [
       1046.0,
       1117.0,
-      43.0,
+      52.0,
       15.0
      ],
      "outlettype": [
@@ -1596,7 +1608,7 @@
      "presentation_rect": [
       46.0,
       117.0,
-      43.0,
+      52.0,
       15.0
      ],
      "parameter_enable": 1,
@@ -1637,7 +1649,7 @@
      "patching_rect": [
       1046.0,
       1137.0,
-      31.0,
+      40.0,
       15.0
      ],
      "outlettype": [
@@ -1648,7 +1660,7 @@
      "presentation_rect": [
       46.0,
       137.0,
-      31.0,
+      40.0,
       15.0
      ],
      "parameter_enable": 1,
@@ -1687,7 +1699,7 @@
      "numinlets": 1,
      "numoutlets": 1,
      "patching_rect": [
-      1477.0,
+      1486.0,
       437.0,
       12.0,
       15.0
@@ -1697,7 +1709,7 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      77.0,
+      86.0,
       137.0,
       12.0,
       15.0
@@ -1706,6 +1718,7 @@
      "parameter_enable": 0,
      "annotation": "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. Typing a BPM also turns the link off.",
      "annotation_name": "BPM link",
+     "border": 0,
      "jsarguments": [
       "link"
      ],
@@ -1720,9 +1733,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1089.3,
+      1102.0,
       1111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "outlettype": [
@@ -1731,9 +1744,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      89.3,
+      102.0,
       111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -1776,9 +1789,9 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1132.7,
+      1154.0,
       1111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "outlettype": [
@@ -1787,9 +1800,9 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      132.7,
+      154.0,
       111.0,
-      43.0,
+      44.0,
       48.0
      ],
      "parameter_enable": 1,
@@ -2466,7 +2479,7 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1198.0,
+      1206.0,
       1111.0,
       42.0,
       13.0
@@ -2478,7 +2491,7 @@
      "text": "Stretch",
      "presentation": 1,
      "presentation_rect": [
-      198.0,
+      206.0,
       111.0,
       42.0,
       13.0
@@ -2520,10 +2533,10 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1198.0,
+      1206.0,
       1124.0,
       42.0,
-      35.0
+      33.0
      ],
      "outlettype": [
       "",
@@ -2531,10 +2544,10 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      198.0,
+      206.0,
       124.0,
       42.0,
-      35.0
+      33.0
      ],
      "parameter_enable": 1,
      "varname": "S Stretch",
@@ -2576,7 +2589,7 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1242.0,
+      1248.0,
       1111.0,
       42.0,
       48.0
@@ -2587,7 +2600,7 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      242.0,
+      248.0,
       111.0,
       42.0,
       48.0
@@ -2629,7 +2642,7 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1286.0,
+      1290.0,
       1111.0,
       42.0,
       48.0
@@ -2640,7 +2653,7 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      286.0,
+      290.0,
       111.0,
       42.0,
       48.0
@@ -2683,7 +2696,7 @@
      "numinlets": 1,
      "numoutlets": 2,
      "patching_rect": [
-      1330.0,
+      1332.0,
       1111.0,
       42.0,
       48.0
@@ -2694,7 +2707,7 @@
      ],
      "presentation": 1,
      "presentation_rect": [
-      330.0,
+      332.0,
       111.0,
       42.0,
       48.0
@@ -5156,6 +5169,7 @@
      "parameter_enable": 0,
      "annotation": "Keeps Pitch out of Copy/Paste, Copy to all and Randomize all (on by default).",
      "annotation_name": "Lock Pitch",
+     "border": 0,
      "jsarguments": [
       "lock",
       "pitch"
@@ -5188,6 +5202,7 @@
      "parameter_enable": 0,
      "annotation": "Keeps Gain out of Copy/Paste, Copy to all and Randomize all (on by default).",
      "annotation_name": "Lock Gain",
+     "border": 0,
      "jsarguments": [
       "lock",
       "gain"
@@ -5220,6 +5235,7 @@
      "parameter_enable": 0,
      "annotation": "Keeps Pan out of Copy/Paste, Copy to all and Randomize all (on by default).",
      "annotation_name": "Lock Pan",
+     "border": 0,
      "jsarguments": [
       "lock",
       "pan"

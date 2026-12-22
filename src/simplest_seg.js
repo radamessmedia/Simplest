@@ -1,5 +1,7 @@
 // Simplest segmented selector: a stack of options with no gaps (used for Slice By).
-// jsarguments: the option labels. It drives a hidden live.tab, which stores the value with the Live set:
+// jsarguments: the option labels, then optionally a number: how many pixels of the box hang past the
+// device's bottom edge (the last option is simply drawn that much taller, so no gap can show under it).
+// It drives a hidden live.tab, which stores the value with the Live set:
 //   click      -> outputs the option number (to the live.tab, which passes it on)
 //   number in  -> shows that option (from the live.tab, e.g. when a set loads)
 
@@ -10,8 +12,10 @@ mgraphics.autofill = 0;
 inlets = 1;
 outlets = 1;
 
-var labels = [];
-for (var i = 1; i < jsarguments.length; i++) labels.push(String(jsarguments[i]));
+var labels = [], OVER = 0;
+for (var i = 1; i < jsarguments.length; i++) {
+	if (typeof jsarguments[i] === "number") OVER = jsarguments[i]; else labels.push(String(jsarguments[i]));
+}
 if (!labels.length) labels = ["A", "B", "C"];
 var value = 0;
 
@@ -28,12 +32,12 @@ function msg_float(v) { msg_int(Math.round(v)); }
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 function paint() {
-	var w = mgraphics.size[0], h = mgraphics.size[1], n = labels.length, rh = h / n;
+	var w = mgraphics.size[0], h = mgraphics.size[1] - OVER, n = labels.length, rh = h / n;
 	mgraphics.select_font_face("Arial");
 	mgraphics.set_font_size(8.5);
 	for (var k = 0; k < n; k++) {
 		rgba(k === value ? C_ON : C_OFF);
-		mgraphics.rectangle(0, k * rh, w, rh);
+		mgraphics.rectangle(0, k * rh, w, k === n - 1 ? rh + OVER : rh);
 		mgraphics.fill();
 		rgba(k === value ? C_TXT_ON : C_TXT);
 		// label centred in its button, on whole pixels
@@ -45,7 +49,7 @@ function paint() {
 }
 
 function onclick(x, y) {
-	var h = mgraphics.size[1];
+	var h = mgraphics.size[1] - OVER;
 	var k = Math.max(0, Math.min(labels.length - 1, Math.floor(y / (h / labels.length))));
 	value = k;
 	mgraphics.redraw();
