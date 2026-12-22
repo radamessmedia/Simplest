@@ -323,7 +323,7 @@ INFO = {
     "S Dist Bias": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
     "S Dist Mix": "Dry/wet balance of the distortion.",
     "S Filter Type": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
-    "S Filter Keytrack": "How much the cutoff follows the slice's Pitch. 100% = it moves by the same interval, so a repitched slice keeps its tone colour.",
+    "S Filter Keytrack": "How much the cutoff follows the slice's Pitch. +100% = it moves by the same interval, so a repitched slice keeps its tone colour. Negative = it moves the opposite way.",
     "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
     "S Filter Res": "Filter resonance.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
@@ -348,7 +348,8 @@ JSUI_INFO = {
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
     "filter": ("Filter", "Type button (top left): next type (DJ, LP, HP, BP, Comb, Formant, Off). Drag left/right: Cutoff "
                "(DJ: left = low-pass, centre = off, right = high-pass; Formant: vowel). Drag up/down: Resonance. "
-               "The knobs on the right do the same, plus Keytrack. Padlock (bottom left): lock the filter."),
+               "The knobs on the right do the same, plus Keytrack. While a note plays, a green outline shows where "
+               "its filter is right now (envelope and keytrack included). Padlock (bottom left): lock the filter."),
     "env": ("Envelope", "AMP / FILTER / PITCH button: choose the envelope. Drag the points (or use the knobs "
             "below): Attack, Decay (up/down also sets Sustain), Sustain; drag the last part left/right for Release "
             "(times up to 30 s), for the selected slice. "
@@ -468,7 +469,7 @@ def build_device():
     bsmp = p.obj("buffer~ ---sample", 700, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---slices 10 2", 860, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---params 400 1", 1040, 130, ins=1, outs=2, otypes=["float", "bang"])
-    p.obj("buffer~ ---play 2 2", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
+    p.obj("buffer~ ---play 2 3", 1220, 130, ins=1, outs=2, otypes=["float", "bang"])
     p.obj("buffer~ ---choke 2 1", 1380, 130, ins=1, outs=2, otypes=["float", "bang"])
     m_loaded = p.msg("loaded", 700, 165)
     c(drop, 0, prep, 0); c(prep, 0, bsmp, 0); c(bsmp, 1, m_loaded, 0)
@@ -506,6 +507,9 @@ def build_device():
         c(brain, 6, d, 0)       # its padlock state
         if key == "curve":
             p.boxes[-1]["box"]["varname"] = "DistView"
+        if key == "filter":                    # it watches the voices to draw the live cutoff
+            m_fplay = p.msg("playbuf ---play", 260, 120)
+            c(tb4, 2, m_fplay, 0); c(m_fplay, 0, d, 0)
 
     # FM module: same spot as Dist (the FM / DIST corner buttons switch). Left half: display.
     fmd = jsui("simplest_fm.js", [530, 84, 86, 85], "fm")
@@ -589,10 +593,11 @@ def build_device():
                "activebgcolor": OFFBG, "bgcolor": OFFBG, "activebgoncolor": LILAC, "bgoncolor": LILAC,
                "activetextcolor": LILTXT, "textcolor": LILTXT, "activetextoncolor": DARK, "textoffcolor": LILTXT,
                "bordercolor": DARK, "focusbordercolor": DARK}
-    mono = text([OUT_X, 0, OUT_W, OBH], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1, style=seglook)   # mono by default
+    OUT_X, OUT_W = OUT_X - 1, OUT_W + 2          # outer borders land just outside the module on both sides
+    mono = text([OUT_X, -1, OUT_W, OBH + 2], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1, style=seglook)   # mono by default
     to_brain(mono, "g mono", 1840, 1000)
-    foll = text([OUT_X, OBH, OUT_W, OBH], "Show Last Played", "Last Played", "Last Played", 1, initial=1, style=seglook)
-    glob = text([OUT_X, 2 * OBH, OUT_W, OBH], "Global Mode", "Global", "Global", 1, initial=0, style=seglook)
+    foll = text([OUT_X, OBH, OUT_W, OBH + 1], "Show Last Played", "Last Played", "Last Played", 1, initial=1, style=seglook)
+    glob = text([OUT_X, 2 * OBH, OUT_W, OBH + 1], "Global Mode", "Global", "Global", 1, initial=0, style=seglook)
     to_brain(glob, "globalmode", 1240, 1000)
     to_brain(foll, "follow", 1960, 1000)
 
@@ -635,7 +640,7 @@ def build_device():
     per += [
         ("ftype", dial(618, 13, "S Filter Type", "Type", ptype=2, enum=["Off", "LP", "HP", "BP", "Comb", "Formant", "DJ"],
                        unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
-        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
+        ("fkey", dial(660, 13, "S Filter Keytrack", "Key", mn=-100, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("cutoff", dial(618, 53, "S Filter Freq", "Cutoff", mn=20, mx=20000, unit=3, exponent=3, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
         ("res", dial(660, 53, "S Filter Res", "Res", mn=0, mx=100, unit=5, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
     ]

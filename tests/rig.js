@@ -5,7 +5,7 @@ module.exports = function rig(dist, opts) {
   const comp = g.compile(g.loadCode(dist + '/simplest.voice.maxpat'));
   const N = opts.frames || SR * 2;
   const B = { smp: g.makeBuf(N, opts.ch || 1), slc: g.makeBuf(Math.round(SR * 0.01), 2), prm: g.makeBuf(Math.round(SR * (opts.prmMs || 200) / 1000), 1),
-              play: g.makeBuf(88, 2), chk: g.makeBuf(88, 1) };
+              play: g.makeBuf(88, 3), chk: g.makeBuf(88, 1) };
   const fill = opts.fill || (i => Math.sin(2 * Math.PI * 440 * i / SR) * 0.5);
   for (let c = 0; c < B.smp.ch; c++) for (let i = 0; i < N; i++) B.smp.data[c][i] = fill(i, c);
   const names = { S: B.smp, SL: B.slc, PR: B.prm }; const out = []; const api = { hook: null, tasks: [] };

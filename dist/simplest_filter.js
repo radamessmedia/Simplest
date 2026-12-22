@@ -87,6 +87,36 @@ function clickLockInner(x, y, h) {
 }
 
 
+// the response curve for the current type / cutoff / resonance, as plot points
+function curvePts(w, h) {
+	var N = Math.max(40, Math.round(w)), pts = [];
+	for (var i = 0; i <= N; i++) {
+		var f = x2f(w * i / N, w);
+		var db = 20 * Math.log(Math.max(1e-6, mag(f))) / Math.LN10;
+		db = Math.max(DBMIN, Math.min(DBMAX, db));
+		pts.push([w * i / N, (DBMAX - db) / (DBMAX - DBMIN) * h]);
+	}
+	return pts;
+}
+
+// ---- live cutoff: the voices report where their filter is right now (see the gen~ code, "fcrep")
+var playBuf = null, live = [], MAXV = 8;
+var C_LIVE = [0.22, 1.00, 0.08, 0.9];      // neon green, like the filter envelope
+var liveTask = new Task(pollLive, this);
+liveTask.interval = 40;
+function playbuf(name) { playBuf = new Buffer(name); liveTask.repeat(); }
+function pollLive() {
+	if (!playBuf) return;
+	var pos = playBuf.peek(1, 0, MAXV), fc = playBuf.peek(3, 0, MAXV), now = [];
+	if (typeof pos === "number") pos = [pos];
+	if (typeof fc === "number") fc = [fc];
+	if (!pos || !fc) return;
+	for (var i = 0; i < pos.length; i++) if (pos[i] >= 0 && fc[i] >= 20) now.push(Math.round(fc[i] * 10) / 10);
+	var same = now.length === live.length;
+	for (var j = 0; same && j < now.length; j++) if (now[j] !== live[j]) same = false;
+	if (!same) { live = now; mgraphics.redraw(); }
+}
+
 function f2x(f, w) { return Math.log(f / FMIN) / Math.log(FMAX / FMIN) * w; }
 function x2f(x, w) { return FMIN * Math.pow(FMAX / FMIN, Math.max(0, Math.min(1, x / w))); }
 
@@ -142,13 +172,7 @@ function paint() {
 	mgraphics.fill();
 
 
-	var N = Math.max(40, Math.round(w)), pts = [];
-	for (var i = 0; i <= N; i++) {
-		var f = x2f(w * i / N, w);
-		var db = 20 * Math.log(Math.max(1e-6, mag(f))) / Math.LN10;
-		db = Math.max(DBMIN, Math.min(DBMAX, db));
-		pts.push([w * i / N, (DBMAX - db) / (DBMAX - DBMIN) * h]);
-	}
+	var pts = curvePts(w, h);
 	if (ftype > 0) {
 		mgraphics.move_to(0, h);
 		for (var k = 0; k < pts.length; k++) mgraphics.line_to(pts[k][0], pts[k][1]);
@@ -162,6 +186,23 @@ function paint() {
 	rgba(ftype > 0 ? C_CURVE : C_OFF);
 	mgraphics.set_line_width(1.5);
 	mgraphics.stroke();
+
+	// the filter as it is right now for each playing note (after the filter envelope and keytrack):
+	// a neon-green outline that moves while the note sounds
+	if (ftype > 0 && live.length) {
+		var keep = cutoff;
+		for (var li = 0; li < live.length; li++) {
+			if (Math.abs(Math.log(live[li] / keep)) < 0.01) continue;      // same as the knob: nothing to add
+			cutoff = live[li];
+			var lp = curvePts(w, h);
+			mgraphics.move_to(lp[0][0], lp[0][1]);
+			for (var lq = 1; lq < lp.length; lq++) mgraphics.line_to(lp[lq][0], lp[lq][1]);
+			rgba(C_LIVE);
+			mgraphics.set_line_width(1.2);
+			mgraphics.stroke();
+		}
+		cutoff = keep;
+	}
 
 	// handle at cutoff / resonance
 	if (ftype > 0) {
@@ -192,7 +233,7 @@ function paint() {
 		var tw = mgraphics.text_measure(lab)[0];
 		mgraphics.move_to(w - tw - 4, 10.5);
 		mgraphics.show_text(lab);
-		var lab2 = "Q" + Math.round(res) + (fkey > 0.5 ? " K" + Math.round(fkey) : "");
+		var lab2 = "Q" + Math.round(res) + (Math.abs(fkey) > 0.5 ? " K" + (fkey > 0 ? "+" : "") + Math.round(fkey) : "");
 		var tw2 = mgraphics.text_measure(lab2)[0];
 		mgraphics.move_to(w - tw2 - 4, h - 6);
 		mgraphics.show_text(lab2);

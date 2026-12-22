@@ -128,3 +128,16 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   ok(up100 > up0 * 1.3, 'Keytrack 100%: pitching up opens the filter with it (x' + (up100 / up0).toFixed(2) + ' the level without Keytrack)');
   const r = rig(DIST, { fill: noiseFill() }); r.brain.p('fkey', 100); r.brain.p('pitch', 12); r.voices[0].noteOn(0, 127); const o = r.run(ms(r, 60));
   ok(finite(o.L) && rms(o.L.subarray(ms(r, 10))) > 0.2, 'default DJ filter (centre = off) stays off with Keytrack on'); }
+// 18. bipolar keytrack + the live cutoff the voices report for the filter display
+{ const rep = (set) => { const r = rig(DIST, { fill: noiseFill() }); set(r.brain); r.voices[0].noteOn(0, 127); r.run(ms(r, 50)); return r.B.play.data[2][0]; };
+  const lp = b => { b.p('ftype', 1); b.p('cutoff', 400); };
+  ok(Math.abs(rep(lp) - 400) < 1, 'no keytrack, no envelope: the voice reports the knob cutoff (' + rep(lp).toFixed(0) + ' Hz)');
+  ok(Math.abs(rep(b => { lp(b); b.p('fkey', 100); b.p('pitch', 12); }) - 800) < 2, 'Keytrack +100%, Pitch +12: reports 800 Hz');
+  ok(Math.abs(rep(b => { lp(b); b.p('fkey', -100); b.p('pitch', 12); }) - 200) < 1, 'Keytrack -100%, Pitch +12: reports 200 Hz (bipolar)');
+  ok(Math.abs(rep(b => { lp(b); b.p('fkey', 50); b.p('pitch', -24); }) - 200) < 1, 'Keytrack +50%, Pitch -24: reports 200 Hz');
+  const env = rep(b => { lp(b); b.p('famt', 50); b.envtarget(1); b.eset('attack', 1); b.eset('decay', 5000); b.eset('sustain', 1); });
+  ok(env > 2500 && env < 3300, 'filter envelope +50% at its peak: reports about 3 octaves up (' + env.toFixed(0) + ' Hz)');
+  const dj = rep(b => { b.p('fkey', 100); b.p('pitch', 12); }); ok(Math.abs(dj - 632.46) < 1, 'DJ in the centre: reports the centre (still off)');
+  const djl = rep(b => { b.p('cutoff', 200); }), djk = rep(b => { b.p('cutoff', 200); b.p('fkey', 100); b.p('pitch', 12); });
+  ok(Math.abs(djl - 200) < 1 && djk > djl * 1.2 && djk < 632, 'DJ low-pass side: reports the knob position, and Keytrack moves it (' + djl.toFixed(0) + ' -> ' + djk.toFixed(0) + ')');
+  const r = rig(DIST); r.voices[0].noteOn(0, 127); r.run(100); r.voices[0].noteOff(0); r.run(ms(r, 200)); ok(r.B.play.data[2][0] === 0, 'idle voice reports nothing'); }

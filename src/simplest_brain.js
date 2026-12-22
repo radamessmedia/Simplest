@@ -856,7 +856,7 @@ var RANDOM = {
 	ftype:   function () { return pick([25, 20, 10, 10, 10, 10, 15]); },   // Off, LP, HP, BP, Comb, Formant, DJ
 	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
 	res:     function () { return Math.round(rnd(0, 70)); },
-	fkey:    function () { return Math.random() < 0.7 ? 0 : 100; },
+	fkey:    function () { return Math.random() < 0.7 ? 0 : (Math.random() < 0.8 ? 100 : -100); },
 	dtype:   function () { return Math.floor(rnd(0, 6)); },
 	drive:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(10, 70)); },
 	dshape:  function () { return 30; },     // Shape / Bias / Mix have no controls: keep them neutral

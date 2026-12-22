@@ -5,7 +5,7 @@
 Buffer smp("smp");   // the sample
 Buffer slc("slc");   // ch0 = slice start, ch1 = slice end (in sample frames)
 Buffer prm("prm");   // per-slice params (NP per slice) + globals at index G
-Buffer play("play"); // playhead report for the waveform view: ch0 = position (-1 idle), ch1 = slice
+Buffer play("play"); // report for the displays: ch0 = position (-1 idle), ch1 = slice, ch2 = cutoff right now
 Buffer chk("chk");   // choke groups: index = group (1-8, 17 = mono), value = id of the voice that owns it
 
 Delay cdl(9600);     // comb filter delay lines (20 Hz at up to 192 kHz)
@@ -82,7 +82,7 @@ History h_fr32(0);
 // 30-33 pitch A/D/S/R   34 pitch env amount (semitones)
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
-// 48 filter keytrack (%): how much the cutoff follows the slice's Pitch
+// 48 filter keytrack (%, -100..100): how much the cutoff follows the slice's Pitch (negative = the other way)
 NP = 49;
 G = 6272;
 dummy = in1 * 0;
@@ -220,7 +220,7 @@ pdec = max(peek(prm, b + 31, 0), 1);
 psus = clamp(peek(prm, b + 32, 0), 0, 1);
 prel = max(peek(prm, b + 33, 0), 5);
 pamt = clamp(peek(prm, b + 34, 0), -48, 48);        // pitch envelope amount in semitones
-fkey = clamp(peek(prm, b + 48, 0) * 0.01, 0, 1);
+fkey = clamp(peek(prm, b + 48, 0) * 0.01, -1, 1);
 fmwave = floor(peek(prm, b + 35, 0) + 0.5);
 fmst = clamp(peek(prm, b + 36, 0), -48, 48) + clamp(peek(prm, b + 37, 0), -100, 100) * 0.01;
 fmamt = clamp(peek(prm, b + 38, 0) * 0.01, 0, 1);
@@ -549,6 +549,19 @@ if (ftype > 5.5) {
 	}
 	svffc = clamp(svffc * ktm, 20, samplerate * 0.45);
 }
+// what the filter display should show for this voice: the cutoff knob position that would give the filter
+// as it is right now (after the envelope and keytrack)
+fcrep = fc;
+if (ftype > 4.5 && ftype < 5.5) {
+	fcrep = fcb;                                  // Formant: the vowel position (keytrack does not apply)
+} else if (ftype > 5.5) {
+	fcrep = fcb;                                  // DJ, in the centre: off
+	if (svfmode > 0.5 && svfmode < 1.5) {
+		fcrep = 20 * pow(1000, clamp(log2(svffc / 20) / log2(1000), 0, 0.98) * 0.5);            // low-pass half
+	} else if (svfmode > 1.5) {
+		fcrep = 20 * pow(1000, clamp(log2(svffc / 20) / log2(1000), 0.02, 1) * 0.5 + 0.5);      // high-pass half
+	}
+}
 
 if (svfmode > 0.5) {
 	g = tan(pi * svffc / samplerate);
@@ -643,6 +656,7 @@ out3 = active + dummy;
 // ---------- playhead report for the view
 poke(play, (active > 0.5) ? pos : -1, pvoice, 0);
 poke(play, slice, pvoice, 1);
+poke(play, (active > 0.5) ? fcrep : 0, pvoice, 2);
 
 // ---------- write state back
 h_lasttrig = lasttrig;
