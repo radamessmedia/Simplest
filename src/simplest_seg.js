@@ -22,7 +22,7 @@ var value = 0;
 // ---- colours (lilac blue branding). Edit freely.
 var C_OFF    = [0.11, 0.115, 0.14, 1];
 var C_ON     = [0.62, 0.65, 0.96, 1];
-var C_TXT    = [0.85, 0.87, 1.00, 0.9];
+var C_TXT    = [0.80, 0.82, 1.00, 0.85];   // lilac, as the knob names
 var C_TXT_ON = [0.08, 0.08, 0.10, 1];
 var C_LINE   = [0.08, 0.08, 0.10, 1];
 
@@ -33,15 +33,15 @@ function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1] - OVER, n = labels.length, rh = h / n;
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(8.5);
+	mgraphics.select_font_face("Arial Bold");      // the same bold lettering as the knob names
+	mgraphics.set_font_size(9);
 	for (var k = 0; k < n; k++) {
 		rgba(k === value ? C_ON : C_OFF);
 		mgraphics.rectangle(0, k * rh, w, k === n - 1 ? rh + OVER : rh);
 		mgraphics.fill();
 		rgba(k === value ? C_TXT_ON : C_TXT);
 		// label centred in its button, on whole pixels
-		mgraphics.move_to(Math.round((w - mgraphics.text_measure(labels[k])[0]) / 2), Math.round(k * rh + (rh + 8.5 * 0.7) / 2));
+		mgraphics.move_to(Math.round((w - mgraphics.text_measure(labels[k])[0]) / 2), Math.round(k * rh + (rh + 9 * 0.7) / 2));
 		mgraphics.show_text(labels[k]);
 	}
 	rgba(C_LINE);                                  // hairline between options

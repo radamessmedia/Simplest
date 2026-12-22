@@ -1,5 +1,5 @@
-// Simplest knob label: a name drawn centred in its box, exactly like the text of the Stretch button next to it
-// (same box, same size, centred both ways), so the whole row of names lines up.
+// Simplest knob label: a name drawn centred in its box, in the same bold lilac lettering as the Dist / FM
+// knob names. Under the waveform it uses the very same box as the Stretch button, so the row of names lines up.
 //
 // jsarguments: the text.     dim 1 / dim 0: grey it out with its knob.
 
@@ -12,15 +12,16 @@ outlets = 0;
 
 var label = jsarguments.length > 1 ? String(jsarguments[1]) : "";
 var dimmed = 0;
-var FONT_SIZE = 8.5;                       // same as the Stretch button
-var C_TEXT = [0.80, 0.82, 1.00, 0.90];     // edit freely
+var FONT = "Arial Bold";                   // the Dist / FM knob names use Arial Bold 9
+var FONT_SIZE = 9;
+var C_TEXT = [0.80, 0.82, 1.00, 0.85];     // edit freely
 var C_DIM  = [0.80, 0.82, 1.00, 0.35];
 
 function dim(v) { dimmed = v ? 1 : 0; mgraphics.redraw(); }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1], c = dimmed ? C_DIM : C_TEXT;
-	mgraphics.select_font_face("Arial");
+	mgraphics.select_font_face(FONT);
 	mgraphics.set_font_size(FONT_SIZE);
 	mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]);
 	var tw = mgraphics.text_measure(label)[0];

@@ -238,9 +238,9 @@ function paint() {
 		}
 	}
 
-	mgraphics.select_font_face("Arial");
-	// AMP / FILTER / PITCH buttons
-	mgraphics.set_font_size(8.5);
+	// AMP / FILTER / PITCH buttons: the same bold lettering as the knob names
+	mgraphics.select_font_face("Arial Bold");
+	mgraphics.set_font_size(9);
 	var bs = btnRects(w);
 	for (var k = 0; k < 3; k++) {
 		var r2 = bs[k], on = (k === target);
@@ -251,7 +251,7 @@ function paint() {
 		// centre the label in its button: width from text_measure, capitals centred on the
 		// font's cap height (about 0.7 of the size), rounded to whole pixels
 		var tw2 = mgraphics.text_measure(NAMES[k])[0];
-		mgraphics.move_to(Math.round(r2[0] + (r2[2] - tw2) / 2), Math.round(r2[1] + (r2[3] + 8.5 * 0.7) / 2));
+		mgraphics.move_to(Math.round(r2[0] + (r2[2] - tw2) / 2), Math.round(r2[1] + (r2[3] + 9 * 0.7) / 2));
 		mgraphics.show_text(NAMES[k]);
 	}
 	drawLock(h);

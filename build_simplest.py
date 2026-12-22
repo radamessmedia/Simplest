@@ -584,9 +584,9 @@ def build_device():
         ("choke", menu([r2[1], 30, 58, 15], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
         ("note", numbox([r2[2], 30, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
-        ("pitch", dial(dx[0], 52, "S Pitch", "Pitch", mn=-48, mx=48, unit=7, invisible=H)),
-        ("gain", dial(dx[1], 52, "S Gain", "Gain", mn=-60, mx=12, unit=4, invisible=H)),
-        ("pan", dial(dx[2], 52, "S Pan", "Pan", mn=-50, mx=50, unit=6, invisible=H)),
+        ("pitch", dial(dx[0], 52 + LABEL_H, "S Pitch", "Pitch", extra={"showname": 0}, dh=KNOB_H, mn=-48, mx=48, unit=7, invisible=H)),
+        ("gain", dial(dx[1], 52 + LABEL_H, "S Gain", "Gain", extra={"showname": 0}, dh=KNOB_H, mn=-60, mx=12, unit=4, invisible=H)),
+        ("pan", dial(dx[2], 52 + LABEL_H, "S Pan", "Pan", extra={"showname": 0}, dh=KNOB_H, mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         ("algo", text([gx[0], KNOB_Y, 44, 13], "S Algo", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
         ("stretch", dial(gx[0], KNOB_Y2, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=KNOB_H, mn=0.25, mx=4, unit=9, units="%.2fx",
@@ -616,6 +616,10 @@ def build_device():
                 box["hidden"] = 1
             if box["varname"].startswith("G"):      # Grain knobs start greyed out (Stretch is off by default);
                 box["active"] = 0                   # the brain lights them when Stretch is on for the slice
+    # name labels of the Slice module's knobs (same bold lilac lettering as every other knob name)
+    for label, x in (("Pitch", dx[0]), ("Gain", dx[1]), ("Pan", dx[2])):
+        jsui("simplest_label.js", [x, 52, 44, LABEL_H], "label", [label])
+        p.boxes[-1]["box"]["ignoreclick"] = 1
     # name labels of the knobs under the waveform (Stretch has its button there instead)
     for vn, label, x, w, hid in (("SlicesL", "Slices", kx[1], 44, 0), ("SensL", "Sens", kx[1], 44, 1),
                                  ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
