@@ -55,7 +55,7 @@ var COPYSETS = [
 ];        // index of the per-slice start offset (frames after the slice marker)
 
 var P = [];
-var GLOB = { root: 36, mono: 1 };   // mono on by default
+var GLOB = { root: 36, mono: 1, vel: 100 };   // mono on by default; vel = velocity sensitivity in %
 var ENVKEYS = ["attack", "decay", "sustain", "release", "fattack", "fdecay", "fsustain", "frelease", "famt"];
 var envTarget = 0;    // envelope display: 0 = amp, 1 = filter, 2 = pitch
 var envShown = -1;    // which amount knob is currently visible (-1 = not set yet)
@@ -430,7 +430,7 @@ function writeSlices() {
 
 function writeGlobals() {
 	if (!prmBuf) return;
-	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, 0, 0, GLOB.mono]);
+	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, Math.max(0, Math.min(100, GLOB.vel)) / 100, 0, GLOB.mono]);
 }
 
 function writeAllParams() {

@@ -106,3 +106,9 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   ok(finite(n.o.L) && Math.max(...n.o.L.subarray(0, 40000).map(Math.abs)) <= 0.51 && d > 0.1, 'FM Noise wave: finite, bounded, sounds different from Sine');
   ok(Math.abs(n.end - 1) < 0.03, 'FM Noise keeps the average speed/pitch (x' + (1 / n.end).toFixed(3) + ')');
   const g = play(4, 1); ok(finite(g.o.L) && rms(g.o.L.subarray(2000, 40000)) > 0.1, 'FM Noise works in Stretch mode'); }
+// 15. Velocity knob: 100% = level follows velocity, 0% = always full, 50% = halfway
+{ const lvl = (sens, vel) => { const r = rig(DIST, { fill: () => 1 }); r.brain.g('vel', sens); r.voices[0].noteOn(0, vel); const o = r.run(ms(r, 30)); return o.L[o.L.length - 1]; };
+  const a = lvl(100, 64), b = lvl(0, 64), c = lvl(50, 64), d = lvl(100, 127), e = lvl(0, 1);
+  ok(Math.abs(a - 64 / 127) < 1e-3 && Math.abs(d - 1) < 1e-3, 'Velocity 100%: level follows velocity (vel 64 -> ' + a.toFixed(2) + ')');
+  ok(Math.abs(b - 1) < 1e-3 && Math.abs(e - 1) < 1e-3, 'Velocity 0%: every note at full level');
+  ok(Math.abs(c - (0.5 + 0.5 * 64 / 127)) < 1e-3, 'Velocity 50%: halfway (vel 64 -> ' + c.toFixed(2) + ')'); }

@@ -157,7 +157,8 @@ if (ptrig != lasttrig) {
 				env = 0;
 				rel = 0;
 				active = 1;
-				velg = pvel / 127;
+				vsens = clamp(peek(prm, G + 3, 0), 0, 1);     // Velocity knob: 0 = always full level, 1 = fully sensitive
+				velg = 1 - vsens + vsens * pvel / 127;
 				l1 = 0;
 				l2 = 0;
 				r1 = 0;

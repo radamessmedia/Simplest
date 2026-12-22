@@ -276,6 +276,7 @@ INFO = {
     "Slices": "Region mode: how many equal slices.",
     "Sensitivity": "Transient mode: higher finds more, quieter hits.",
     "Root": "The MIDI note that plays slice 1 (automatic mapping).",
+    "Velocity": "How much playing harder or softer changes the volume. 0% = every note at full level, 100% = fully velocity-sensitive.",
     "Show Last Played": "When on, the slice controls jump to the last slice you played.",
     "Voices": "Poly plays up to 8 slices at once. Mono lets only one sound at a time.",
     "Volume": "Output volume.",
@@ -502,11 +503,11 @@ def build_device():
 
     # ---- under the waveform: slicing setup (saved with the set)
     # one knob area (x 74-130) shared by the mode-specific controls; the brain shows only the ones in use
-    sx = spread([62, 52, 44], x0=6, width=164)      # Slice By | knob area | Root
+    sx = spread([50, 52, 35, 35], x0=2, width=172)  # Slice By | knob area | Root | Velocity
     # Slice By: a hidden live.tab stores the value (saved with the set); a gapless jsui selector shows it
-    smode = tab([sx[0], KNOB_Y, 62, 48], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
+    smode = tab([sx[0], KNOB_Y, 50, 48], "Slice By", "Slice By", ["Region", "Beat", "Transient"], lines=3, initial=0)
     p.boxes[-1]["box"]["hidden"] = 1
-    seg = jsui("simplest_seg.js", [sx[0], KNOB_Y, 62, 48], "seg", ["Region", "Beat", "Transient"])
+    seg = jsui("simplest_seg.js", [sx[0], KNOB_Y, 50, 48], "seg", ["Region", "Beat", "Transient"])
     c(seg, 0, smode, 0); c(smode, 0, seg, 0)
     nsl = dial(sx[1] + 4, KNOB_Y, "Slices", "Slices", ptype=1, mn=1, mx=128, unit=0, initial=16)
     sens = dial(sx[1] + 4, KNOB_Y, "Sensitivity", "Sens", mn=0, mx=100, unit=5, initial=50.0)
@@ -518,11 +519,13 @@ def build_device():
     for b in p.boxes:                                 # default mode is Region: start with the others hidden
         if b["box"].get("varname") in ("Sensitivity", "Division", "SampleBPM", "BPMLink"):
             b["box"]["hidden"] = 1
-    root = dial(sx[2], KNOB_Y, "Root", "Root", ptype=1, mn=0, mx=127, unit=8, initial=36)
+    root = dial(sx[2], KNOB_Y, "Root", "Root", dw=35, ptype=1, mn=0, mx=127, unit=8, initial=36)
+    vel = dial(sx[3], KNOB_Y, "Velocity", "Vel", dw=35, mn=0, mx=100, unit=5, initial=100.0)
     for k, (oid, sel) in enumerate(((smode, "slicemode"), (nsl, "nslices"), (sens, "sens"),
                                     (div, "division"), (bpm, "samplebpm"))):
         to_brain(oid, sel, 20 + 120 * k, 1000)
     to_brain(root, "g root", 760, 1000)
+    to_brain(vel, "g vel", 880, 1000)
 
     # ---- OUT panel: Poly/Mono, Last Played
     mono = text([926, 7, 50, 16], "Voices", "Voices", "Poly", 1, texton="Mono", initial=1)   # mono by default
