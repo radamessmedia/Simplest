@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.38";
+var VERSION = "0.39";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -336,10 +336,48 @@ function paintWave(w, h) {
 	}
 }
 
-// zoom buttons: [label, x, y, w, h], snapped flush into the bottom-right corner
+// buttons: [label, x, y, w, h], snapped flush into the bottom-right corner.
+// "swap" (two circling arrows) opens a file chooser to replace the sample; the rest zoom.
 function buttons(w) {
 	var h = mgraphics.size[1], bh = 14;
-	return [["−", w - 62, h - bh, 18, bh], ["+", w - 44, h - bh, 18, bh], ["Fit", w - 26, h - bh, 26, bh]];
+	return [["swap", w - 80, h - bh, 18, bh], ["−", w - 62, h - bh, 18, bh], ["+", w - 44, h - bh, 18, bh],
+	        ["Fit", w - 26, h - bh, 26, bh]];
+}
+
+// one button: opaque box, thin divider on its left, then its label or icon
+function drawButton(bb) {
+	rgba(C_BTN);
+	mgraphics.rectangle(bb[1], bb[2], bb[3], bb[4]);
+	mgraphics.fill();
+	mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1);
+	mgraphics.rectangle(bb[1], bb[2], 1, bb[4]);
+	mgraphics.fill();
+	rgba(C_BTN_TXT);
+	if (bb[0] === "swap") { swapIcon(bb[1] + bb[3] / 2 + 0.5, bb[2] + bb[4] / 2); return; }
+	mgraphics.set_font_size(10);
+	var bw = mgraphics.text_measure(bb[0])[0];
+	mgraphics.move_to(bb[1] + (bb[3] - bw) / 2, bb[2] + 10);
+	mgraphics.show_text(bb[0]);
+}
+
+// swap icon: two arrows chasing each other round a circle
+function swapIcon(cx, cy) {
+	var r = 3.6, gap = 0.5, a0, a1, k;
+	mgraphics.set_line_width(1.3);
+	for (k = 0; k < 2; k++) {
+		a0 = k * Math.PI + gap;                       // each arrow covers a bit under half the circle
+		a1 = (k + 1) * Math.PI - gap - 0.35;
+		mgraphics.arc(cx, cy, r, a0, a1);
+		mgraphics.stroke();
+		// arrowhead at the end of the arc, pointing along it
+		var px = cx + r * Math.cos(a1), py = cy + r * Math.sin(a1);
+		var tx = -Math.sin(a1), ty = Math.cos(a1), nx = Math.cos(a1), ny = Math.sin(a1);
+		mgraphics.move_to(px + tx * 2.6, py + ty * 2.6);
+		mgraphics.line_to(px + nx * 2.1, py + ny * 2.1);
+		mgraphics.line_to(px - nx * 2.1, py - ny * 2.1);
+		mgraphics.close_path();
+		mgraphics.fill();
+	}
 }
 
 function paint() {
@@ -357,6 +395,8 @@ function paint() {
 		var tw = mgraphics.text_measure(t)[0];
 		mgraphics.move_to((w - tw) / 2, mid + 4);
 		mgraphics.show_text(t);
+		var sb = buttons(w)[0];                      // no sample yet: the swap button sits alone in the corner
+		drawButton([sb[0], w - sb[3], sb[2], sb[3], sb[4]]);
 		border(w, h);
 		return;
 	}
@@ -512,20 +552,7 @@ function paint() {
 
 	// zoom buttons
 	var bs = buttons(w);
-	mgraphics.set_font_size(10);
-	for (var bi = 0; bi < bs.length; bi++) {
-		var bb = bs[bi];
-		rgba(C_BTN);
-		mgraphics.rectangle(bb[1], bb[2], bb[3], bb[4]);
-		mgraphics.fill();
-		mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1);      // thin dividers between the buttons
-		mgraphics.rectangle(bb[1], bb[2], 1, bb[4]);
-		mgraphics.fill();
-		rgba(C_BTN_TXT);
-		var bw = mgraphics.text_measure(bb[0])[0];
-		mgraphics.move_to(bb[1] + (bb[3] - bw) / 2, bb[2] + 10);
-		mgraphics.show_text(bb[0]);
-	}
+	for (var bi = 0; bi < bs.length; bi++) drawButton(bs[bi]);
 
 	border(w, h);
 }
@@ -588,9 +615,13 @@ onidleout.local = 1;
 function onclick(x, y, button) {
 	hover = null;
 	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "button", button, "\n");
-	if (frames <= 0 || starts.length === 0) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1];
+	if (frames <= 0 || starts.length === 0) {         // empty: only the swap button (alone in the corner) works
+		if (x >= w - 18 && y >= h - 14) outlet(0, "hotswap");
+		return;
+	}
 	var btn = hitButton(x, y, w);
+	if (btn === "swap") { outlet(0, "hotswap"); drag = { kind: "button" }; return; }
 	if (btn) {
 		var centre = viewStart + viewLen() / 2;
 		if (btn === "+") zoomTo(zTarget * 2, centre, 0.5);

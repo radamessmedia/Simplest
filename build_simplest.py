@@ -329,7 +329,7 @@ JSUI_INFO = {
     "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
                          "Typing a BPM also turns the link off."),
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
-    "wave": ("Waveform", "Wheel: zoom (or the - / + / Fit buttons, bottom right). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
+    "wave": ("Waveform", "Circling-arrows button (bottom right): choose another sample. Wheel: zoom (or the - / + / Fit buttons). Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
@@ -467,7 +467,15 @@ def build_device():
     tp = p.obj("thispatcher", 480, 265, ins=1, outs=2, otypes=["", ""])
     c(tb4, 0, m_z, 0); c(m_z, 0, tp, 0)
     c(brain, 7, tp, 0)          # show/hide the slicing controls for the current mode
-    c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, brain, 0)
+    # the view's swap button ("hotswap") opens a file chooser; everything else the view sends goes to the brain
+    rswap = p.obj("route hotswap", 1400, 440, outs=2)
+    odlg = p.obj("opendialog sound", 1400, 475, outs=2, otypes=["", "bang"])
+    tss = p.obj("t s s", 1400, 510, outs=2)
+    pset_drop = p.obj("prepend set", 1500, 545)
+    c(m_view, 0, view, 0); c(brain, 1, view, 0); c(view, 0, rswap, 0); c(rswap, 1, brain, 0)
+    c(rswap, 0, odlg, 0); c(odlg, 0, tss, 0)
+    c(tss, 1, pset_drop, 0); c(pset_drop, 0, drop, 0)   # first: tell live.drop, so Live saves the new sample with the set
+    c(tss, 0, prep, 0)                                  # then load it (same path a drop takes)
     for fname, pres, key, outlet_n in (("simplest_curve.js", [530, 84, 86, 85], "curve", 3),
                                        ("simplest_filter.js", [530, 0, 172, 84], "filter", 4),
                                        ("simplest_env.js", [702, 0, 220, ROW_Y], "env", 5)):   # plot 0-84 = Filter, buttons 84-102

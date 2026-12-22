@@ -13,7 +13,7 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 | **Out** | Poly/Mono, Last Played (on by default), Volume |
 
 **Waveform:**
-- **Drop** a sample anywhere on the waveform.
+- **Drop** a sample anywhere on the waveform. The **swap button** (two circling arrows, left of − / + / Fit) opens a file chooser to replace it.
 - **Mouse wheel** zooms in and out around the mouse (Max 9). Shift+wheel or sideways scrolling moves left and right. **Drag empty space** to scroll. The **− / + / Fit** buttons sit in the bottom-right corner.
 - **Click** empty space to select a slice.
 - **Slice markers** light up neon green when the mouse is over them, which means a click grabs the marker instead of scrolling. Drag one to move that slice's start. **Double-click** empty space to add a marker, or a marker to delete it.
