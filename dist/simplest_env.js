@@ -225,13 +225,13 @@ function paint() {
 		mgraphics.stroke();
 	}
 	rgba(C_DOT);
-	// handles: drawn fully inside the plot even when their point sits on an edge or in a corner
+	// handles: always drawn exactly on the line. At an edge they are simply cut off there (the button row,
+	// drawn afterwards, covers the half that would hang below the plot), so they never jump off the line.
 	var dots = handles(p);
 	for (var i = 0; i < dots.length; i++) {
 		if (dots[i][0] === "r") continue;                             // no dot at the end of the release:
 		                                                              // drag anywhere in the release part instead
-		var dxc = Math.max(r[0] + 4, Math.min(r[0] + r[2] - 4, dots[i][1]));
-		var dyc = Math.max(r[1] + 4, Math.min(r[1] + r[3] - 4, dots[i][2]));
+		var dxc = dots[i][1], dyc = dots[i][2];
 		var rad = dots[i][0] === hk ? 4.5 : 3;                        // the handle you are on is bigger
 		if (dots[i][0] === hk) mgraphics.set_source_rgba(1, 1, 1, 1); else rgba(C_DOT);
 		mgraphics.ellipse(dxc - rad, dyc - rad, rad * 2, rad * 2);
