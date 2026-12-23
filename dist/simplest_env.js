@@ -258,6 +258,9 @@ function paint() {
 	mgraphics.select_font_face("Arial Bold");
 	mgraphics.set_font_size(9);
 	var bs = btnRects(w);
+	rgba(C_BG);                                    // solid base for the row: cuts off anything (curve, dots)
+	mgraphics.rectangle(0, r[1] + r[3], w, h - (r[1] + r[3]));     // that reaches below the plot
+	mgraphics.fill();
 	for (var k = 0; k < 3; k++) {
 		var r2 = bs[k], on = (k === target);
 		if (on) rgba(CURVES[k]); else mgraphics.set_source_rgba(0.62, 0.65, 0.96, 0.14);
