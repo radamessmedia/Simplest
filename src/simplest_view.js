@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.58";
+var VERSION = "0.60";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -102,6 +102,41 @@ function note() {
 	noteTask.cancel();
 	noteTask.schedule(3500);
 }
+// ---- sample tempo tag, top right: "120.0 BPM" and a chain (lit = follows the Live set's tempo).
+//   drag the number up / down   set the sample's own tempo (this unlinks it)
+//   double-click the number     work it out from the sample's length
+//   click the chain             link / unlink
+// Warping stretches every slice by  sample tempo / Live tempo, so this is the number it depends on.
+var tagBpm = 120, tagLink = 1;
+var TAG_W = 70, TAG_H = 14, TAG_CHAIN = 16;
+function bpmtag(b, l) { tagBpm = b; tagLink = l ? 1 : 0; mgraphics.redraw(); }
+function tagHit(x, y, w) {
+	if (frames <= 0 || y > TAG_H || x < w - TAG_W) return null;
+	return x >= w - TAG_CHAIN ? "chain" : "bpm";
+}
+function drawTag(w) {
+	rgba(C_BTN);
+	mgraphics.rectangle(w - TAG_W, 0, TAG_W, TAG_H);
+	mgraphics.fill();
+	mgraphics.set_source_rgba(0.08, 0.08, 0.1, 1);
+	mgraphics.rectangle(w - TAG_CHAIN, 0, 1, TAG_H);
+	mgraphics.fill();
+	mgraphics.select_font_face("Arial");
+	mgraphics.set_font_size(9.5);
+	rgba(C_BTN_TXT);
+	var t = tagBpm.toFixed(1) + " BPM", tw = mgraphics.text_measure(t)[0];
+	mgraphics.move_to(w - TAG_CHAIN - 4 - tw, 10.5);
+	mgraphics.show_text(t);
+	// chain: two links, bright when linked
+	if (tagLink) rgba(C_BTN_TXT); else mgraphics.set_source_rgba(0.88, 0.90, 1.00, 0.3);
+	mgraphics.set_line_width(1.2);
+	var cx = w - TAG_CHAIN / 2 + 0.5, cy = TAG_H / 2;
+	mgraphics.rectangle_rounded(cx - 5.5, cy - 2.2, 6.5, 4.4, 2.2, 2.2);
+	mgraphics.stroke();
+	mgraphics.rectangle_rounded(cx - 1, cy - 2.2, 6.5, 4.4, 2.2, 2.2);
+	mgraphics.stroke();
+}
+
 function drawNote(w, h) {
 	if (!noteText) return;
 	mgraphics.select_font_face("Arial");
@@ -581,6 +616,7 @@ function paint() {
 	// zoom buttons
 	var bs = buttons(w);
 	for (var bi = 0; bi < bs.length; bi++) drawButton(bs[bi]);
+	drawTag(w);
 
 	drawNote(w, h);
 	border(w, h);
@@ -646,6 +682,9 @@ function onclick(x, y, button) {
 	if (DEBUG) post("Simplest view: click", Math.round(x), Math.round(y), "button", button, "\n");
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	if (frames <= 0 || starts.length === 0) return;
+	var th = tagHit(x, y, w);
+	if (th === "chain") { outlet(0, "bpmlink", tagLink ? 0 : 1); drag = { kind: "button" }; return; }
+	if (th === "bpm") { drag = { kind: "bpm", y0: y, v0: tagBpm }; return; }
 	var btn = hitButton(x, y, w);
 	if (btn) {
 		if (btn === "dice") outlet(0, "samplerandom");
@@ -678,6 +717,12 @@ function ondrag(x, y, button) {
 	var w = mgraphics.size[0];
 	var up = !button;
 	if (drag.kind === "button") { if (up) drag = null; return; }
+	if (drag.kind === "bpm") {                           // 4 px per BPM, in tenths
+		var nb = Math.round(clamp(drag.v0 + (drag.y0 - y) * 0.25, 20, 999) * 10) / 10;
+		if (nb !== tagBpm) { tagBpm = nb; outlet(0, "tagbpm", nb); mgraphics.redraw(); }
+		if (up) drag = null;
+		return;
+	}
 	if (Math.abs(x - drag.x0) > 2) drag.moved = true;
 
 	if (drag.kind === "marker") {
@@ -729,6 +774,8 @@ function ondblclick(x, y) {
 	if (frames <= 0) return;
 	var w = mgraphics.size[0], h = mgraphics.size[1];
 	drag = null;
+	if (tagHit(x, y, w) === "bpm") { outlet(0, "bpmdetect"); return; }
+	if (tagHit(x, y, w)) return;
 	if (hitButton(x, y, w)) return;
 	if (y >= h - HANDLE_ZONE) {                          // double-click a start handle: reset it
 		var s = nearest(handlePositions(), x, w, GRAB + 2);

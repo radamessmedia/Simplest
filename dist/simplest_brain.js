@@ -265,12 +265,14 @@ function samplebpm(v) {
 	if (ready && bpmLink && Math.abs(v - liveTempo) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); notifyclients(); }
 	sampleBpm = Math.max(0, v);
 	if (smode === 1 && !bpmLink) userRebuild();
+	sendTempo();
 }
 function tempo(v) {
 	if (v <= 0) return;
 	liveTempo = v;
 	if (bpmLink) outlet(0, "samplebpm", Math.round(v * 10) / 10);    // the BPM box shows the set's tempo
 	if (smode === 1 && (bpmLink || sampleBpm <= 0) && !edited) rebuild();
+	sendTempo();                 // warped slices follow the new tempo
 }
 // bpmlink 0/1 (from the link button)
 function bpmlink(v) {
@@ -280,6 +282,7 @@ function bpmlink(v) {
 	else if (sampleBpm > 0) outlet(0, "samplebpm", sampleBpm);
 	notifyclients();
 	if (smode === 1) userRebuild();
+	sendTempo();
 }
 
 // masterpreview <frame>: where the slices would go for this master position (nothing is changed)
@@ -349,7 +352,7 @@ function commitSlices() {
 	for (var j = 0; j < starts.length; j++) ends.push(j + 1 < starts.length ? starts[j + 1] : frames);
 	if (sel >= starts.length) sel = Math.max(0, starts.length - 1);
 	writeSlices();
-	writeGlobals();
+	sendTempo();            // globals (incl. warp ratio) + the tempo tag
 	outlet(1, ["slices", frames].concat(starts));
 	sendOffsets();
 	sendInfo();
@@ -534,7 +537,34 @@ function writeSlices() {
 
 function writeGlobals() {
 	if (!prmBuf) return;
-	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, Math.max(0, Math.min(100, GLOB.vel)) / 100, 0, GLOB.mono]);
+	// G + 4: warp ratio = sample tempo / Live tempo (1 while the BPM is linked to the set: nothing to follow).
+	// G + 6: one sixteenth note of the sample's tempo, in frames (the Beats mode's chunk size).
+	var bpm = currentBpm(), ratio = liveTempo > 0 ? bpm / liveTempo : 1;
+	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, Math.max(0, Math.min(100, GLOB.vel)) / 100,
+	                   Math.max(0.05, Math.min(20, ratio)), GLOB.mono, bufSR * 60 / Math.max(20, bpm) / 4]);
+}
+
+// ---- sample tempo tag (top right of the waveform): always visible, because warping depends on it
+function sendTempo() {
+	writeGlobals();
+	outlet(1, "bpmtag", Math.round(currentBpm() * 10) / 10, bpmLink);
+}
+// tagbpm <v>: the tag was dragged
+function tagbpm(v) {
+	samplebpm(Math.round(v * 10) / 10);
+	ui("samplebpm", sampleBpm, true);
+	notifyclients();
+}
+// bpmdetect: double-click on the tag: work the tempo out from the sample's length (whole bars) and keep it
+function bpmdetect() {
+	bpmLink = 0;
+	sampleBpm = 0;
+	sampleBpm = Math.round(currentBpm() * 10) / 10;
+	outlet(6, "linkstate", 0);
+	ui("samplebpm", sampleBpm, true);
+	notifyclients();
+	if (smode === 1) userRebuild();
+	sendTempo();
 }
 
 function writeAllParams() {
@@ -596,6 +626,11 @@ function p(name, v) {
 	var i = NAMES.indexOf(name);
 	if (i < 0 || !armed) return;
 	uiCache[name] = v;                // the control that sent this already shows v
+	// Warp switched on while the BPM is linked to the set: the sample counts as being at the set's tempo, so
+	// there is nothing to follow yet. Say how to give it its own tempo (nothing is changed automatically).
+	if (name === "algo" && v > 0.5 && P[sel * NP + 2] < 0.5 && bpmLink) {
+		say("To follow the tempo: double-click the BPM tag (top right) to set this sample's own tempo");
+	}
 	if (name === "ftype") {           // moving in/out of DJ: put the cutoff somewhere sensible
 		var prev = P[sel * NP + 6], c = sel * NP + 7;
 		if (v === DJ && prev !== DJ) P[c] = DJ_CENTRE;
@@ -649,14 +684,18 @@ function pset(name, v) {
 
 // The Grain knobs (Stretch, Speed, Grain, Spray) only do something while Stretch is on for the selected
 // slice: grey them out (and make them ignore the mouse) when it is off.
+// Which Grain knobs matter depends on the Warp mode of the selected slice (0 Off, 1 Beats, 2 Texture,
+// 3 Re-Pitch, 4 Complex): Stretch in every mode but Off; Speed and Grain in the two grain modes
+// (Texture, Complex); Spray in Texture only.
 function sendGrainActive() {
-	var on = P[sel * NP + 2] > 0.5 ? 1 : 0;
-	if (on === grainShown) return;
-	grainShown = on;
-	var knobs = ["GStretch", "GSpeed", "GGrain", "GSpray"];
-	for (var i = 0; i < knobs.length; i++) outlet(7, "script", "send", knobs[i], "active", on);
-	var labels = ["SpeedL", "GrainL", "SprayL"];             // their name labels grey out with them
-	for (var j = 0; j < labels.length; j++) outlet(7, "script", "send", labels[j], "dim", on ? 0 : 1);
+	var m = Math.round(P[sel * NP + 2]);
+	if (m === grainShown) return;
+	grainShown = m;
+	var grainy = (m === 2 || m === 4) ? 1 : 0;
+	var act = { GStretch: m > 0 ? 1 : 0, GSpeed: grainy, GGrain: grainy, GSpray: m === 2 ? 1 : 0 };
+	for (var k in act) outlet(7, "script", "send", k, "active", act[k]);
+	var labels = { SpeedL: "GSpeed", GrainL: "GGrain", SprayL: "GSpray" };     // name labels grey out with them
+	for (var l in labels) outlet(7, "script", "send", l, "dim", act[labels[l]] ? 0 : 1);
 }
 
 function sendFilter() {
@@ -844,7 +883,7 @@ function pick(weights) {                 // weighted choice -> index
 }
 var RANDOM = {
 	mode:    function () { return pick([70, 15, 15]); },
-	algo:    function () { return Math.random() < 0.35 ? 1 : 0; },
+	algo:    function () { return Math.random() < 0.65 ? 0 : 1 + Math.floor(Math.random() * 4); },   // mostly Off
 	gate:    function () { return Math.random() < 0.8 ? 1 : 0; },
 	pitch:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-12, 12)); },
 	gain:    function () { return Math.round(rnd(-9, 0)); },
@@ -965,7 +1004,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [11, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
+	var out = [12, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	out.push(2);                                       // two paths follow, each as [length, character codes...]
@@ -980,12 +1019,16 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 11)) {
-		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : (a[0] === 10 ? 48 : NP))));   // params per slice in older versions
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 12)) {
+		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : (a[0] === 10 ? 48 : NP))));
+		var oldAlgo = a[0] < 12;     // before the Warp menu, "Stretch on" was 1; that engine is now Texture = 2   // params per slice in older versions
 		if (a[0] < 9) for (var gs = 0; gs < MAXS; gs++) P[gs * NP + 4] = 0;   // older sets: gate default was off
 		var n = Math.round(a[1]);
 		var k = 2;
-		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) if (a[k + 1] < oldNP) setP(a[k], a[k + 1], a[k + 2]);
+		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) {
+			if (a[k + 1] >= oldNP) continue;
+			setP(a[k], a[k + 1], (oldAlgo && a[k + 1] === 2 && a[k + 2] > 0.5) ? 2 : a[k + 2]);
+		}
 		var fr = a[k], ms = a[k + 1] || 0;
 		if (a[0] >= 4) {                      // envelope block (older sets only): apply to every slice
 			var ne = Math.round(a[k + 2]);

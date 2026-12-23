@@ -29,6 +29,13 @@ History h_ga(0);
 History h_gb(0);
 History h_goa(0);    // how far each grain has travelled since it started (frames)
 History h_gob(0);
+History h_bk(0);     // Beats: which chunk is playing
+History h_boff(0);   // Beats: how far into the chunk the read head is (frames)
+History h_bcur(0);   // Beats: read position last sample
+History h_bg(1);     // Beats: gain last sample
+History h_bpp(0);    // Beats: the previous chunk's read head, while it fades out
+History h_bpg(0);    // Beats: its gain when the new chunk started
+History h_bxf(0);    // Beats: samples left of that crossfade
 History h_env(0);
 History h_velg(0);
 History h_l1(0);
@@ -100,6 +107,7 @@ ga = h_ga;
 gb = h_gb;
 goa = h_goa;
 gob = h_gob;
+bk = h_bk; boff = h_boff; bcur = h_bcur; bg = h_bg; bpp = h_bpp; bpg = h_bpg; bxf = h_bxf;
 env = h_env;
 velg = h_velg;
 l1 = h_l1;
@@ -155,6 +163,11 @@ if (ptrig != lasttrig) {
 				gb = st;
 				goa = 0;
 				gob = 0;
+				bk = 0;
+				boff = 0;
+				bcur = st;
+				bg = 1;
+				bxf = 0;
 				env = 0;
 				rel = 0;
 				active = 1;
@@ -235,8 +248,15 @@ kpa = clamp(peek(prm, b + 45, 0), -100, 100) * 0.06;
 kpd = clamp(peek(prm, b + 46, 0), -100, 100) * 0.06;
 kpr = clamp(peek(prm, b + 47, 0), -100, 100) * 0.06;
 
-granular = (algo > 0.5) ? 1 : 0;
-spd = granular ? speed : 1;          // bipolar speed only applies in Stretch mode
+// Warp mode (the Warp menu): 0 Off, 1 Beats, 2 Texture, 3 Re-Pitch, 4 Complex.
+// In every mode but Off the slice's length is  Stretch knob x (sample tempo / Live tempo)  of the original,
+// so slices stay in time with the set. The brain keeps that tempo ratio at G + 4 (1 = no tempo change).
+wmode = floor(algo + 0.5);
+warp = peek(prm, G + 4, 0);
+warp = (warp > 0.01) ? clamp(warp, 0.05, 20) : 1;
+tstr = (wmode > 0) ? clamp(stretch * warp, 0.02, 64) : 1;          // total time factor
+granular = (wmode == 2 || wmode == 4) ? 1 : 0;                     // Texture and Complex use grains
+spd = granular ? speed : 1;          // bipolar speed only applies in the grain modes
 rev = (spd < 0) ? 1 : 0;
 frozen = (granular && abs(spd) < 0.001) ? 1 : 0;
 
@@ -413,20 +433,67 @@ if (active > 0.5) {
 		}
 		fmmul = pow(2, fmo * fmamt * 2) / fmavg;
 	}
-	if (granular < 0.5) {
-		// Repitch: pitch changes speed (classic sampler)
-		adv = srr * ratio * fmmul;
+	if (wmode == 1) {
+		// Beats: the slice is cut into sixteenth-note chunks (of the sample's tempo). Each chunk plays at its
+		// own pitch and speed; only the time from one chunk's start to the next is stretched. A chunk that runs
+		// out of material before the next one is due fades out over its last few ms and leaves a gap (it never
+		// reads on into the next chunk: that would sound the next hit early). A chunk that is cut short by the
+		// next one fades out over 3 ms. At the sample's own tempo the slice comes out unchanged.
+		chf = peek(prm, G + 6, 0);
+		chf = (chf > 32) ? chf : 0.125 * bsr;
+		adv = srr / tstr;                                  // how fast we move through the slice
+		brate = srr * ratio * fmmul;                       // how fast each chunk itself plays
+		xfn = 0.003 * samplerate;
+		bkn = floor((pos - s0) / chf);
+		if (bkn != bk) {
+			bpp = bcur + brate;                            // where the outgoing chunk's read head is now
+			bpg = bg;
+			bk = bkn;
+			boff = pos - s0 - bk * chf;                    // start exactly where the slice is (a fraction of a frame in)
+			// The new chunk starts at full level straight away, so a drum hit keeps its attack; the outgoing
+			// chunk fades out underneath it. If both are at the same place (the sample's own tempo) there is
+			// nothing to fade: the audio simply carries on.
+			bxf = (abs(bpp - (s0 + bk * chf + boff)) < 1.5) ? 0 : xfn;
+		}
+		bcur = s0 + bk * chf + boff;
+		bfl = min(0.004 * bsr, chf * 0.25);
+		bg = (brate > adv * 1.0005) ? clamp((chf - boff) / bfl, 0, 1) : 1;
+		if (mode == 1) {
+			bcur = wrap(bcur, s0, e0);
+		} else {
+			bg = (bcur >= lo && bcur < hi) ? bg : 0;
+		}
+		i0 = floor(bcur);
+		fr = bcur - i0;
+		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr) * bg;
+		R = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr) * bg;
+		if (bxf > 0) {
+			wo = bpg * bxf / xfn;
+			i1 = floor(bpp);
+			fq = bpp - i1;
+			L = L + mix(peek(smp, i1, 0), peek(smp, i1 + 1, 0), fq) * wo;
+			R = R + mix(peek(smp, i1, rch), peek(smp, i1 + 1, rch), fq) * wo;
+			bpp = bpp + brate;
+			bxf = max(bxf - 1, 0);
+		}
+		boff = boff + brate;
+	} else if (granular < 0.5) {
+		// Off: pitch changes speed (classic sampler). Re-Pitch: the same, with the speed also following the tempo.
+		adv = srr * ratio * fmmul / tstr;
 		i0 = floor(pos);
 		fr = pos - i0;
 		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);
 		R = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr);
 	} else {
-		// Stretch: two overlapping Hann grains.
-		// Read head moves at Speed / Stretch (bipolar, 0 = freeze); grains play forward at Pitch.
-		adv = srr * spd / stretch;
+		// Texture / Complex: two overlapping Hann grains.
+		// Read head moves at Speed / time factor (bipolar, 0 = freeze); grains play forward at Pitch.
+		adv = srr * spd / tstr;
+		// Complex: each new grain starts where the sample best matches what the other grain is playing right
+		// now (searched within +-12 ms), so the two overlap in step and tones do not go hollow or flutter.
+		csr = (wmode == 4) ? floor(0.012 * bsr * 0.5) * 2 : 0;
 		glen = grainms * 0.001 * samplerate;
 		grr = srr * ratio * fmmul;
-		sprayf = sprayms * 0.001 * samplerate * srr;
+		sprayf = (wmode == 4) ? 0 : sprayms * 0.001 * samplerate * srr;
 		pha = gph;
 		phb = wrap(gph + 0.5, 0, 1);
 		// each grain advances by the current rate every sample. (Position = phase x rate would make the whole
@@ -455,17 +522,75 @@ if (active > 0.5) {
 		goa = goa + grr;
 		gob = gob + grr;
 		nph = gph + 1 / glen;
+		rsa = 0;
+		rsb = 0;
 		if (nph >= 1) {
 			nph = nph - 1;
 			goa = 0;
-			ga = pos + noise() * sprayf;
-			ga = (mode == 1) ? wrap(ga, s0, e0) : clamp(ga, lo, hi);
+			rsa = 1;
 		}
 		nphb = wrap(nph + 0.5, 0, 1);
 		if (nphb < phb) {
 			gob = 0;
-			gb = pos + noise() * sprayf;
-			gb = (mode == 1) ? wrap(gb, s0, e0) : clamp(gb, lo, hi);
+			rsb = 1;
+		}
+		if (rsa + rsb > 0.5) {
+			// a grain starts again: from the read head (plus Spray), or in Complex from the best-matching spot
+			gnew = pos + noise() * sprayf;
+			if (csr > 0) {
+				cref = (rsa > 0.5) ? floor(gb + gob) : floor(ga + goa);     // what the other grain plays next
+				cbase = floor(pos);
+				// coarse pass: every 4th position, 64 samples spread over 12 ms
+				cbest = 0;
+				cmax = -1000000;
+				cd = 0 - csr;
+				while (cd <= csr) {
+					cc = 0;
+					ce = 0.000001;
+					ck = 0;
+					while (ck < 512) {
+						cxc = peek(smp, cbase + cd + ck, 0);
+						cc = cc + peek(smp, cref + ck, 0) * cxc;
+						ce = ce + cxc * cxc;
+						ck = ck + 8;
+					}
+					cc = cc / sqrt(ce);
+					if (cc > cmax) {
+						cmax = cc;
+						cbest = cd;
+					}
+					cd = cd + 4;
+				}
+				// fine pass: the 7 positions around the winner, twice as many samples
+				cmid = cbest;
+				cmax = -1000000;
+				cd = cmid - 3;
+				while (cd <= cmid + 3) {
+					cc = 0;
+					ce = 0.000001;
+					ck = 0;
+					while (ck < 512) {
+						cxc = peek(smp, cbase + cd + ck, 0);
+						cc = cc + peek(smp, cref + ck, 0) * cxc;
+						ce = ce + cxc * cxc;
+						ck = ck + 4;
+					}
+					cc = cc / sqrt(ce);
+					if (cc > cmax) {
+						cmax = cc;
+						cbest = cd;
+					}
+					cd = cd + 1;
+				}
+				gnew = cbase + cbest;
+			}
+			gnew = (mode == 1) ? wrap(gnew, s0, e0) : clamp(gnew, lo, hi);
+			if (rsa > 0.5) {
+				ga = gnew;
+			}
+			if (rsb > 0.5) {
+				gb = gnew;
+			}
 		}
 		gph = nph;
 	}
@@ -674,6 +799,7 @@ h_ga = ga;
 h_gb = gb;
 h_goa = goa;
 h_gob = gob;
+h_bk = bk; h_boff = boff; h_bcur = bcur; h_bg = bg; h_bpp = bpp; h_bpg = bpg; h_bxf = bxf;
 h_env = env;
 h_velg = velg;
 h_l1 = l1;

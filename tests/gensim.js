@@ -31,12 +31,12 @@ function compile(code) {
   // read-before-write check: every identifier used must be known
   const known = new Set([...locals, ...Object.keys(hist), ...Object.keys(params), ...bufs, ...delays.map(d => d[0]),
     'out1', 'out2', 'out3', 'in1', 'samplerate', 'pi', 'peek', 'poke', 'dim', 'channels', 'mix', 'clamp', 'wrap', 'dbtoa',
-    'noise', 'log2', 'tanh', 'sin', 'cos', 'tan', 'pow', 'exp', 'abs', 'floor', 'min', 'max', 'if', 'else', 'read', 'write']);
+    'noise', 'log2', 'sqrt', 'while', 'tanh', 'sin', 'cos', 'tan', 'pow', 'exp', 'abs', 'floor', 'min', 'max', 'if', 'else', 'read', 'write']);
   const unknown = new Set(); const idre = /[A-Za-z_]\w*/g;
   while ((m = idre.exec(src))) if (!known.has(m[0])) unknown.add(m[0]);
   const fn = new Function('S', 'P', 'B', 'D', 'E', `
     const {peek,poke,dim,channels,mix,clamp,wrap,dbtoa,noise,log2,samplerate,pi} = E;
-    const {tanh,sin,cos,tan,pow,exp,abs,floor,min,max} = Math;
+    const {tanh,sin,cos,tan,pow,exp,abs,floor,min,max,sqrt} = Math;
     let {${Object.keys(hist).join(',')}} = S; const {${Object.keys(params).join(',')}} = P;
     const {${bufs.join(',')}} = B; const {${delays.map(d => d[0]).join(',')}} = D;
     let ${locals.map(n => n + '=0').join(',')}; let out1=0,out2=0,out3=0; const in1 = 0;

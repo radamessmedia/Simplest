@@ -61,7 +61,7 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   r.brain.select(1); r.brain.p('choke', 2); r.brain.select(2); r.brain.p('choke', 2); r.voices[0].noteOn(0, 127); r.run(ms(r, 20)); r.voices[1].noteOn(1, 127); r.run(ms(r, 20));
   ok(r.voices[0].S.h_active < 0.5, 'Poly: same choke group cuts the other slice'); }
 // 9. stretch (granular): finite, about the right length; reverse; freeze releases
-{ const r = rig(DIST, { frames: 44100 }); r.brain.p('algo', 1); r.brain.p('stretch', 2); r.brain.p('gate', 0); const v = r.voices[0];
+{ const r = rig(DIST, { frames: 44100 }); r.brain.p('algo', 2); r.brain.p('stretch', 2); r.brain.p('gate', 0); const v = r.voices[0];
   v.noteOn(0, 127); const o = r.run(44100); const end = o.A.findIndex(x => x < 0.5);
   ok(finite(o.L) && Math.abs(end - 22050) < 50 && rms(o.L.subarray(2000, 20000)) > 0.1, 'Stretch 2x: slice lasts twice as long (' + end + ' frames), audible');
   r.brain.p('speed', -100); r.brain.p('stretch', 1); v.noteOn(1, 127); const b = r.run(20000); const e2 = b.A.findIndex(x => x < 0.5);
@@ -97,7 +97,7 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
 //     "jumps" (sample-to-sample steps far larger than a sine at these rates can make).
 { const jumps = (algo, amt) => { const r = rig(DIST, { frames: 44100 }); r.brain.p('algo', algo); r.brain.p('gate', 0); r.brain.p('fmamt', amt); r.brain.p('fmpitch', 12);
     r.voices[0].noteOn(0, 127); const o = r.run(9000); let n = 0; for (let i = 500; i < 9000; i++) if (Math.abs(o.L[i] - o.L[i - 1]) > 0.25) n++; return n; };
-  const dry = jumps(1, 0), norm = jumps(0, 60), str = jumps(1, 60);
+  const dry = jumps(2, 0), norm = jumps(0, 60), str = jumps(2, 60);
   ok(str <= norm + 5, 'FM in Stretch mode is as clean as in normal mode (big jumps: stretch ' + str + ', normal ' + norm + ', stretch without FM ' + dry + ')'); }
 // 14. FM Noise wave: audible, different from Sine, finite, bounded, keeps the average speed, works in Stretch
 { const play = (wv, algo) => { const r = rig(DIST, { frames: 44100 * 4, slices: 1 }); r.brain.p('gate', 0); r.brain.p('algo', algo); r.brain.p('fmwave', wv); r.brain.p('fmamt', 60); r.brain.p('fmpitch', 24);
@@ -105,7 +105,7 @@ const noiseFill = () => { seed = 7; const a = []; return i => (a[i] !== undefine
   const n = play(4, 0), s = play(0, 0); let d = 0; for (let i = 0; i < 20000; i++) d = Math.max(d, Math.abs(n.o.L[i] - s.o.L[i]));
   ok(finite(n.o.L) && Math.max(...n.o.L.subarray(0, 40000).map(Math.abs)) <= 0.51 && d > 0.1, 'FM Noise wave: finite, bounded, sounds different from Sine');
   ok(Math.abs(n.end - 1) < 0.03, 'FM Noise keeps the average speed/pitch (x' + (1 / n.end).toFixed(3) + ')');
-  const g = play(4, 1); ok(finite(g.o.L) && rms(g.o.L.subarray(2000, 40000)) > 0.1, 'FM Noise works in Stretch mode'); }
+  const g = play(4, 2); ok(finite(g.o.L) && rms(g.o.L.subarray(2000, 40000)) > 0.1, 'FM Noise works in Stretch mode'); }
 // 15. Velocity knob: 100% = level follows velocity, 0% = always full, 50% = halfway
 { const lvl = (sens, vel) => { const r = rig(DIST, { fill: () => 1 }); r.brain.g('vel', sens); r.voices[0].noteOn(0, vel); const o = r.run(ms(r, 30)); return o.L[o.L.length - 1]; };
   const a = lvl(100, 64), b = lvl(0, 64), c = lvl(50, 64), d = lvl(100, 127), e = lvl(0, 1);

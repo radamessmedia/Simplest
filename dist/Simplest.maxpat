@@ -910,7 +910,7 @@
      ],
      "filename": "simplest_view.js",
      "parameter_enable": 0,
-     "annotation": "Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points.",
+     "annotation": "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = follow the Live set). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points.",
      "annotation_name": "Waveform",
      "border": 0,
      "varname": "wave"
@@ -2898,55 +2898,49 @@
    {
     "box": {
      "id": "obj-83",
-     "maxclass": "live.text",
+     "maxclass": "live.menu",
      "numinlets": 1,
-     "numoutlets": 2,
+     "numoutlets": 3,
      "patching_rect": [
       1190.0,
-      1111.0,
+      1110.0,
       44.0,
-      13.0
+      14.0
      ],
      "outlettype": [
       "",
-      ""
+      "",
+      "float"
      ],
-     "text": "Stretch",
      "presentation": 1,
      "presentation_rect": [
       190.0,
-      111.0,
+      110.0,
       44.0,
-      13.0
+      14.0
      ],
      "parameter_enable": 1,
-     "varname": "S Stretch On",
+     "varname": "S Warp Mode",
      "saved_attribute_attributes": {
       "valueof": {
-       "parameter_longname": "S Stretch On",
-       "parameter_shortname": "Stretch",
+       "parameter_longname": "S Warp Mode",
+       "parameter_shortname": "Warp",
        "parameter_type": 2,
        "parameter_invisible": 0,
        "parameter_unitstyle": 10,
        "parameter_enum": [
-        "off",
-        "on"
+        "Off",
+        "Beats",
+        "Texture",
+        "Re-Pitch",
+        "Complex"
        ],
-       "parameter_mmax": 1.0,
+       "parameter_mmax": 4.0,
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
-     "annotation_name": "Slice Stretch",
-     "mode": 1,
-     "texton": "Stretch",
-     "fontsize": 8.5,
-     "activebgoncolor": [
-      0.62,
-      0.65,
-      0.96,
-      1.0
-     ]
+     "annotation": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: sixteenth-note chunks at their own pitch, best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
+     "annotation_name": "Slice Warp"
     }
    },
    {
@@ -9809,8 +9803,8 @@
     0
    ],
    "obj-83": [
-    "S Stretch On",
-    "Stretch",
+    "S Warp Mode",
+    "Warp",
     0
    ],
    "obj-84": [

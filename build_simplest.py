@@ -307,7 +307,7 @@ INFO = {
     "Volume": "Output volume.",
     "Global Mode": "On: every knob and display edits ALL slices at once (each slice keeps its own note and start position). The padlocks are greyed out. Off: edits go to the selected slice only.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
-    "S Stretch On": "Stretch on: granular, so pitch and time are independent (uses the Grain knobs). Off: classic sampler, pitch changes speed, and the Grain knobs are greyed out.",
+    "S Warp Mode": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: sixteenth-note chunks at their own pitch, best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
@@ -346,7 +346,7 @@ JSUI_INFO = {
     "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
                          "Typing a BPM also turns the link off."),
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
-    "wave": ("Waveform", "Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
+    "wave": ("Waveform", "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = follow the Live set). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),
@@ -622,7 +622,9 @@ def build_device():
         ("gain", dial(dx[1], 52 + LABEL_H, "S Gain", "Gain", extra={"showname": 0}, dh=KNOB_H, mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(dx[2], 52 + LABEL_H, "S Pan", "Pan", extra={"showname": 0}, dh=KNOB_H, mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
-        ("algo", text([gx[0], KNOB_Y, 44, 13], "S Stretch On", "Stretch", "Stretch", 1, fontsize=8.5, invisible=H)),
+        # Warp menu (where the Stretch on/off button was): how the slice is stretched, and that it follows the tempo
+        ("algo", menu([gx[0], KNOB_Y - 1, 44, 14], "S Warp Mode", "Warp",
+                      ["Off", "Beats", "Texture", "Re-Pitch", "Complex"], invisible=H)),
         ("stretch", dial(gx[0], KNOB_Y2, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=KNOB_H, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
         ("speed", dial(gx[1], KNOB_Y2, "S Speed", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
