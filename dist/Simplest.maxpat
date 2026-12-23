@@ -64,30 +64,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.16,
-      0.165,
-      0.19,
+      0.205,
+      0.21,
+      0.24,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "color1": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "color2": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "angle": 270.0,
@@ -121,30 +121,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.12,
-      0.125,
-      0.145,
+      0.16,
+      0.165,
+      0.19,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color1": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color2": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "angle": 270.0,
@@ -178,30 +178,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.16,
-      0.165,
-      0.19,
+      0.205,
+      0.21,
+      0.24,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "color1": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "color2": [
-       0.16,
-       0.165,
-       0.19,
+       0.205,
+       0.21,
+       0.24,
        1.0
       ],
       "angle": 270.0,
@@ -235,6 +235,63 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
+      0.205,
+      0.21,
+      0.24,
+      1.0
+     ],
+     "mode": 0,
+     "bgfillcolor": {
+      "type": "color",
+      "color": [
+       0.205,
+       0.21,
+       0.24,
+       1.0
+      ],
+      "color1": [
+       0.205,
+       0.21,
+       0.24,
+       1.0
+      ],
+      "color2": [
+       0.205,
+       0.21,
+       0.24,
+       1.0
+      ],
+      "angle": 270.0,
+      "proportion": 0.39,
+      "autogradient": 0.0
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "obj-5",
+     "maxclass": "panel",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      616.0,
+      84.0,
+      86.0,
+      85.0
+     ],
+     "outlettype": [],
+     "presentation": 1,
+     "presentation_rect": [
+      616.0,
+      84.0,
+      86.0,
+      85.0
+     ],
+     "background": 1,
+     "ignoreclick": 1,
+     "rounded": 0,
+     "border": 0,
+     "bgcolor": [
       0.16,
       0.165,
       0.19,
@@ -269,63 +326,6 @@
    },
    {
     "box": {
-     "id": "obj-5",
-     "maxclass": "panel",
-     "numinlets": 1,
-     "numoutlets": 0,
-     "patching_rect": [
-      616.0,
-      84.0,
-      86.0,
-      85.0
-     ],
-     "outlettype": [],
-     "presentation": 1,
-     "presentation_rect": [
-      616.0,
-      84.0,
-      86.0,
-      85.0
-     ],
-     "background": 1,
-     "ignoreclick": 1,
-     "rounded": 0,
-     "border": 0,
-     "bgcolor": [
-      0.12,
-      0.125,
-      0.145,
-      1.0
-     ],
-     "mode": 0,
-     "bgfillcolor": {
-      "type": "color",
-      "color": [
-       0.12,
-       0.125,
-       0.145,
-       1.0
-      ],
-      "color1": [
-       0.12,
-       0.125,
-       0.145,
-       1.0
-      ],
-      "color2": [
-       0.12,
-       0.125,
-       0.145,
-       1.0
-      ],
-      "angle": 270.0,
-      "proportion": 0.39,
-      "autogradient": 0.0
-     }
-    }
-   },
-   {
-    "box": {
      "id": "obj-6",
      "maxclass": "panel",
      "numinlets": 1,
@@ -349,30 +349,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.12,
-      0.125,
-      0.145,
+      0.16,
+      0.165,
+      0.19,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color1": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color2": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "angle": 270.0,
@@ -406,30 +406,30 @@
      "rounded": 0,
      "border": 0,
      "bgcolor": [
-      0.12,
-      0.125,
-      0.145,
+      0.16,
+      0.165,
+      0.19,
       1.0
      ],
      "mode": 0,
      "bgfillcolor": {
       "type": "color",
       "color": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color1": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "color2": [
-       0.12,
-       0.125,
-       0.145,
+       0.16,
+       0.165,
+       0.19,
        1.0
       ],
       "angle": 270.0,
@@ -1647,15 +1647,15 @@
      "annotation": "Region mode: how many equal slices.",
      "annotation_name": "Slices",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -1664,8 +1664,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -1712,15 +1710,15 @@
      "annotation": "Transient mode: higher finds more, quieter hits.",
      "annotation_name": "Sens",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -1729,8 +1727,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "hidden": 1
     }
@@ -1917,15 +1913,15 @@
      "annotation": "The MIDI note that plays slice 1 (automatic mapping).",
      "annotation_name": "Root",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -1934,8 +1930,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -1982,15 +1976,15 @@
      "annotation": "How much playing harder or softer changes the volume. 0% = every note at full level, 100% = fully velocity-sensitive.",
      "annotation_name": "Vel",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -1999,8 +1993,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -2763,15 +2755,15 @@
      "annotation": "Transpose this slice in semitones.",
      "annotation_name": "Slice Pitch",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -2780,8 +2772,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -2825,15 +2815,15 @@
      "annotation": "Volume of this slice.",
      "annotation_name": "Slice Gain",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -2842,8 +2832,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -2887,15 +2875,15 @@
      "annotation": "Stereo position of this slice.",
      "annotation_name": "Slice Pan",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -2904,8 +2892,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -3005,15 +2991,15 @@
      "annotation": "Stretch mode: slice length. 2x = twice as long, same pitch.",
      "annotation_name": "Slice Stretch",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3022,8 +3008,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "active": 0
     }
@@ -3068,15 +3052,15 @@
      "annotation": "Stretch mode: playback speed and direction. Negative plays backwards, 0 freezes the sound.",
      "annotation_name": "Slice Speed",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3085,8 +3069,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "active": 0
     }
@@ -3132,15 +3114,15 @@
      "annotation": "Stretch mode: grain length. Short = buzzy and precise, long = smooth.",
      "annotation_name": "Slice Grain",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3149,8 +3131,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "active": 0
     }
@@ -3196,15 +3176,15 @@
      "annotation": "Stretch mode: random jitter of each grain's position, for a cloudier sound.",
      "annotation_name": "Slice Spray",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3213,8 +3193,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "active": 0
     }
@@ -3266,15 +3244,15 @@
      "annotation": "Distortion curve: Soft, Hard, Fold, Tube, Rectify or Crush.",
      "annotation_name": "Slice Type",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3283,8 +3261,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3329,15 +3305,15 @@
      "annotation": "Distortion drive (0 = off).",
      "annotation_name": "Slice Amount",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3346,8 +3322,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3392,15 +3366,15 @@
      "annotation": "Offsets the signal before the curve: asymmetric clipping, adds even harmonics.",
      "annotation_name": "Slice Bias",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3409,8 +3383,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3455,15 +3427,15 @@
      "annotation": "Dry/wet balance of the distortion.",
      "annotation_name": "Slice Mix",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3472,8 +3444,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3524,15 +3494,15 @@
      "annotation": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
      "annotation_name": "Slice Wave",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3541,8 +3511,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0,
      "hidden": 1
@@ -3588,15 +3556,15 @@
      "annotation": "How much the modulator bends the playback pitch (100% = +-2 octaves at audio rate).",
      "annotation_name": "Slice Amount",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3605,8 +3573,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0,
      "hidden": 1
@@ -3652,15 +3618,15 @@
      "annotation": "FM modulator pitch in semitones, relative to the slice (it tracks the slice's pitch).",
      "annotation_name": "Slice Pitch",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3669,8 +3635,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0,
      "hidden": 1
@@ -3717,15 +3681,15 @@
      "annotation": "FM modulator fine tuning in cents.",
      "annotation_name": "Slice Fine",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3734,8 +3698,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0,
      "hidden": 1
@@ -3789,15 +3751,15 @@
      "annotation": "Filter type: Off, LP, HP, BP, Comb, Formant or DJ (one sweep: low-pass, off in the centre, high-pass).",
      "annotation_name": "Slice Type",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3806,8 +3768,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3852,15 +3812,15 @@
      "annotation": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-300% for three times that. Negative = the opposite way.",
      "annotation_name": "Slice Key",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3869,8 +3829,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3916,15 +3874,15 @@
      "annotation": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
      "annotation_name": "Slice Cutoff",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3933,8 +3891,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -3979,15 +3935,15 @@
      "annotation": "Filter resonance.",
      "annotation_name": "Slice Res",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -3996,8 +3952,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "shownumber": 0
     }
@@ -4025,10 +3979,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4056,10 +4010,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4087,10 +4041,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4118,10 +4072,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4524,10 +4478,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4556,10 +4510,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4588,10 +4542,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4620,10 +4574,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1
     }
@@ -4652,10 +4606,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4685,10 +4639,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4718,10 +4672,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4751,10 +4705,10 @@
      "fontsize": 9.0,
      "textjustification": 1,
      "textcolor": [
+      0.8,
+      0.82,
       1.0,
-      1.0,
-      1.0,
-      1.0
+      0.85
      ],
      "ignoreclick": 1,
      "hidden": 1
@@ -4801,15 +4755,15 @@
      "annotation": "This slice's envelope attack (the envelope shown above: AMP, FILTER or PITCH).",
      "annotation_name": "Attack",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -4818,8 +4772,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -4864,15 +4816,15 @@
      "annotation": "This slice's envelope decay (the envelope shown above: AMP, FILTER or PITCH).",
      "annotation_name": "Decay",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -4881,8 +4833,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -4926,15 +4876,15 @@
      "annotation": "This slice's envelope sustain level (the envelope shown above: AMP, FILTER or PITCH).",
      "annotation_name": "Sustain",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -4943,8 +4893,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -4989,15 +4937,15 @@
      "annotation": "This slice's envelope release (the envelope shown above: AMP, FILTER or PITCH).",
      "annotation_name": "Release",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -5006,8 +4954,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0
     }
    },
@@ -5051,15 +4997,15 @@
      "annotation": "This slice's filter envelope amount: how far it moves the cutoff (up to +-6 octaves).",
      "annotation_name": "Flt Amt",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -5068,8 +5014,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "hidden": 1
     }
@@ -5114,15 +5058,15 @@
      "annotation": "This slice's pitch envelope amount in semitones (up to +-48).",
      "annotation_name": "Pitch Amt",
      "activedialcolor": [
-      0.62,
-      0.65,
-      0.96,
+      0.0,
+      0.85,
+      1.0,
       1.0
      ],
      "activeneedlecolor": [
-      0.62,
-      0.65,
-      0.96,
+      1.0,
+      1.0,
+      1.0,
       1.0
      ],
      "textcolor": [
@@ -5131,8 +5075,6 @@
       1.0,
       1.0
      ],
-     "fontname": "Arial Bold",
-     "fontsize": 9.0,
      "showname": 0,
      "hidden": 1
     }

@@ -20,7 +20,7 @@ var LOCKGROUP = "fm";
 var locked = 0;
 
 // ---- colours (lilac blue branding). Edit freely.
-var C_PLOT  = [0.075, 0.078, 0.10, 1];
+var C_PLOT  = [0.105, 0.108, 0.135, 1];
 var C_CURVE = [0.66, 0.69, 1.00, 1];
 var C_FILL  = [0.30, 0.32, 0.58, 0.45];
 var C_ZERO  = [0.62, 0.65, 0.96, 0.18];

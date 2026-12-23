@@ -237,9 +237,12 @@ def build_voice():
 # --------------------------------------------------------------------- device
 # Branding / layout. Presentation coordinates are [x, y, w, h] on the 169 px tall device.
 LILAC = [0.62, 0.65, 0.96, 1.0]
-KNOBTXT = [1.0, 1.0, 1.0, 1.0]      # knob names and values: bold white
-PANEL_BG = [0.16, 0.165, 0.19, 1.0]
-GRAIN_BG = [0.12, 0.125, 0.145, 1.0]    # Grain / Out modules: a darker shade of PANEL_BG
+KNOBNAME = [0.80, 0.82, 1.0, 0.85]   # knob names (above the knobs): bold lilac
+KNOBVAL = [1.0, 1.0, 1.0, 1.0]       # the value under each knob: white, Live's regular lettering
+NEEDLE = [1.0, 1.0, 1.0, 1.0]        # knob pointer: white
+ACCENT = [0.0, 0.85, 1.0, 1.0]       # knob value arc: cyan
+PANEL_BG = [0.205, 0.21, 0.24, 1.0]
+GRAIN_BG = [0.16, 0.165, 0.19, 1.0]     # Grain / Out / knob areas: a darker shade of PANEL_BG
 
 
 def fill(color):
@@ -373,8 +376,7 @@ JSUI_INFO = {
 def build_device():
     p = Patch()
     c = p.connect
-    tint = {"activedialcolor": LILAC, "activeneedlecolor": LILAC,
-            "textcolor": KNOBTXT, "fontname": "Arial Bold", "fontsize": 9.0}    # the value under each knob
+    tint = {"activedialcolor": ACCENT, "activeneedlecolor": NEEDLE, "textcolor": KNOBVAL}
     tabtint = {"activebgoncolor": LILAC}
     # Per-slice controls. 0 = "Automated and Stored": they show up in Live's automation, can be MIDI / key
     # mapped and get Live's right-click menu. A knob always shows the SELECTED slice, so automating it edits
@@ -648,7 +650,7 @@ def build_device():
     ]
     for label, x, y in (("Type", 618, 1), ("Key", 660, 1), ("Cutoff", 618, 41), ("Res", 660, 41)):
         p.comment(label, [x, 900 + y, 40, 12], pres=[x, y, 40, 12], fontsize=9.0,
-                  textjustification=1, textcolor=KNOBTXT, ignoreclick=1)
+                  textjustification=1, textcolor=KNOBNAME, ignoreclick=1)
 
     def autoparam(k, ln, sn, **kw):      # a parameter with no control of its own on the device
         return p.live("live.dial", [2600 + 60 * k, 300, 44, 48], None, ln, sn, 1, 2, ["", "float"], invisible=H, **kw)
@@ -686,7 +688,7 @@ def build_device():
                                  ("FML1", "Wave", 618, 85, 1), ("FML2", "Amount", 660, 85, 1),
                                  ("FML3", "Pitch", 618, 125, 1), ("FML4", "Fine", 660, 125, 1)):
         lb = p.comment(label, [x, 700 + y, 40, 12], pres=[x, y, 40, 12], varname=vn, fontsize=9.0,
-                       textjustification=1, textcolor=KNOBTXT, ignoreclick=1)
+                       textjustification=1, textcolor=KNOBNAME, ignoreclick=1)
         if hid:
             p.boxes[-1]["box"]["hidden"] = 1
     direct = ()           # actions, not stored slice values

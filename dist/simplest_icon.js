@@ -41,7 +41,7 @@ function lockdim(v) { lockDim = v ? 1 : 0; mgraphics.redraw(); }
 function paint() {
 	paintInner();
 	if (kind === "lock" && lockDim) {
-		mgraphics.set_source_rgba(0.15, 0.155, 0.18, 0.72);
+		mgraphics.set_source_rgba(0.19, 0.195, 0.22, 0.72);
 		mgraphics.rectangle(0, 0, mgraphics.size[0], mgraphics.size[1]);
 		mgraphics.fill();
 	}

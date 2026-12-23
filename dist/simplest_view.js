@@ -12,7 +12,7 @@
 //
 // Samples are dropped onto this area (a live.drop sits behind it in the patch).
 
-var VERSION = "0.55";
+var VERSION = "0.56";
 var DEBUG = 0;           // 1 = print mouse events to the Max Console
 post("Simplest view", VERSION, "loaded\n");
 
@@ -53,7 +53,7 @@ var zTarget = 1, zAnchor = 0, zRel = 0;
 var moving = false;      // view is changing: draw directly instead of caching
 
 // ---- colours (branding: lilac blue). Edit freely.
-var C_BG       = [0.075, 0.078, 0.10, 1];
+var C_BG       = [0.105, 0.108, 0.135, 1];
 var C_BORDER   = [0.62, 0.65, 0.96, 0.55];
 var C_OUTLINE  = [0.66, 0.69, 1.00, 1];    // waveform outline
 var C_FILL     = [0.30, 0.32, 0.58, 1];    // waveform inside (darker lilac blue)
