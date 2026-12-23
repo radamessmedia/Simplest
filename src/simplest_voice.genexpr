@@ -29,7 +29,8 @@ History h_ga(0);
 History h_gb(0);
 History h_goa(0);    // how far each grain has travelled since it started (frames)
 History h_gob(0);
-History h_bk(0);     // Beats: which chunk is playing
+History h_bcs(-1);   // Beats: where the chunk that is playing starts (-1 = none yet)
+History h_btk(0);    // Beats: which transient that is (Rate = Transient)
 History h_boff(0);   // Beats: how far into the chunk the read head is (frames)
 History h_bcur(0);   // Beats: read position last sample
 History h_bg(1);     // Beats: gain last sample
@@ -90,8 +91,10 @@ History h_fr32(0);
 // 35 FM wave (0 sine, 1 tri, 2 saw, 3 square, 4 noise)   36 FM pitch (st)   37 FM fine (cents)   38 FM amount (%)
 // 39-41 amp curve A/D/R   42-44 filter curve A/D/R   45-47 pitch curve A/D/R   (-100..100, + bulges up)
 // 48 filter keytrack (%, -300..300): how much the cutoff follows the played key (from Root) + the slice's Pitch
-NP = 49;
-G = 6272;
+// 49 Beats rate (0 transients, 1..6 = 1/32 1/16 1/8 1/4 1/2 Bar)   50 Beats loop (0 Once, 1 Fwd, 2 B&F)
+// After the globals: G + 16 = number of transients, G + 17.. = their positions in frames (sorted).
+NP = 51;
+G = 6528;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -107,7 +110,7 @@ ga = h_ga;
 gb = h_gb;
 goa = h_goa;
 gob = h_gob;
-bk = h_bk; boff = h_boff; bcur = h_bcur; bg = h_bg; bpp = h_bpp; bpg = h_bpg; bxf = h_bxf;
+bcs = h_bcs; btk = h_btk; boff = h_boff; bcur = h_bcur; bg = h_bg; bpp = h_bpp; bpg = h_bpg; bxf = h_bxf;
 env = h_env;
 velg = h_velg;
 l1 = h_l1;
@@ -163,10 +166,11 @@ if (ptrig != lasttrig) {
 				gb = st;
 				goa = 0;
 				gob = 0;
-				bk = 0;
+				bcs = -1;
+				btk = 0;
 				boff = 0;
 				bcur = st;
-				bg = 1;
+				bg = 0;
 				bxf = 0;
 				env = 0;
 				rel = 0;
@@ -434,30 +438,79 @@ if (active > 0.5) {
 		fmmul = pow(2, fmo * fmamt * 2) / fmavg;
 	}
 	if (wmode == 1) {
-		// Beats: the slice is cut into sixteenth-note chunks (of the sample's tempo). Each chunk plays at its
-		// own pitch and speed; only the time from one chunk's start to the next is stretched. A chunk that runs
-		// out of material before the next one is due fades out over its last few ms and leaves a gap (it never
-		// reads on into the next chunk: that would sound the next hit early). A chunk that is cut short by the
-		// next one fades out over 3 ms. At the sample's own tempo the slice comes out unchanged.
-		chf = peek(prm, G + 6, 0);
-		chf = (chf > 32) ? chf : 0.125 * bsr;
+		// Beats: the slice is cut into chunks, either on a note grid of the sample's tempo (Rate) or at its
+		// transients. Each chunk plays at its own pitch and speed; only the time from one chunk's start to the
+		// next is stretched. A chunk cut short by the next one fades out over 3 ms under it. A chunk that runs
+		// out of material before the next one is due either fades out and leaves a gap (Once), or keeps its
+		// second half going: jumping back to the middle (Fwd) or running back and forth (B&F).
+		// At the sample's own tempo the slice comes out unchanged.
 		adv = srr / tstr;                                  // how fast we move through the slice
 		brate = srr * ratio * fmmul;                       // how fast each chunk itself plays
 		xfn = 0.003 * samplerate;
-		bkn = floor((pos - s0) / chf);
-		if (bkn != bk) {
+		brm = floor(peek(prm, b + 49, 0) + 0.5);           // Rate: 0 = transients, 1..6 = 1/32 1/16 1/8 1/4 1/2 Bar
+		blp = floor(peek(prm, b + 50, 0) + 0.5);           // Loop: 0 Once, 1 Fwd, 2 B&F
+		eend = (mode == 2) ? blen : e0;                    // where the last chunk ends
+		if (brm > 0.5) {
+			chf = peek(prm, G + 6, 0);                     // one sixteenth note, in frames
+			chf = ((chf > 32) ? chf : 0.125 * bsr) * pow(2, brm - 2);
+			cs = s0 + floor((pos - s0) / chf) * chf;
+			cl = chf;
+		} else {
+			// transients (found by the brain, sorted, listed after the globals): the chunk is from the last
+			// one at or before the read head to the next one
+			tn = peek(prm, G + 16, 0);
+			btk = clamp(btk, 0, max(tn - 1, 0));
+			if (peek(prm, G + 17 + btk, 0) > pos) {
+				btk = 0;
+			}
+			while (btk + 1 < tn && peek(prm, G + 18 + btk, 0) <= pos) {
+				btk = btk + 1;
+			}
+			cs = s0;
+			ce = eend;
+			if (tn > 0.5) {
+				if (peek(prm, G + 17 + btk, 0) > pos) {
+					ce = min(peek(prm, G + 17 + btk, 0), eend);          // before the first transient
+				} else {
+					cs = max(peek(prm, G + 17 + btk, 0), s0);
+					ce = (btk + 1 < tn) ? min(peek(prm, G + 18 + btk, 0), eend) : eend;
+				}
+			}
+			cl = max(ce - cs, 64);
+		}
+		if (cs != bcs) {
 			bpp = bcur + brate;                            // where the outgoing chunk's read head is now
 			bpg = bg;
-			bk = bkn;
-			boff = pos - s0 - bk * chf;                    // start exactly where the slice is (a fraction of a frame in)
+			bcs = cs;
+			boff = pos - cs;                               // start exactly where the slice is (a fraction of a frame in)
 			// The new chunk starts at full level straight away, so a drum hit keeps its attack; the outgoing
 			// chunk fades out underneath it. If both are at the same place (the sample's own tempo) there is
 			// nothing to fade: the audio simply carries on.
-			bxf = (abs(bpp - (s0 + bk * chf + boff)) < 1.5) ? 0 : xfn;
+			bxf = (abs(bpp - pos) < 1.5) ? 0 : xfn;
 		}
-		bcur = s0 + bk * chf + boff;
-		bfl = min(0.004 * bsr, chf * 0.25);
-		bg = (brate > adv * 1.0005) ? clamp((chf - boff) / bfl, 0, 1) : 1;
+		// boff = how far this chunk has played. Up to the chunk's length that is simply the place in it;
+		// beyond, it depends on Loop.
+		hl = cl * 0.5;
+		bfl = min(0.004 * bsr, cl * 0.25);
+		bout = (brate > adv * 1.0005) ? 1 : 0;             // will the chunk run out before the next one?
+		bg = 1;
+		bo = boff;
+		if (boff <= cl) {
+			if (bout > 0.5 && blp != 2) {
+				bg = clamp((cl - boff) / bfl, 0, 1);       // Once: fade to the gap. Fwd: fade into the jump back
+			}
+		} else if (blp < 0.5) {
+			bo = cl;
+			bg = 0;
+		} else if (blp < 1.5) {
+			bph = wrap(boff - cl, 0, hl);                  // Fwd: round the second half, with a short dip at the join
+			bo = hl + bph;
+			bg = clamp(min(bph, hl - bph) / bfl, 0, 1);
+		} else {
+			bph = wrap(boff - cl, 0, cl);                  // B&F: back to the middle, then forward again
+			bo = (bph < hl) ? cl - bph : bph;
+		}
+		bcur = cs + bo;
 		if (mode == 1) {
 			bcur = wrap(bcur, s0, e0);
 		} else {
@@ -799,7 +852,7 @@ h_ga = ga;
 h_gb = gb;
 h_goa = goa;
 h_gob = gob;
-h_bk = bk; h_boff = boff; h_bcur = bcur; h_bg = bg; h_bpp = bpp; h_bpg = bpg; h_bxf = bxf;
+h_bcs = bcs; h_btk = btk; h_boff = boff; h_bcur = bcur; h_bg = bg; h_bpp = bpp; h_bpg = bpg; h_bxf = bxf;
 h_env = env;
 h_velg = velg;
 h_l1 = l1;

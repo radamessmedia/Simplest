@@ -72,10 +72,12 @@ for (const mode of [BEATS, TEXTURE, REPITCH, COMPLEX]) {
   ok(Math.abs(r.B.prm.data[0][r.brain.G + 6] - SR * 60 / 125 / 4) < 0.01, 'a sixteenth note of the sample\'s tempo is passed to the voices');
   r.out.length = 0; r.brain.bpmdetect(); ok(tag()[0] === 120 && tag()[1] === 0, 'double-click: works the tempo out from the length (2 s = 1 bar: ' + tag()[0] + ' BPM)');
   r.out.length = 0; r.brain.bpmlink(1); ok(tag()[1] === 1 && tag()[0] === 100, 'chain: links back to the set');
-  const act = () => Object.fromEntries(r.out.filter(o => o[0] === 7 && o[2] === 'send' && o[4] === 'active').map(o => [o[3], o[5]]));
-  const want = { 0: '0000', 1: '1000', 2: '1111', 3: '1000', 4: '1110' };
-  let good = true; for (let m = 0; m <= 4; m++) { r.out.length = 0; r.brain.p('algo', m === 0 ? 1 : m); if (m === 0) { r.out.length = 0; r.brain.p('algo', 0); } const a = act(); if ([a.GStretch, a.GSpeed, a.GGrain, a.GSpray].join('') !== want[m]) good = false; }
-  ok(good, 'knobs lit per mode: Off none; Beats and Re-Pitch Stretch only; Texture all four; Complex Stretch, Speed, Grain');
+  // each mode shows its own knobs and hides the rest
+  const vis = {}; const seen = () => { for (const o of r.out) if (o[0] === 7 && (o[2] === 'show' || o[2] === 'hide')) vis[o[3]] = o[2] === 'show'; return Object.keys(vis).filter(k => vis[k] && /^G(Stretch|Speed|Grain|Spray|Rate|Loop)$/.test(k)).sort().join(' '); };
+  const want = { 1: 'GLoop GRate GStretch', 2: 'GGrain GSpeed GSpray GStretch', 3: 'GStretch', 4: 'GGrain GSpeed GStretch', 0: '' };
+  let good = true, got = []; for (const m of [1, 2, 3, 4, 0]) { r.out.length = 0; r.brain.p('algo', m); const s = seen(); got.push(s || '(none)'); if (s !== want[m]) good = false; }
+  ok(good, 'knobs shown per mode: Beats ' + got[0] + '; Texture ' + got[1] + '; Re-Pitch ' + got[2] + '; Complex ' + got[3] + '; Off ' + got[4]);
+  ok(vis.RateL === false && vis.SpeedL === false && ['RateL', 'LoopL', 'SpeedL', 'GrainL', 'SprayL'].every(k => k in vis), 'their name labels are shown and hidden with them');
   // a set saved before the Warp menu: "Stretch on" (1) must come back as Texture (2)
   r.brain.select(2); r.brain.p('algo', TEXTURE); const sv = r.brain.getvalueof(); const old = sv.slice(); old[0] = 11; for (let i = 0; i < old[1]; i++) if (old[3 + 3 * i] === 2 && old[4 + 3 * i] === 2) old[4 + 3 * i] = 1;
   const r2 = rig(DIST, { noinit: true }); r2.brain.setvalueof(...old); r2.brain.init('S', 'SL', 'PR'); ok(r2.B.prm.data[0][1 * r2.brain.NP + 2] === 2, 'a set saved with Stretch on reopens as Texture (same sound as before)');
@@ -97,3 +99,40 @@ for (const mode of [BEATS, TEXTURE, REPITCH, COMPLEX]) {
 { const r = rig(DIST, { frames: SR * 2, slices: 4, fill: sine(330) }); r.brain.samplebpm(120); r.brain.bpmlink(0); r.brain.tempo(90); r.brain.p('algo', BEATS); r.brain.p('mode', 1);
   r.voices[0].noteOn(0, 127); const o = r.run(SR * 3); ok(o.A[o.A.length - 1] > 0.5 && finite(o.L) && rms(o.L.subarray(SR * 2)) > 0.05, 'Beats in Loop mode keeps cycling');
   r.voices[0].noteOff(0); const o2 = r.run(SR / 2); ok(o2.A[o2.A.length - 1] < 0.5, '  and releases on note-off'); }
+// 11. Beats Rate: the grid the slice is cut on
+{ let seed = 3; const nz = []; for (let i = 0; i < 1200; i++) { seed = (seed * 1664525 + 1013904223) % 4294967296; nz.push(seed / 2147483648 - 1); }
+  const burst = k => k >= 0 && k < 1100 ? nz[Math.floor(k)] * Math.exp(-k / 250) * 0.8 : 0;
+  const hits = i => burst(i % 5512.5);                                   // a hit every sixteenth (120 BPM)
+  const onsets = L => { const t = []; let last = -9999; for (let i = 0; i + 64 <= L.length; i += 16) { const on = rms(L.subarray(i, i + 64)) > 0.15; if (on && i - last > 2000) t.push(i); if (on) last = i; } return t; };
+  const near = (a, b, tol) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < tol);
+  const RATE = { trans: 0, n32: 1, n16: 2, n8: 3, n4: 4, n2: 5, bar: 6 };
+  const o8 = onsets(play(BEATS, 90, { fill: hits, set: b => b.p('brate', RATE.n8) }).L).slice(0, 6);
+  ok(near(o8, [0, 5512, 14700, 20212, 29400, 34912], 60), 'Rate 1/8 at 90 BPM: hits stay in pairs, each pair moved as one (' + o8.join(', ') + ')');
+  const o32 = onsets(play(BEATS, 90, { fill: hits, set: b => b.p('brate', RATE.n32) }).L).slice(0, 4);
+  ok(near(o32, [0, 7350, 14700, 22050], 60), 'Rate 1/32 at 90 BPM: every hit on the new grid (' + o32.join(', ') + ')');
+  const ob = onsets(play(BEATS, 90, { fill: hits, set: b => b.p('brate', RATE.bar) }).L).slice(0, 4);
+  ok(near(ob, [0, 5512, 11025, 16537], 60), 'Rate Bar: the whole bar is one chunk, so the hits keep their original spacing (' + ob.join(', ') + ')');
+  // Transient: hits that are NOT on a grid
+  const at = [0, 4200, 11025, 13500, 22050, 30000, 33075, 41000, 44100, 51000, 55125, 60500, 66150, 72000, 77175, 84000];
+  const swing = i => { let v = 0; for (const a of at) v += burst(i - a); return v; };
+  const tr = b => { b.p('brate', RATE.trans); };
+  const same = play(BEATS, 120, { fill: swing, set: tr, n: SR * 3 }); let d = 0; for (let i = 100; i < same.end - 200; i++) d = Math.max(d, Math.abs(same.L[i] - swing(i)));
+  ok(d < 0.02, 'Rate Transient at the sample\'s own tempo: unchanged (max difference ' + d.toFixed(4) + ')');
+  const slow = play(BEATS, 60, { fill: swing, set: tr }); const os = onsets(slow.L);
+  ok(near(os, at.map(x => x * 2), 400), 'Rate Transient at half tempo: all ' + os.length + ' off-grid hits land at twice their original time (worst error ' + Math.max(...os.map((x, i) => Math.abs(x - at[i] * 2))).toFixed(0) + ' samples)');
+  let dd = 0; const tb = slow.r.B.prm.data[0][slow.r.brain.G + 17 + 5];      // where the brain put the 6th chunk's start
+  for (let i = 200; i < 1000; i++) dd = Math.max(dd, Math.abs(slow.L[Math.round(tb * 2) + i] - swing(tb + i)));
+  ok(dd < 0.05 && Math.abs(tb - at[5]) < 40, '  and each hit plays at its own speed (not stretched); chunk starts ' + (tb - at[5]) + ' samples from the hit');
+  const cnt = slow.r.B.prm.data[0][slow.r.brain.G + 16]; ok(cnt >= 14 && cnt <= 18, 'the brain found ' + cnt + ' transients for 16 hits');
+  const noTr = play(BEATS, 60, { fill: swing, n: 100 }); ok(noTr.r.B.prm.data[0][noTr.r.brain.G + 16] === 0, 'transients are only worked out when a slice uses Rate = Transient'); }
+// 12. Beats Loop: what fills the gap when a chunk ends early (half tempo, a steady tone)
+{ const gapShare = L => { let q = 0, n = 0; for (let i = 4000; i + 220 <= L.length - 4000; i += 220) { n++; if (rms(L.subarray(i, i + 220)) < 0.02) q++; } return q / n; };
+  const maxStep = L => { let m = 0; for (let i = 4001; i < L.length - 4000; i++) m = Math.max(m, Math.abs(L[i] - L[i - 1])); return m; };
+  const once = play(BEATS, 60, { set: b => b.p('bloop', 0) }), fwd = play(BEATS, 60, { set: b => b.p('bloop', 1) }), bf = play(BEATS, 60, { set: b => b.p('bloop', 2) });
+  ok(gapShare(once.L) > 0.4, 'Loop Once: silence between chunks (' + Math.round(gapShare(once.L) * 100) + '% of the time)');
+  ok(gapShare(fwd.L) < 0.05 && rms(fwd.L) > rms(once.L) * 1.2, 'Loop Fwd: the gaps are filled (' + Math.round(gapShare(fwd.L) * 100) + '% silence)');
+  ok(gapShare(bf.L) === 0 && maxStep(bf.L) < 0.05 && finite(bf.L), 'Loop B&F: filled with no jumps at all (largest step ' + maxStep(bf.L).toFixed(3) + ', a 440 Hz tone alone makes 0.031)');
+  ok(maxStep(fwd.L) < 0.08, 'Loop Fwd: no clicks at the joins (largest step ' + maxStep(fwd.L).toFixed(3) + ')');
+  ok(Math.abs(once.end - fwd.end) < 3 && Math.abs(once.end - bf.end) < 3, 'the Loop setting does not change the slice\'s length');
+  const f1 = play(BEATS, 120, { set: b => b.p('bloop', 2), n: SR * 3 }); let d = 0; for (let i = 100; i < f1.end - 200; i++) d = Math.max(d, Math.abs(f1.L[i] - Math.sin(2 * Math.PI * 440 * i / SR) * 0.5));
+  ok(d < 1e-6, 'at the sample\'s own tempo no looping happens: unchanged'); }

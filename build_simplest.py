@@ -307,7 +307,7 @@ INFO = {
     "Volume": "Output volume.",
     "Global Mode": "On: every knob and display edits ALL slices at once (each slice keeps its own note and start position). The padlocks are greyed out. Off: edits go to the selected slice only.",
     "S Select": "The slice you are editing. Click a slice in the waveform to choose it.",
-    "S Warp Mode": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: sixteenth-note chunks at their own pitch, best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
+    "S Warp Mode": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: chunks at their own pitch (Rate and Loop knobs), best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
     "S Gate": "One Shot and Thru stop when you release the key.",
     "S Choke": "Slices in the same choke group cut each other off (e.g. open/closed hi-hat).",
     "S Note": "The MIDI note that plays this slice. Several slices may share a note to layer them.",
@@ -330,6 +330,8 @@ INFO = {
     "S Filter Keytrack": "How much the cutoff follows the key you play (counted from the Root note) and the slice's Pitch. +100% = it moves by the same interval, so higher keys are brighter; up to +-300% for three times that. Negative = the opposite way.",
     "S Filter Freq": "Filter cutoff frequency (DJ: the sweep position; Formant: the vowel).",
     "S Filter Res": "Filter resonance.",
+    "S Beats Rate": "Beats mode: where the slice is cut into chunks. Trans = at its transients (set how many with the Sens knob in Transient slicing); otherwise a note value of the sample's tempo.",
+    "S Beats Loop": "Beats mode, when a chunk ends before the next one is due (slower tempo, or pitched up): Once = fade out and leave a gap; Fwd = keep looping its second half; B&F = run its second half back and forth.",
     "S FM Wave": "FM modulator waveform: Sine, Tri, Saw, Square or Noise (a new random value every cycle; Pitch sets how fast).",
     "S FM Pitch": "FM modulator pitch in semitones, relative to the slice (it tracks the slice's pitch).",
     "S FM Fine": "FM modulator fine tuning in cents.",
@@ -630,6 +632,11 @@ def build_device():
         ("speed", dial(gx[1], KNOB_Y2, "S Speed", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
         ("grain", dial(gx[2], KNOB_Y2, "S Grain", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Grain", mn=10, mx=400, unit=2, exponent=2, invisible=H)),
         ("spray", dial(gx[3], KNOB_Y2, "S Spray", extra={"showname": 0}, dh=KNOB_H, sn="Spray", mn=0, mx=500, unit=2, exponent=2, invisible=H)),
+        # Beats mode's own knobs (Rate in Speed's spot, Loop in Grain's)
+        ("brate", dial(gx[1], KNOB_Y2, "S Beats Rate", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Rate", ptype=2,
+                       enum=["Trans", "1/32", "1/16", "1/8", "1/4", "1/2", "Bar"], unit=10, invisible=H)),
+        ("bloop", dial(gx[2], KNOB_Y2, "S Beats Loop", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Loop", ptype=2,
+                       enum=["Once", "Fwd", "B&F"], unit=10, invisible=H)),
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
         ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
@@ -661,15 +668,16 @@ def build_device():
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",
-          "stretch": "GStretch", "speed": "GSpeed", "grain": "GGrain", "spray": "GSpray"}
+          "stretch": "GStretch", "speed": "GSpeed", "grain": "GGrain", "spray": "GSpray",
+          "brate": "GRate", "bloop": "GLoop"}
     for name, oid in per:                       # Dist/FM knobs: named for show/hide; FM starts hidden
         if name in VN:
             box = [bb["box"] for bb in p.boxes if bb["box"]["id"] == oid][0]
             box["varname"] = VN[name]
             if name.startswith("fm"):
                 box["hidden"] = 1
-            if box["varname"].startswith("G"):      # Grain knobs start greyed out (Stretch is off by default);
-                box["active"] = 0                   # the brain lights them when Stretch is on for the slice
+            if box["varname"].startswith("G"):      # Warp knobs start hidden (Warp is Off by default);
+                box["hidden"] = 1                   # the brain shows the ones the chosen mode uses
     # name labels of the Slice module's knobs (same bold lilac lettering as every other knob name)
     for label, x in (("Pitch", dx[0]), ("Gain", dx[1]), ("Pan", dx[2])):
         jsui("simplest_label.js", [x, 52, 44, LABEL_H], "label", [label])
@@ -677,8 +685,9 @@ def build_device():
     # name labels of the knobs under the waveform (Stretch has its button there instead)
     for vn, label, x, w, hid in (("SlicesL", "Slices", kx[1], 44, 0), ("SensL", "Sens", kx[1], 44, 1),
                                  ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
-                                 ("SpeedL", "Speed", gx[1], 36, 0), ("GrainL", "Grain", gx[2], 36, 0),
-                                 ("SprayL", "Spray", gx[3], 44, 0)):
+                                 ("SpeedL", "Speed", gx[1], 36, 1), ("GrainL", "Grain", gx[2], 36, 1),
+                                 ("RateL", "Rate", gx[1], 36, 1), ("LoopL", "Loop", gx[2], 36, 1),
+                                 ("SprayL", "Spray", gx[3], 44, 1)):
         # drawn by a small script in the very same box as the Stretch button, so the names sit level with it
         jsui("simplest_label.js", [x, KNOB_Y, w, LABEL_H], "label", [label])
         p.boxes[-1]["box"].update({"varname": vn, "ignoreclick": 1})

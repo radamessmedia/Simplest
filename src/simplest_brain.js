@@ -16,7 +16,7 @@ setoutletassist(7, "to thispatcher: show/hide controls");
 setoutletassist(8, "to FM display");
 setoutletassist(9, "sample file to load (dice / previous / next buttons)");
 
-var NP = 49;          // params per slice (must match the gen~ voice)
+var NP = 51;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
@@ -27,7 +27,7 @@ var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutof
              "pattack", "pdecay", "psustain", "prelease", "pamt",
              "fmwave", "fmpitch", "fmfine", "fmamt",
              "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve",
-             "fkey"];
+             "fkey", "brate", "bloop"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
@@ -36,7 +36,8 @@ var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
              1, 300, 0, 200, 0,                  // pitch envelope: ms, sustain 0-1, amount in semitones
              0, 0, 0, 0,                         // FM: wave, pitch (st), fine (cents), amount (%)
              0, 0, 0, 0, 0, 0, 0, 0, 0,          // envelope curves A/D/R for amp, filter, pitch (-100..100)
-             0];                                 // filter keytrack (%)
+             0,                                  // filter keytrack (%)
+             2, 0];                              // Beats: rate (2 = 1/16), loop (0 = Once)
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -74,7 +75,7 @@ var LOCKGROUPS = {
 	pitch:    ["pitch"],
 	gain:     ["gain"],
 	pan:      ["pan"],
-	grain:    ["stretch", "speed", "grain", "spray"],
+	grain:    ["stretch", "speed", "grain", "spray", "brate", "bloop"],
 	filter:   ["ftype", "cutoff", "res", "fkey"],
 	dist:     ["dtype", "drive", "dshape", "dbias", "dmix"],
 	envamp:   ["attack", "decay", "sustain", "release", "acurve", "dcurve", "rcurve"],
@@ -140,6 +141,7 @@ function init(sampleName, slicesName, paramsName) {
 function loaded() {
 	loadCount++;
 	envDb = null;
+	transDirty = true;
 	// when a Live set reopens, the sample finishes loading after the saved markers were applied
 	if (justRestored && smpBuf && smpBuf.framecount() === frames) {
 		justRestored = false;
@@ -258,7 +260,7 @@ function showSliceControls() {
 	for (var k in vis) outlet(7, "script", vis[k] ? "show" : "hide", k);
 }
 function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) userRebuild(); }
-function sens(v) { sensVal = v; if (smode === 2) userRebuild(); }
+function sens(v) { sensVal = v; if (smode === 2) userRebuild(); transDirty = true; writeGlobals(); }
 function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) userRebuild(); }
 function samplebpm(v) {
 	// typing a BPM while linked means "I want my own BPM": unlink (ignored while a set is loading)
@@ -449,7 +451,8 @@ function buildEnvelope() {
 	envDb = e;
 }
 
-function detectTransients() {
+function detectTransients(cap) {
+	cap = cap || MAXS;
 	if (!envDb) buildEnvelope();
 	var e = envDb;
 	var thr = 14 - sensVal * 0.12;          // sensitivity 0..100 -> 14..2 dB rise
@@ -464,7 +467,7 @@ function detectTransients() {
 			var at = Math.max(0, (h - 1) * HOP);   // back up one hop so the attack isn't clipped
 			if (at > out[out.length - 1]) out.push(at);
 			last = h;
-			if (out.length >= MAXS) break;
+			if (out.length >= cap) break;
 		}
 	}
 	return out;
@@ -542,6 +545,7 @@ function writeGlobals() {
 	var bpm = currentBpm(), ratio = liveTempo > 0 ? bpm / liveTempo : 1;
 	prmBuf.poke(1, G, [bufSR, starts.length, GLOB.root, Math.max(0, Math.min(100, GLOB.vel)) / 100,
 	                   Math.max(0.05, Math.min(20, ratio)), GLOB.mono, bufSR * 60 / Math.max(20, bpm) / 4]);
+	if (transDirty) writeTrans();
 }
 
 // ---- sample tempo tag (top right of the waveform): always visible, because warping depends on it
@@ -570,7 +574,40 @@ function bpmdetect() {
 function writeAllParams() {
 	if (!prmBuf) return;
 	prmBuf.poke(1, 0, P);
+	transDirty = true;
 	writeGlobals();
+}
+
+// ---- transients for the Beats warp mode (Rate = Transient). The voices read them after the globals:
+// G + 16 = how many, G + 17.. = their positions in frames. Finding them means analysing the whole sample,
+// so it is only done while some slice actually uses that setting, and only when something changed.
+var transDirty = true, MAXTRANS = 2000;
+function transNeeded() {
+	for (var s2 = 0; s2 < MAXS; s2++) if (P[s2 * NP + 2] === 1 && P[s2 * NP + 49] === 0) return true;
+	return false;
+}
+function writeTrans() {
+	if (!prmBuf) return;
+	transDirty = false;
+	var t = [];
+	if (frames > 0 && transNeeded()) {
+		var keepMaster = masterStart;
+		masterStart = 0;                 // the whole sample, whatever the slicing start is
+		t = detectTransients(MAXTRANS);
+		masterStart = keepMaster;
+		// The detector works in steps of HOP frames and backs up a little, which is fine for slicing. For
+		// warping, a chunk must start right on the hit, or the hit lands late by that much: move each one to
+		// where the sound actually starts (the first sample above a tenth of the local peak).
+		for (var ti = 1; ti < t.length; ti++) {
+			var seg = smpBuf.peek(1, t[ti], Math.min(HOP * 3, frames - t[ti]));
+			if (!seg || !seg.length) continue;
+			var pk = 0, q;
+			for (q = 0; q < seg.length; q++) if (Math.abs(seg[q]) > pk) pk = Math.abs(seg[q]);
+			for (q = 0; q < seg.length; q++) if (Math.abs(seg[q]) > pk * 0.1) break;
+			t[ti] = t[ti] + Math.max(0, q - 8);
+		}
+	}
+	prmBuf.poke(1, G + 16, [t.length].concat(t));
 }
 
 function sendInfo() {
@@ -647,6 +684,7 @@ function p(name, v) {
 	if (i === NOTE) sendMap();
 	if (name === "mode") outlet(6, "modestate", v);
 	if (name === "algo") sendGrainActive();
+	if (name === "algo" || name === "brate") { transDirty = true; writeGlobals(); }
 	if (CURVE.indexOf(name) >= 0) sendCurve();
 	if (name === "ftype" || name === "cutoff" || name === "res" || name === "fkey") sendFilter();
 	if (FMNAMES.indexOf(name) >= 0) sendFM();
@@ -684,18 +722,19 @@ function pset(name, v) {
 
 // The Grain knobs (Stretch, Speed, Grain, Spray) only do something while Stretch is on for the selected
 // slice: grey them out (and make them ignore the mouse) when it is off.
-// Which Grain knobs matter depends on the Warp mode of the selected slice (0 Off, 1 Beats, 2 Texture,
-// 3 Re-Pitch, 4 Complex): Stretch in every mode but Off; Speed and Grain in the two grain modes
-// (Texture, Complex); Spray in Texture only.
+// Each Warp mode shows its own knobs under the waveform; the others are hidden.
+//   0 Off: none    1 Beats: Stretch, Rate, Loop    2 Texture: Stretch, Speed, Grain, Spray
+//   3 Re-Pitch: Stretch    4 Complex: Stretch, Speed, Grain
+// (Rate shares Speed's spot and Loop shares Grain's.)
 function sendGrainActive() {
 	var m = Math.round(P[sel * NP + 2]);
 	if (m === grainShown) return;
 	grainShown = m;
-	var grainy = (m === 2 || m === 4) ? 1 : 0;
-	var act = { GStretch: m > 0 ? 1 : 0, GSpeed: grainy, GGrain: grainy, GSpray: m === 2 ? 1 : 0 };
-	for (var k in act) outlet(7, "script", "send", k, "active", act[k]);
-	var labels = { SpeedL: "GSpeed", GrainL: "GGrain", SprayL: "GSpray" };     // name labels grey out with them
-	for (var l in labels) outlet(7, "script", "send", l, "dim", act[labels[l]] ? 0 : 1);
+	var grainy = (m === 2 || m === 4);
+	var show = { GStretch: m > 0, GSpeed: grainy, SpeedL: grainy, GGrain: grainy, GrainL: grainy,
+	             GSpray: m === 2, SprayL: m === 2, GRate: m === 1, RateL: m === 1, GLoop: m === 1, LoopL: m === 1 };
+	for (var k in show) if (!show[k]) outlet(7, "script", "hide", k);       // hide first, then show: two knobs
+	for (var k2 in show) if (show[k2]) outlet(7, "script", "show", k2);     // never sit in one spot at once
 }
 
 function sendFilter() {
@@ -893,6 +932,8 @@ var RANDOM = {
 	speed:   function () { return Math.random() < 0.2 ? -Math.round(rnd(50, 150)) : Math.round(rnd(50, 150)); },
 	grain:   function () { return Math.round(rnd(20, 200)); },
 	spray:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(5, 120)); },
+	brate:   function () { var r = [0, 1, 2, 2, 2, 3]; return r[Math.floor(Math.random() * r.length)]; },
+	bloop:   function () { return Math.floor(rnd(0, 3)); },
 	ftype:   function () { return pick([25, 20, 10, 10, 10, 10, 15]); },   // Off, LP, HP, BP, Comb, Formant, DJ
 	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
 	res:     function () { return Math.round(rnd(0, 70)); },
