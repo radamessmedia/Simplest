@@ -612,7 +612,8 @@ def build_device():
 
     # ---- per-slice controls
     slicenum = numbox([hx[4], 7, 50, 15], "S Select", "Slice", ptype=1, mn=1, mx=128, unit=9,
-                      units="Slice %d", invisible=H)
+                      units="Slice %d", invisible=2)   # 2 = hidden from Live: this box follows the notes you play
+    # (Show Last Played), and as a Live parameter every played note was written into the clip as automation
     r2 = spread([36, 58, 36])          # Gate / Choke / Note
     gx = [col(3), col(4, 36), col(5, 36), col(6)]   # Grain knobs: same spacing as the slicing knobs. The two
     # middle ones (Speed, Grain) have narrower boxes (same centres) so the padlock between them overlaps nothing.
@@ -622,7 +623,7 @@ def build_device():
         ("gate", text([r2[0], 30, 36, 15], "S Gate", "Gate", "Gate", 1, invisible=H)),
         ("choke", menu([r2[1], 30, 58, 15], "S Choke", "Choke",
                        ["No Choke"] + ["Choke %d" % g for g in range(1, 9)], invisible=H)),
-        ("note", numbox([r2[2], 30, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=H)),
+        ("note", numbox([r2[2], 30, 36, 15], "S Note", "Note", ptype=1, mn=0, mx=127, unit=8, invisible=2)),   # hidden from Live for the same reason (the brain saves the note map itself)
         ("pitch", dial(dx[0], 52 + LABEL_H, "S Pitch", "Pitch", extra={"showname": 0}, dh=KNOB_H, mn=-48, mx=48, unit=7, invisible=H)),
         ("gain", dial(dx[1], 52 + LABEL_H, "S Gain", "Gain", extra={"showname": 0}, dh=KNOB_H, mn=-60, mx=12, unit=4, invisible=H)),
         ("pan", dial(dx[2], 52 + LABEL_H, "S Pan", "Pan", extra={"showname": 0}, dh=KNOB_H, mn=-50, mx=50, unit=6, invisible=H)),
@@ -638,6 +639,8 @@ def build_device():
                        enum=["Trans", "1/32", "1/16", "1/8", "1/4", "1/2", "Bar"], unit=10, invisible=H)),
         ("bloop", dial(gx[2], KNOB_Y2, "S Beats Loop", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Loop", ptype=2,
                        enum=["Once", "Fwd", "B&F"], unit=10, invisible=H)),
+        # Complex mode's own knob (in Spray's spot)
+        ("formant", dial(gx[3], KNOB_Y2, "S Formant", extra={"showname": 0}, dh=KNOB_H, sn="Formant", mn=0, mx=100, unit=5, invisible=H)),
         # Dist / FM knobs (right half of the module). Names are separate labels above the knobs (see below),
         # values show in the display on the left.
         ("dtype", dial(618, 97, "S Dist Type", "Type", ptype=2, enum=["Soft", "Hard", "Fold", "Tube", "Rectify", "Crush"], unit=10, dw=40, dh=26, invisible=H, extra={"showname": 0, "shownumber": 0})),
@@ -674,14 +677,14 @@ def build_device():
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",
           "stretch": "GStretch", "speed": "GSpeed", "grain": "GGrain", "spray": "GSpray",
-          "brate": "GRate", "bloop": "GLoop"}
+          "brate": "GRate", "bloop": "GLoop", "formant": "GFormant"}
     for name, oid in per:                       # Dist/FM knobs: named for show/hide; FM starts hidden
         if name in VN:
             box = [bb["box"] for bb in p.boxes if bb["box"]["id"] == oid][0]
             box["varname"] = VN[name]
             if name.startswith("fm"):
                 box["hidden"] = 1
-            if box["varname"] in ("GRate", "GLoop"):   # the device opens in Texture: its four knobs show, and
+            if box["varname"] in ("GRate", "GLoop", "GFormant"):   # the device opens in Texture: its four knobs show, and
                 box["hidden"] = 1                      # Beats' two are hidden (the brain switches them per mode)
     # name labels of the Slice module's knobs (same bold lilac lettering as every other knob name)
     for label, x in (("Pitch", dx[0]), ("Gain", dx[1]), ("Pan", dx[2])):
@@ -692,7 +695,7 @@ def build_device():
                                  ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
                                  ("SpeedL", "Speed", gx[1], 36, 0), ("GrainL", "Grain", gx[2], 36, 0),
                                  ("RateL", "Rate", gx[1], 36, 1), ("LoopL", "Loop", gx[2], 36, 1),
-                                 ("SprayL", "Spray", gx[3], 44, 0)):
+                                 ("SprayL", "Spray", gx[3], 44, 0), ("FormantL", "Formant", gx[3], 44, 1)):
         # drawn by a small script in the very same box as the Stretch button, so the names sit level with it
         jsui("simplest_label.js", [x, KNOB_Y, w, LABEL_H], "label", [label])
         p.boxes[-1]["box"].update({"varname": vn, "ignoreclick": 1})

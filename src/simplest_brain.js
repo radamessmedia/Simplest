@@ -16,7 +16,7 @@ setoutletassist(7, "to thispatcher: show/hide controls");
 setoutletassist(8, "to FM display");
 setoutletassist(9, "sample file to load (dice / previous / next buttons)");
 
-var NP = 51;          // params per slice (must match the gen~ voice)
+var NP = 52;          // params per slice (must match the gen~ voice)
 var MAXS = 128;       // max slices
 var G = MAXS * NP;    // index of globals in the params buffer
 
@@ -27,7 +27,7 @@ var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutof
              "pattack", "pdecay", "psustain", "prelease", "pamt",
              "fmwave", "fmpitch", "fmfine", "fmamt",
              "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve",
-             "fkey", "brate", "bloop"];
+             "fkey", "brate", "bloop", "formant"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
 var DEF   = [0, 1, 2, 0, 1, 0, DJ, DJ_CENTRE,          // Warp = Texture (2) and gate on by default
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
@@ -37,7 +37,8 @@ var DEF   = [0, 1, 2, 0, 1, 0, DJ, DJ_CENTRE,          // Warp = Texture (2) and
              0, 0, 0, 0,                         // FM: wave, pitch (st), fine (cents), amount (%)
              0, 0, 0, 0, 0, 0, 0, 0, 0,          // envelope curves A/D/R for amp, filter, pitch (-100..100)
              0,                                  // filter keytrack (%)
-             2, 0];                              // Beats: rate (2 = 1/16), loop (0 = Once)
+             2, 0,                               // Beats: rate (2 = 1/16), loop (0 = Once)
+             0];                                 // Complex: Formant (%)
 var SOFF = 16;
 var NOTE = 17;        // index of the per-slice MIDI note (-1 = automatic: Root + slice number)
 var NO_COPY = [16, 17];   // per-slice things "Copy all" must not copy (start offset, note)
@@ -75,7 +76,7 @@ var LOCKGROUPS = {
 	pitch:    ["pitch"],
 	gain:     ["gain"],
 	pan:      ["pan"],
-	grain:    ["stretch", "speed", "grain", "spray", "brate", "bloop"],
+	grain:    ["stretch", "speed", "grain", "spray", "brate", "bloop", "formant"],
 	filter:   ["ftype", "cutoff", "res", "fkey"],
 	dist:     ["dtype", "drive", "dshape", "dbias", "dmix"],
 	envamp:   ["attack", "decay", "sustain", "release", "acurve", "dcurve", "rcurve"],
@@ -746,15 +747,15 @@ function pset(name, v) {
 // slice: grey them out (and make them ignore the mouse) when it is off.
 // Each Warp mode shows its own knobs under the waveform; the others are hidden.
 //   0 Off: none    1 Beats: Stretch, Rate, Loop    2 Texture: Stretch, Speed, Grain, Spray
-//   3 Re-Pitch: Stretch    4 Complex: Stretch, Speed, Grain
-// (Rate shares Speed's spot and Loop shares Grain's.)
+//   3 Re-Pitch: Stretch    4 Complex: Stretch, Speed, Grain, Formant
+// (Rate shares Speed's spot, Loop shares Grain's and Formant shares Spray's.)
 function sendGrainActive() {
 	var m = Math.round(P[sel * NP + 2]);
 	if (m === grainShown) return;
 	grainShown = m;
 	var grainy = (m === 2 || m === 4);
 	var show = { GStretch: m > 0, GSpeed: grainy, SpeedL: grainy, GGrain: grainy, GrainL: grainy,
-	             GSpray: m === 2, SprayL: m === 2, GRate: m === 1, RateL: m === 1, GLoop: m === 1, LoopL: m === 1 };
+	             GSpray: m === 2, SprayL: m === 2, GFormant: m === 4, FormantL: m === 4, GRate: m === 1, RateL: m === 1, GLoop: m === 1, LoopL: m === 1 };
 	for (var k in show) if (!show[k]) outlet(7, "script", "hide", k);       // hide first, then show: two knobs
 	for (var k2 in show) if (show[k2]) outlet(7, "script", "show", k2);     // never sit in one spot at once
 }
@@ -956,6 +957,7 @@ var RANDOM = {
 	spray:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(5, 120)); },
 	brate:   function () { var r = [0, 1, 2, 2, 2, 3]; return r[Math.floor(Math.random() * r.length)]; },
 	bloop:   function () { return Math.floor(rnd(0, 3)); },
+	formant: function () { return Math.random() < 0.7 ? 0 : Math.round(rnd(20, 100)); },
 	ftype:   function () { return pick([25, 20, 10, 10, 10, 10, 15]); },   // Off, LP, HP, BP, Comb, Formant, DJ
 	cutoff:  function () { return Math.round(Math.exp(rnd(Math.log(200), Math.log(16000)))); },
 	res:     function () { return Math.round(rnd(0, 70)); },

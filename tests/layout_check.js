@@ -25,3 +25,8 @@ ok(wb && wp && !wp.presentation && wp.maxclass !== 'live.menu' && JSON.stringify
   'Warp: a button on the device at ' + JSON.stringify(wb && wb.presentation_rect) + ', no menu; S Warp Mode is still a Live parameter with the five modes');
 const L = pat.lines.map(l => l.patchline), has = (s, d) => L.some(l => l.source[0] === s && l.destination[0] === d);
 ok(wb && wp && !has(wb.id, wp.id) && has(wp.id, wb.id) && L.some(l => l.source[0] === wb.id && byId[l.destination[0]].text && /simplest_brain/.test(byId[l.destination[0]].text)) && L.some(l => l.destination[0] === wb.id && byId[l.source[0]].text && byId[l.source[0]].text.startsWith('route ')), 'Warp button wiring, as the filter-type button: click -> brain; brain -> parameter and button; parameter (automation) -> button');
+// Controls that follow the notes you play (Show Last Played moves them) must not be Live parameters that can be
+// automated: Live wrote every such move into the clip as automation while recording MIDI.
+{ const vis = n => { const b = boxes.find(b => (((b.saved_attribute_attributes || {}).valueof) || {}).parameter_longname === n); return b ? b.saved_attribute_attributes.valueof.parameter_invisible : undefined; };
+  ok(vis('S Select') === 2 && vis('S Note') === 2, 'the Slice and Note boxes are hidden from Live\'s automation (they follow the played notes)');
+  ok(['S Pitch', 'S Filter Freq', 'S Warp Mode', 'S Formant', 'S Stretch'].every(n => vis(n) === 0 || vis(n) === undefined), 'the knobs themselves are still automatable'); }

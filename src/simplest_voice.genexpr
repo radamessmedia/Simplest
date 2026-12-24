@@ -37,6 +37,30 @@ History h_bg(1);     // Beats: gain last sample
 History h_bpp(0);    // Beats: the previous chunk's read head, while it fades out
 History h_bpg(0);    // Beats: its gain when the new chunk started
 History h_bxf(0);    // Beats: samples left of that crossfade
+// Complex with Formant: period, samples since it was measured, samples to the next grain, last grain start,
+// next slot, level; then four grains: start, offset, phase (1 = done), phase step
+History h_ppr(0);
+History h_pcn(0);
+History h_pnx(0);
+History h_pls(-1);
+History h_psl(0);
+History h_pgn(1);
+History h_q0s(0);
+History h_q0o(0);
+History h_q0p(1);
+History h_q0i(0);
+History h_q1s(0);
+History h_q1o(0);
+History h_q1p(1);
+History h_q1i(0);
+History h_q2s(0);
+History h_q2o(0);
+History h_q2p(1);
+History h_q2i(0);
+History h_q3s(0);
+History h_q3o(0);
+History h_q3p(1);
+History h_q3i(0);
 History h_env(0);
 History h_velg(0);
 History h_l1(0);
@@ -93,8 +117,8 @@ History h_fr32(0);
 // 48 filter keytrack (%, -300..300): how much the cutoff follows the played key (from Root) + the slice's Pitch
 // 49 Beats rate (0 transients, 1..6 = 1/32 1/16 1/8 1/4 1/2 Bar)   50 Beats loop (0 Once, 1 Fwd, 2 B&F)
 // After the globals: G + 16 = number of transients, G + 17.. = their positions in frames (sorted).
-NP = 51;
-G = 6528;
+NP = 52;
+G = 6656;
 dummy = in1 * 0;
 
 // ---------- pull state into locals
@@ -106,6 +130,28 @@ s0 = h_s0;
 e0 = h_e0;
 pos = h_pos;
 gph = h_gph;
+ppr = h_ppr;
+pcn = h_pcn;
+pnx = h_pnx;
+pls = h_pls;
+psl = h_psl;
+pgn = h_pgn;
+q0s = h_q0s;
+q0o = h_q0o;
+q0p = h_q0p;
+q0i = h_q0i;
+q1s = h_q1s;
+q1o = h_q1o;
+q1p = h_q1p;
+q1i = h_q1i;
+q2s = h_q2s;
+q2o = h_q2o;
+q2p = h_q2p;
+q2i = h_q2i;
+q3s = h_q3s;
+q3o = h_q3o;
+q3p = h_q3p;
+q3i = h_q3i;
 ga = h_ga;
 gb = h_gb;
 goa = h_goa;
@@ -243,6 +289,7 @@ dbias = clamp(peek(prm, b + 19, 0) * 0.01, -1, 1);
 dmix = clamp(peek(prm, b + 20, 0) * 0.01, 0, 1);
 panv = clamp(peek(prm, b + 11, 0) * 0.02, -1, 1);
 grainms = clamp(peek(prm, b + 12, 0), 10, 400);
+fpres = clamp(peek(prm, b + 51, 0) * 0.01, 0, 1);   // Complex: Formant (0 = formants move with the pitch, 1 = they stay)
 sprayms = clamp(peek(prm, b + 13, 0), 0, 500);
 speed = clamp(peek(prm, b + 14, 0) * 0.01, -4, 4);
 attms = max(peek(prm, b + 21, 0), 0.5);       // envelopes: per slice
@@ -563,6 +610,186 @@ if (active > 0.5) {
 		fr = pos - i0;
 		L = mix(peek(smp, i0, 0), peek(smp, i0 + 1, 0), fr);
 		R = mix(peek(smp, i0, rch), peek(smp, i0 + 1, rch), fr);
+	} else if (wmode == 4 && fpres > 0.005) {
+		// Complex with Formant: pitch-synchronous grains. Each grain is two periods of the sound, cut on the
+		// sound's own period so successive grains line up. HOW OFTEN a grain starts sets the pitch; HOW FAST a
+		// grain is read sets the formants (the vowel / body of the sound). Formant 100%: grains are read at
+		// the original speed, so the formants stay put while the pitch moves. Lower settings read them part of
+		// the way towards the new pitch. (Formant 0% uses the ordinary Complex engine below.)
+		// Made for pitched, single-voice material (vocals, basses, leads); on drums or chords the period is
+		// not well defined and it sounds rougher than plain Complex.
+		adv = srr * spd / tstr;
+		if (fresh > 0.5) {
+			pnx = 0;
+			pcn = 1000000;
+			ppr = bsr * 0.008;
+			pls = -1;
+			psl = 0;
+			pgn = 1;
+			q0p = 1;
+			q1p = 1;
+			q2p = 1;
+			q3p = 1;
+		}
+		fcr = srr * pow(ratio, 1 - fpres) * fmmul;             // how fast a grain is read
+		fpr = srr * ratio * fmmul;                             // the pitch to make
+		pcn = pcn + 1;
+		pnx = pnx - 1;
+		if (pnx <= 0) {
+			if (pcn >= 0.012 * samplerate) {
+				// measure the period at the read head (70 - 500 Hz): the lag at which the sound best matches
+				// itself, leaning towards the shorter lag so it does not land an octave low
+				pcn = 0;
+				zh = max(1, floor(bsr / 11025)) * 2;
+				plo = floor(bsr / 500);
+				phi = floor(bsr / 70);
+				pb0 = floor(pos);
+				pbest = plo;
+				pmin = 1000000;
+				zl = plo;
+				while (zl <= phi) {
+					zs = 0;
+					ze = 0.000001;
+					zk = 0;
+					while (zk < 64) {
+						zx = peek(smp, pb0 + zk * zh, 0);
+						zy = peek(smp, pb0 + zl + zk * zh, 0);
+						zs = zs + abs(zx - zy);
+						ze = ze + abs(zx) + abs(zy);
+						zk = zk + 1;
+					}
+					zd = zs / ze + 0.06 * zl / phi;
+					if (zd < pmin) {
+						pmin = zd;
+						pbest = zl;
+					}
+					zl = zl + zh * 0.5;
+				}
+				pmid = pbest;
+				zl = max(pmid - zh * 0.5 + 1, plo);
+				zend = pmid + zh * 0.5 - 1;
+				while (zl <= zend) {
+					zs = 0;
+					ze = 0.000001;
+					zk = 0;
+					while (zk < 64) {
+						zx = peek(smp, pb0 + zk * zh, 0);
+						zy = peek(smp, pb0 + zl + zk * zh, 0);
+						zs = zs + abs(zx - zy);
+						ze = ze + abs(zx) + abs(zy);
+						zk = zk + 1;
+					}
+					zd = zs / ze + 0.06 * zl / phi;
+					if (zd < pmin) {
+						pmin = zd;
+						pbest = zl;
+					}
+					zl = zl + 1;
+				}
+				if (pmin < 0.55) {
+					ppr = pbest;                               // clearly periodic: use it. Otherwise keep the last one.
+				}
+			}
+			// the new grain starts at the read head, moved to a whole number of periods from the last grain
+			zst = pos;
+			if (pls >= 0) {
+				zst = pls + floor((pos - pls) / ppr + 0.5) * ppr;
+			}
+			zst = (mode == 1) ? wrap(zst, s0, e0) : clamp(zst, lo, hi);
+			pls = zst;
+			zlg = max(2 * ppr / max(fcr, 0.01), 16);           // grain length: two periods, in output samples
+			zsp = max(max(ppr / max(fpr, 0.01), zlg * 0.25), 8);   // time to the next grain: one period at the new pitch
+			pgn = min(1, 2 * zsp / zlg);                       // more than two grains overlapping: keep the level
+			if (psl < 0.5) {
+				q0s = zst;
+				q0o = 0;
+				q0p = 0;
+				q0i = 1 / zlg;
+			} else if (psl < 1.5) {
+				q1s = zst;
+				q1o = 0;
+				q1p = 0;
+				q1i = 1 / zlg;
+			} else if (psl < 2.5) {
+				q2s = zst;
+				q2o = 0;
+				q2p = 0;
+				q2i = 1 / zlg;
+			} else {
+				q3s = zst;
+				q3o = 0;
+				q3p = 0;
+				q3i = 1 / zlg;
+			}
+			psl = (psl > 2.5) ? 0 : psl + 1;
+			pnx = pnx + zsp;
+		}
+		if (q0p < 1) {
+			zw = sin(pi * q0p);
+			zw = zw * zw;
+			zp = q0s + q0o;
+			if (mode == 1) {
+				zp = wrap(zp, s0, e0);
+			} else {
+				zw = (zp >= lo && zp < hi) ? zw : 0;
+			}
+			zi = floor(zp);
+			zf = zp - zi;
+			L = L + mix(peek(smp, zi, 0), peek(smp, zi + 1, 0), zf) * zw;
+			R = R + mix(peek(smp, zi, rch), peek(smp, zi + 1, rch), zf) * zw;
+			q0o = q0o + fcr;
+			q0p = q0p + q0i;
+		}
+		if (q1p < 1) {
+			zw = sin(pi * q1p);
+			zw = zw * zw;
+			zp = q1s + q1o;
+			if (mode == 1) {
+				zp = wrap(zp, s0, e0);
+			} else {
+				zw = (zp >= lo && zp < hi) ? zw : 0;
+			}
+			zi = floor(zp);
+			zf = zp - zi;
+			L = L + mix(peek(smp, zi, 0), peek(smp, zi + 1, 0), zf) * zw;
+			R = R + mix(peek(smp, zi, rch), peek(smp, zi + 1, rch), zf) * zw;
+			q1o = q1o + fcr;
+			q1p = q1p + q1i;
+		}
+		if (q2p < 1) {
+			zw = sin(pi * q2p);
+			zw = zw * zw;
+			zp = q2s + q2o;
+			if (mode == 1) {
+				zp = wrap(zp, s0, e0);
+			} else {
+				zw = (zp >= lo && zp < hi) ? zw : 0;
+			}
+			zi = floor(zp);
+			zf = zp - zi;
+			L = L + mix(peek(smp, zi, 0), peek(smp, zi + 1, 0), zf) * zw;
+			R = R + mix(peek(smp, zi, rch), peek(smp, zi + 1, rch), zf) * zw;
+			q2o = q2o + fcr;
+			q2p = q2p + q2i;
+		}
+		if (q3p < 1) {
+			zw = sin(pi * q3p);
+			zw = zw * zw;
+			zp = q3s + q3o;
+			if (mode == 1) {
+				zp = wrap(zp, s0, e0);
+			} else {
+				zw = (zp >= lo && zp < hi) ? zw : 0;
+			}
+			zi = floor(zp);
+			zf = zp - zi;
+			L = L + mix(peek(smp, zi, 0), peek(smp, zi + 1, 0), zf) * zw;
+			R = R + mix(peek(smp, zi, rch), peek(smp, zi + 1, rch), zf) * zw;
+			q3o = q3o + fcr;
+			q3p = q3p + q3i;
+		}
+		L = L * pgn;
+		R = R * pgn;
 	} else {
 		// Texture / Complex: two overlapping Hann grains.
 		// Read head moves at Speed / time factor (bipolar, 0 = freeze); grains play forward at Pitch.
@@ -888,6 +1115,28 @@ h_s0 = s0;
 h_e0 = e0;
 h_pos = pos;
 h_gph = gph;
+h_ppr = ppr;
+h_pcn = pcn;
+h_pnx = pnx;
+h_pls = pls;
+h_psl = psl;
+h_pgn = pgn;
+h_q0s = q0s;
+h_q0o = q0o;
+h_q0p = q0p;
+h_q0i = q0i;
+h_q1s = q1s;
+h_q1o = q1o;
+h_q1p = q1p;
+h_q1i = q1i;
+h_q2s = q2s;
+h_q2o = q2o;
+h_q2p = q2p;
+h_q2i = q2i;
+h_q3s = q3s;
+h_q3o = q3o;
+h_q3p = q3p;
+h_q3i = q3i;
 h_ga = ga;
 h_gb = gb;
 h_goa = goa;
