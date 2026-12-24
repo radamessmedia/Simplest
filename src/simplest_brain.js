@@ -100,7 +100,17 @@ var beatDiv = 4;      // index into DIVS
 var DIVS = [4, 2, 1, 0.5, 0.25, 0.125];   // beats per slice: 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32
 var DIVNAMES = ["1 bar", "1/2", "1/4", "1/8", "1/16", "1/32"];
 var sampleBpm = 0;    // 0 = auto (guess from length and Live's tempo); only used when the BPM is unlinked
-var bpmLink = 1;      // 1 = Beat slicing uses the Live set's tempo (default); 0 = use the BPM box
+var bpmLink = 1;      // 1 = the sample's tempo was taken from the Live set (default); 0 = from the BPM box / tag
+// While linked, the sample's tempo is the set's tempo at the moment the sample was loaded (or the chain was
+// clicked). It is then held: the sample's own tempo does not change when the set's tempo does, and that
+// difference is exactly what warping follows. (Until v0.62 it kept following the set, so the two were always
+// equal and warped slices never moved.)
+var anchorBpm = 0;    // the held tempo; 0 = none yet (no sample, or a set saved before v0.63)
+var tempoKnown = false;
+function holdTempo() {                 // take the set's tempo as the sample's tempo
+	anchorBpm = Math.round(liveTempo * 100) / 100;
+	if (ready) ui("samplebpm", Math.round(anchorBpm * 10) / 10, true);
+}
 var liveTempo = 120;
 var followOn = 0;
 var starts = [], ends = [];
@@ -152,8 +162,12 @@ function loaded() {
 	justRestored = false;
 	edited = false;
 	masterStart = 0;
+	// a new sample: while linked it is taken to be at the set's tempo as it is now (not when a set is reopening
+	// and bringing back a stepped-to sample, which already has its tempo)
+	if (bpmLink && !(Date.now() < restoreUntil && anchorBpm > 0)) { anchorBpm = 0; if (tempoKnown) holdTempo(); }
 	outlet(1, "reload");
 	doSlice();
+	sendTempo();
 }
 
 // ---------------------------------------------------------------- sample folder (dice / previous / next)
@@ -263,25 +277,38 @@ function nslices(v) { nreg = clampi(Math.round(v), 1, MAXS); if (smode === 0) us
 function sens(v) { sensVal = v; if (smode === 2) userRebuild(); transDirty = true; writeGlobals(); }
 function division(v) { beatDiv = clampi(Math.round(v), 0, DIVS.length - 1); if (smode === 1) userRebuild(); }
 function samplebpm(v) {
-	// typing a BPM while linked means "I want my own BPM": unlink (ignored while a set is loading)
-	if (ready && bpmLink && Math.abs(v - liveTempo) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); notifyclients(); }
+	if (bpmLink && !armed) {
+		// a set is loading and the box reports its stored value. A set saved before v0.63 has no held tempo;
+		// its box holds the set's tempo at the time it was saved, which is the best value for it.
+		if (anchorBpm <= 0 && v > 0) anchorBpm = v;
+		sendTempo();
+		return;
+	}
+	// typing a BPM while linked means "I want my own BPM": unlink
+	if (bpmLink && Math.abs(v - currentBpm()) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); notifyclients(); }
+	else if (bpmLink) return;
 	sampleBpm = Math.max(0, v);
-	if (smode === 1 && !bpmLink) userRebuild();
+	if (smode === 1) userRebuild();
 	sendTempo();
 }
 function tempo(v) {
 	if (v <= 0) return;
+	var was = currentBpm();
 	liveTempo = v;
-	if (bpmLink) outlet(0, "samplebpm", Math.round(v * 10) / 10);    // the BPM box shows the set's tempo
-	if (smode === 1 && (bpmLink || sampleBpm <= 0) && !edited) rebuild();
+	tempoKnown = true;
+	if (bpmLink && frames > 0 && anchorBpm <= 0) { holdTempo(); notifyclients(); }   // a sample with no held tempo yet
+	else if (bpmLink && frames <= 0) ui("samplebpm", Math.round(v * 10) / 10, true);   // no sample: just show the set's tempo
+	// the Beat grid belongs to the sample: it only moves if the sample's tempo itself changed
+	if (smode === 1 && !edited && Math.abs(currentBpm() - was) > 1e-6) rebuild();
 	sendTempo();                 // warped slices follow the new tempo
 }
 // bpmlink 0/1 (from the link button)
 function bpmlink(v) {
+	var was = currentBpm();
 	bpmLink = v ? 1 : 0;
 	outlet(6, "linkstate", bpmLink);
-	if (bpmLink) outlet(0, "samplebpm", Math.round(liveTempo * 10) / 10);
-	else if (sampleBpm > 0) outlet(0, "samplebpm", sampleBpm);
+	if (bpmLink) holdTempo();                               // chain on: the sample is at the set's tempo, as of now
+	else { sampleBpm = Math.round(was * 10) / 10; ui("samplebpm", sampleBpm, true); }   // chain off: keep the tempo it had
 	notifyclients();
 	if (smode === 1) userRebuild();
 	sendTempo();
@@ -409,7 +436,7 @@ function regionStarts() {
 }
 
 function currentBpm() {
-	if (bpmLink) return liveTempo;
+	if (bpmLink) return (anchorBpm > 0 && frames > 0) ? anchorBpm : liveTempo;
 	if (sampleBpm > 0) return sampleBpm;
 	var lenSec = (frames - masterStart) / bufSR;
 	if (lenSec <= 0) return 120;
@@ -663,11 +690,6 @@ function p(name, v) {
 	var i = NAMES.indexOf(name);
 	if (i < 0 || !armed) return;
 	uiCache[name] = v;                // the control that sent this already shows v
-	// Warp switched on while the BPM is linked to the set: the sample counts as being at the set's tempo, so
-	// there is nothing to follow yet. Say how to give it its own tempo (nothing is changed automatically).
-	if (name === "algo" && v > 0.5 && P[sel * NP + 2] < 0.5 && bpmLink) {
-		say("To follow the tempo: double-click the BPM tag (top right) to set this sample's own tempo");
-	}
 	if (name === "ftype") {           // moving in/out of DJ: put the cutoff somewhere sensible
 		var prev = P[sel * NP + 6], c = sel * NP + 7;
 		if (v === DJ && prev !== DJ) P[c] = DJ_CENTRE;
@@ -1045,7 +1067,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [13, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
+	var out = [13, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [3, bpmLink, fxView, anchorBpm]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	out.push(2);                                       // two paths follow, each as [length, character codes...]
@@ -1095,6 +1117,7 @@ function setvalueof() {
 			var nf = Math.round(a[k + 2]);
 			if (nf >= 1) bpmLink = a[k + 3] ? 1 : 0;
 			if (nf >= 2) { fxView = a[k + 4] ? 1 : 0; if (ready) showFx(); }
+			anchorBpm = (nf >= 3 && a[k + 5] > 0) ? a[k + 5] : 0;
 			k += 1 + nf;
 		}
 		var ed = a[k + 2];

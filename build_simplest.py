@@ -295,8 +295,8 @@ INFO = {
     "Sample": "Drop a sample on the waveform to load it.",
     "Slice By": "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits.",
     "Division": "Beat mode: the grid size, from 1 bar down to 1/32.",
-    "Sample BPM": "Beat mode: the sample's tempo. While linked (chain button) it follows the Live set's tempo. "
-                  "Unlinked: type your own (0 = guess it from the sample length).",
+    "Sample BPM": "The sample's tempo. While linked (chain button) it is the Live set's tempo at the moment the sample "
+                  "was loaded, and stays there. Type your own to unlink (0 = guess it from the sample length).",
     "Show Last Played": "When on, the slice controls jump to the last slice you played.",
     "Slices": "Region mode: how many equal slices.",
     "Sensitivity": "Transient mode: higher finds more, quieter hits.",
@@ -345,10 +345,11 @@ INFO = {
 }
 JSUI_INFO = {
     "label": ("", ""),
-    "link": ("BPM link", "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. "
-                         "Typing a BPM also turns the link off."),
+    "link": ("BPM link", "On (default): the sample is taken to be at the Live set's tempo when it is loaded; "
+                         "that tempo is then held, so warped slices follow later tempo changes. Click again to take the "
+                         "set's tempo as it is now. Off: use the BPM box. Typing a BPM also turns the link off."),
     "seg": ("Slice By", "How the sample is cut: Region = equal slices, Beat = a tempo grid, Transient = at detected hits."),
-    "wave": ("Waveform", "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = follow the Live set). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
+    "wave": ("Waveform", "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = take the Live set's current tempo). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. "
              "Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points."),
     "curve": ("Distortion", "The selected slice's distortion curve. Drag up/down: Amount. Padlock (bottom left): lock the "
               "module. DIST button (top left): switch this spot to FM (Distortion keeps running)."),

@@ -27,8 +27,43 @@ for (const mode of [BEATS, TEXTURE, REPITCH, COMPLEX]) {
 { const f = m => hz(play(m, 60).L, 8000, 60000).toFixed(0);
   ok(Math.abs(f(REPITCH) - 220) < 4, 'Re-Pitch at half tempo: an octave down (' + f(REPITCH) + ' Hz)');
   ok([TEXTURE, COMPLEX].every(m => Math.abs(f(m) - 440) < 20), 'Texture / Complex at half tempo keep the pitch (' + [TEXTURE, COMPLEX].map(f).join(', ') + ' Hz)'); }
-// 3. BPM linked to the set = the sample is taken to be at the set's tempo: nothing to warp
-{ const a = play(TEXTURE, 60, { link: true }); ok(Math.abs(a.end / (SR * 2) - 1) < 0.02, 'BPM linked: no tempo warp (' + (a.end / SR).toFixed(2) + ' s)'); }
+// 3. BPM linked to the set (the default): the sample is taken to be at the set's tempo WHEN IT WAS LOADED, and
+//    that tempo is then held, so changing the set's tempo afterwards warps the slices. This is the user's case:
+//    a 130 BPM loop loaded and sliced with the set at 130, then the tempo changed.
+{ const mk = (opts) => { const r = rig(DIST, Object.assign({ frames: SR * 2, slices: 1, fill: sine(440), keepDefaults: true }, opts || {})); r.brain.tempo(130); r.brain.loaded(); return r; };
+  const ratio = r => r.B.prm.data[0][r.brain.G + 4];
+  const tag = r => { const m = r.out.filter(o => o[0] === 1 && o[1] === 'bpmtag').pop(); return m ? m.slice(2) : null; };
+  const len = (mode, t) => { const r = mk(); r.brain.globalmode(1); r.brain.p('gate', 0); r.brain.p('algo', mode); r.brain.tempo(t); r.voices[0].noteOn(0, 127); const o = r.run(SR * 6); return o.A.findIndex(x => x < 0.5) / SR; };
+  const r = mk(); ok(Math.abs(ratio(r) - 1) < 1e-6 && tag(r)[0] === 130 && tag(r)[1] === 1, 'linked, sample loaded with the set at 130: tag shows 130 with the chain on, nothing to warp yet');
+  r.out.length = 0; r.brain.tempo(100); ok(Math.abs(ratio(r) - 1.3) < 1e-6 && tag(r)[0] === 130 && tag(r)[1] === 1, 'set tempo changed to 100: the sample stays at 130 (chain still on) and the slices are told to play 1.3x longer');
+  r.brain.tempo(160); ok(Math.abs(ratio(r) - 130 / 160) < 1e-6, 'set tempo changed to 160: slices play ' + (130 / 160).toFixed(4) + 'x as long');
+  for (const [mode, name] of [[BEATS, 'Beats'], [TEXTURE, 'Texture'], [REPITCH, 'Re-Pitch'], [COMPLEX, 'Complex']]) { const a = len(mode, 130), b = len(mode, 100), c = len(mode, 160);
+    ok(Math.abs(a - 2) < 0.02 && Math.abs(b - 2.6) < 0.03 && Math.abs(c - 2 * 130 / 160) < 0.03, name + ', linked, loaded at 130: a 2 s slice lasts ' + a.toFixed(2) + ' s at 130, ' + b.toFixed(2) + ' s at 100 (want 2.60), ' + c.toFixed(2) + ' s at 160 (want 1.63)'); }
+  ok(Math.abs(len(OFF, 100) - 2) < 0.02, 'Off still ignores the tempo');
+  // a whole loop in time: 8 equal slices of a 130 BPM bar, each started by a note on the new tempo's grid, must each
+  // end exactly where the next one starts (no gap, no overlap) at any tempo
+  { let worst = 0; for (const t of [100, 130, 174]) { const N = Math.round(SR * 240 / 130); const q = rig(DIST, { frames: N, slices: 8, fill: sine(440), keepDefaults: true }); q.brain.tempo(130); q.brain.loaded(); q.brain.nslices(8);
+      q.brain.globalmode(1); q.brain.p('gate', 0); q.brain.p('algo', REPITCH); q.brain.tempo(t); const step = SR * 240 / t / 8; q.voices[0].noteOn(3, 127); const o = q.run(Math.round(step * 2)); const end = o.A.findIndex(x => x < 0.5); worst = Math.max(worst, Math.abs(end - step) / step); }
+    ok(worst < 0.01, 'a 130 BPM bar cut in 8: at 100, 130 and 174 BPM each slice lasts exactly one eighth of the new bar (worst error ' + (worst * 100).toFixed(2) + '%)'); }
+  // the Beat grid belongs to the sample: it does not move with the set's tempo
+  { const q = rig(DIST, { frames: SR * 4, slices: 4, fill: sine(440), keepDefaults: true }); q.brain.tempo(120); q.brain.loaded(); q.brain.slicemode(1); const n0 = q.B.prm.data[0][q.brain.G + 1], s0 = Array.from(q.B.slc.data[0].slice(0, 8));
+    q.brain.tempo(90); const n1 = q.B.prm.data[0][q.brain.G + 1], s1 = Array.from(q.B.slc.data[0].slice(0, 8)); ok(n0 > 1 && n0 === n1 && s0.join() === s1.join(), 'Beat slicing: the ' + n0 + ' slices stay where they are when the set\'s tempo changes'); }
+  // chain off keeps the tempo; chain on again takes the set's tempo as of now
+  r.brain.tempo(100); r.out.length = 0; r.brain.bpmlink(0); ok(tag(r)[0] === 130 && tag(r)[1] === 0 && Math.abs(ratio(r) - 1.3) < 1e-6, 'chain off: the sample keeps 130, still warped');
+  r.out.length = 0; r.brain.bpmlink(1); ok(tag(r)[0] === 100 && tag(r)[1] === 1 && Math.abs(ratio(r) - 1) < 1e-6, 'chain on again: the sample is now taken to be at the set\'s current tempo (100)');
+  r.brain.tempo(130); r.out.length = 0; r.brain.samplebpm(140); ok(tag(r)[0] === 140 && tag(r)[1] === 0 && Math.abs(ratio(r) - 140 / 130) < 1e-6, 'typing a BPM while linked unlinks and uses it');
+  // a new sample while linked takes the set's tempo of that moment
+  r.brain.bpmlink(1); r.brain.tempo(90); r.brain.loaded(); r.brain.tempo(120); ok(tag(r)[0] === 90 && Math.abs(ratio(r) - 0.75) < 1e-6, 'a new sample loaded with the set at 90 is held at 90');
+  // saved with the set
+  const sv = r.brain.getvalueof(); const x = rig(DIST, { noinit: true }); x.brain.setvalueof(...sv); x.brain.init('S', 'SL', 'PR'); x.brain.tempo(150); x.brain.arm(); x.brain.tempo(150);
+  ok(Math.abs(ratio(x) - 0.6) < 1e-6, 'the held tempo is saved with the set: reopened at 150 BPM, the sample is still at 90');
+  // a set saved before this version (no held tempo): the BPM box's stored value (the set's tempo when saved) is used
+  const old = sv.slice(); const fi = old.lastIndexOf(3, old.length - 1); let p = -1; for (let i = 0; i + 3 < old.length; i++) if (old[i] === 3 && old[i + 1] === 1 && old[i + 3] === 90) p = i;
+  ok(p > 0, '(test) found the flags block'); old.splice(p, 4, 2, 1, old[p + 2]);
+  const y = rig(DIST, { noinit: true }); y.brain.setvalueof(...old); y.brain.init('S', 'SL', 'PR'); y.brain.samplebpm(128); y.brain.tempo(96); y.brain.arm();
+  ok(Math.abs(ratio(y) - 128 / 96) < 1e-6, 'an older set that was linked: the tempo stored in its BPM box (128) becomes the held tempo');
+  const z = rig(DIST, { noinit: true }); z.brain.setvalueof(...old); z.brain.init('S', 'SL', 'PR'); z.brain.tempo(96); z.brain.arm(); z.brain.tempo(110);
+  ok(Math.abs(ratio(z) - 96 / 110) < 1e-6, 'and if the box reports nothing, the set\'s tempo at reopening is held'); }
 // 4. the Stretch knob multiplies on top
 { const a = play(TEXTURE, 120, { set: b => b.p('stretch', 2) }), b = play(REPITCH, 60, { set: b => b.p('stretch', 0.5), n: SR * 3 });
   ok(Math.abs(a.end / (SR * 4) - 1) < 0.02 && Math.abs(b.end / (SR * 2) - 1) < 0.02, 'Stretch knob x2 doubles the warped length; x0.5 at half tempo cancels out'); }
@@ -67,7 +102,7 @@ for (const mode of [BEATS, TEXTURE, REPITCH, COMPLEX]) {
   ok(Math.abs(end / (SR * 2) - 1) < 0.02, 'tempo halved halfway through: the second half takes twice as long (' + (1 + end / SR).toFixed(2) + ' s in all)'); }
 // 8. the brain: tempo tag, detection, knob greying, old sets
 { const r = rig(DIST, { frames: SR * 2, slices: 4, fill: sine(440) }); const tag = () => { const m = r.out.filter(o => o[0] === 1 && o[1] === 'bpmtag').pop(); return m ? m.slice(2) : null; };
-  r.out.length = 0; r.brain.tempo(100); ok(tag() && tag()[0] === 100 && tag()[1] === 1 && Math.abs(r.B.prm.data[0][r.brain.G + 4] - 1) < 1e-6, 'linked: the tag shows the set\'s tempo, ratio 1');
+  r.brain.bpmlink(1); r.out.length = 0; r.brain.tempo(100); r.brain.bpmlink(1); ok(tag() && tag()[0] === 100 && tag()[1] === 1 && Math.abs(r.B.prm.data[0][r.brain.G + 4] - 1) < 1e-6, 'chain clicked at 100: the tag shows 100, ratio 1');
   r.out.length = 0; r.brain.tagbpm(125.04); ok(tag()[0] === 125 && tag()[1] === 0 && Math.abs(r.B.prm.data[0][r.brain.G + 4] - 1.25) < 1e-6 && r.out.some(o => o[0] === 0 && o[1] === 'samplebpm' && o[2] === 125), 'dragging the tag: sets the sample tempo, unlinks, updates the BPM box, ratio 1.25');
   ok(Math.abs(r.B.prm.data[0][r.brain.G + 6] - SR * 60 / 125 / 4) < 0.01, 'a sixteenth note of the sample\'s tempo is passed to the voices');
   r.out.length = 0; r.brain.bpmdetect(); ok(tag()[0] === 120 && tag()[1] === 0, 'double-click: works the tempo out from the length (2 s = 1 bar: ' + tag()[0] + ' BPM)');

@@ -910,7 +910,7 @@
      ],
      "filename": "simplest_view.js",
      "parameter_enable": 0,
-     "annotation": "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = follow the Live set). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points.",
+     "annotation": "Top right: the sample's tempo (drag up/down to set it, double-click to work it out from the length, chain = take the Live set's current tempo). Bottom-right buttons: dice = a random other sample from this sample's folder, arrows = previous / next sample in that folder, Fit = zoom out fully. Wheel: zoom. Drag empty space: scroll. Click: select a slice. Drag a marker: move it. Double-click: add/delete a marker. Green marker: where slicing starts (drag it: the new slices show as you move). Bottom triangles: slice start points.",
      "annotation_name": "Waveform",
      "border": 0,
      "varname": "wave"
@@ -1825,7 +1825,7 @@
        "parameter_units": "%.1f"
       }
      },
-     "annotation": "Beat mode: the sample's tempo. While linked (chain button) it follows the Live set's tempo. Unlinked: type your own (0 = guess it from the sample length).",
+     "annotation": "The sample's tempo. While linked (chain button) it is the Live set's tempo at the moment the sample was loaded, and stays there. Type your own to unlink (0 = guess it from the sample length).",
      "annotation_name": "BPM",
      "activeslidercolor": [
       0.62,
@@ -1860,7 +1860,7 @@
      ],
      "filename": "simplest_icon.js",
      "parameter_enable": 0,
-     "annotation": "On (default): Beat slicing follows the Live set's tempo. Off: use the BPM box. Typing a BPM also turns the link off.",
+     "annotation": "On (default): the sample is taken to be at the Live set's tempo when it is loaded; that tempo is then held, so warped slices follow later tempo changes. Click again to take the set's tempo as it is now. Off: use the BPM box. Typing a BPM also turns the link off.",
      "annotation_name": "BPM link",
      "border": 0,
      "jsarguments": [
