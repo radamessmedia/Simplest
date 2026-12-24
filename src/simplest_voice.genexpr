@@ -640,14 +640,16 @@ if (active > 0.5) {
 				// measure the period at the read head (70 - 500 Hz): the lag at which the sound best matches
 				// itself, leaning towards the shorter lag so it does not land an octave low
 				pcn = 0;
+				// (these names start with z on purpose: gen~ has built-in constants such as  phi  and  e  that a
+				// variable must not be named after, or the code does not compile and the device is silent)
 				zh = max(1, floor(bsr / 11025)) * 2;
-				plo = floor(bsr / 500);
-				phi = floor(bsr / 70);
+				zlo = floor(bsr / 500);
+				zhi = floor(bsr / 70);
 				pb0 = floor(pos);
-				pbest = plo;
+				pbest = zlo;
 				pmin = 1000000;
-				zl = plo;
-				while (zl <= phi) {
+				zl = zlo;
+				while (zl <= zhi) {
 					zs = 0;
 					ze = 0.000001;
 					zk = 0;
@@ -658,7 +660,7 @@ if (active > 0.5) {
 						ze = ze + abs(zx) + abs(zy);
 						zk = zk + 1;
 					}
-					zd = zs / ze + 0.06 * zl / phi;
+					zd = zs / ze + 0.06 * zl / zhi;
 					if (zd < pmin) {
 						pmin = zd;
 						pbest = zl;
@@ -666,7 +668,7 @@ if (active > 0.5) {
 					zl = zl + zh * 0.5;
 				}
 				pmid = pbest;
-				zl = max(pmid - zh * 0.5 + 1, plo);
+				zl = max(pmid - zh * 0.5 + 1, zlo);
 				zend = pmid + zh * 0.5 - 1;
 				while (zl <= zend) {
 					zs = 0;
@@ -679,7 +681,7 @@ if (active > 0.5) {
 						ze = ze + abs(zx) + abs(zy);
 						zk = zk + 1;
 					}
-					zd = zs / ze + 0.06 * zl / phi;
+					zd = zs / ze + 0.06 * zl / zhi;
 					if (zd < pmin) {
 						pmin = zd;
 						pbest = zl;

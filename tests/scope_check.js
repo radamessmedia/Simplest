@@ -30,11 +30,29 @@ function check(code) {
   });
   return bad;
 }
+// Second check: no variable may be named after one of gen~'s own constants or operators. gen~ refuses to
+// compile an assignment to those (v0.70 named a variable "phi", gen~'s golden-ratio constant: silent device).
+// The simulator has no such names, so it cannot notice.
+const RESERVED = ('pi twopi halfpi invpi degtorad radtodeg e ln2 ln10 log2e log10e sqrt2 sqrt1_2 phi samplerate vectorsize elapsed voice ' +
+  'PI TWOPI HALFPI INVPI DEGTORAD RADTODEG E LN2 LN10 LOG2E LOG10E SQRT2 SQRT1_2 PHI SAMPLERATE VECTORSIZE ' +
+  'abs absdiff acos acosh add and asin asinh atan atan2 atanh atodb bool buffer cartopol ceil change channels clamp clip cos cosh ' +
+  'counter cycle data dbtoa dcblock delay delta dim div eq exp exp2 fastcos fastexp fastpow fastsin fasttan fixdenorm fixnan floor fold ' +
+  'fract ftom gate gt gte history hypot in int interp isdenorm isnan latch length log log10 log2 lookup lt lte max maximum min minimum ' +
+  'mix mod mstosamps mtof mul mulequals neg neq noise nearest not or out param pass peek phasor phasewrap plusequals poke poltocar pow ' +
+  'rate rdiv receive rmod round rsub sah sample sampstoms scale selector send setparam sign sin sinh slide smoothstep splat sqrt step ' +
+  'sub switch t60 t60time tan tanh train triangle trunc wave wrap xor if else while for break continue return require').split(/\s+/);
+function reserved(code) { const bad = new Set(); const RS = new Set(RESERVED);
+  for (const line of code.split('\n')) { const c = line.replace(/\/\/.*$/, ''); let m;
+    if ((m = c.match(/^\s*([A-Za-z_]\w*)\s*=(?!=)/)) && RS.has(m[1])) bad.add(m[1]);
+    if ((m = c.match(/^\s*(?:History|Param|Buffer|Delay|Data)\s+(\w+)/)) && RS.has(m[1])) bad.add(m[1]); }
+  return [...bad]; }
+check.reserved = reserved;
 module.exports = check;
 if (require.main === module) {
   const src = process.argv[2] || 'dist/simplest.voice.maxpat';
   const code = src.endsWith('.maxpat') ? g.loadCode(src) : fs.readFileSync(src, 'utf8');
   const bad = check(code); const names = [...new Set(bad.map(b => b.name))];
+  const rs = reserved(code); if (rs.length) { console.log('FAIL variable(s) named after a gen~ constant or operator: ' + rs.join(', ')); process.exitCode = 1; } else console.log('PASS no variable is named after a gen~ constant or operator');
   if (!bad.length) console.log('PASS no variable is read outside the block it first appears in');
   else { console.log('FAIL ' + names.length + ' variable(s) read outside the block they first appear in: ' + names.join(', ')); for (const b of bad.slice(0, 12)) console.log('     line ' + b.line + ': ' + b.name + '   in   ' + b.text.slice(0, 90)); process.exitCode = 1; }
 }
