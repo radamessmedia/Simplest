@@ -50,19 +50,27 @@ function paint() {
 }
 
 // One press of the mouse must be one step. For the second press of a quick double-click Max can report both
-// "click" and "double-click", and counting both skipped a mode. Both reports of one press arrive at the same
-// moment, while two real presses are never closer than about a tenth of a second, so a second report within
-// GUARD_MS of the last step is the same press and is ignored.
-var GUARD_MS = 70;
-var lastStep = 0;
+// "click" and "double-click", and counting both skipped a mode. The second report comes straight after the
+// first one has been dealt with, so a report that starts within GUARD_MS of the END of the last step is the
+// same press and is ignored.
+//
+// The time is taken at the end on purpose. A step is slow: it goes out to the parameter and the brain, which
+// shows and hides knobs, before this function returns, and only then does Max hand over the second report.
+// Measured from the start of the step (as in v0.65), that wait could outlast the guard and the press was
+// counted twice anyway. Two real presses are never this close to the end of the previous one's work.
+var GUARD_MS = 40;
+var lastDone = 0;
+var busy = 0;
 function step(shift) {
-	var now = Date.now();
-	if (now - lastStep < GUARD_MS) return;
-	lastStep = now;
+	if (busy) return;                          // a report arriving while a step is still being carried out
+	if (Date.now() - lastDone < GUARD_MS) return;
+	busy = 1;
 	var n = names.length;
 	cur = (cur + (shift ? n - 1 : 1)) % n;
 	mgraphics.redraw();
 	outlet(0, cur);
+	busy = 0;
+	lastDone = Date.now();
 }
 function onclick(x, y, button, cmd, shift) { step(shift); }
 onclick.local = 1;

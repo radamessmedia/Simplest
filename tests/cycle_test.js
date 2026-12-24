@@ -23,6 +23,13 @@ function button(onOut) { const drawn = []; const mg = { size: [44, 14], init() {
   ok(b.shown() === 'Texture' && sent.length === n2 + 2, 'same if the two reports come in the other order');
   b.api.set(0); n2 = sent.length; b.api.onclick(5, 5, 1, 0, 0); tick(150); b.api.ondblclickNow(5, 5, 1, 0, 0);
   ok(b.shown() === 'Texture' && sent.length === n2 + 2, 'and if Max reports only the double-click for the second press, it still counts');
+  // v0.65 still skipped on fast clicks: a step takes time (parameter, brain, knobs shown and hidden) before Max
+  // hands over the second report of the same press. Here every step takes 120 ms, far longer than the guard.
+  { const sent3 = []; const s = button((o, v) => { sent3.push(v); tick(120); }); s.api.onclick(5, 5, 1, 0, 0); tick(150); s.api.onclickNow(5, 5, 1, 0, 0); s.api.ondblclickNow(5, 5, 1, 0, 0);
+    ok(s.shown() === 'Texture' && sent3.length === 2, 'slow step (120 ms of work), double-click reported twice: still two steps for two presses');
+    for (let i = 0; i < 8; i++) { tick(60); s.api.onclickNow(5, 5, 1, 0, 0); s.api.ondblclickNow(5, 5, 1, 0, 0); }
+    ok(sent3.length === 10 && s.shown() === 'Off', 'eight more presses as fast as the device can take them (60 ms after each step finishes), each reported twice: eight steps');
+    let re = 0; const z = button((o, v) => { re++; if (re < 5) z.api.onclickNow(5, 5, 1, 0, 0); }); z.api.onclick(5, 5, 1, 0, 0); ok(re === 1 && z.shown() === 'Beats', 'a report arriving while a step is being carried out is ignored'); }
   b.api.set(0); n2 = sent.length; for (let i = 0; i < 10; i++) { tick(90); b.api.onclickNow(5, 5, 1, 0, 0); if (i % 2) b.api.ondblclickNow(5, 5, 1, 0, 0); }
   ok(sent.length === n2 + 10 && b.shown() === 'Off', 'ten very fast presses (90 ms apart, every second one doubled): exactly ten steps, back on Off'); }
 // the chain, wired as in the patch: button out -> parameter -> "p algo" to the brain; brain's "algo" message -> button
