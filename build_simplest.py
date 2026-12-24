@@ -345,6 +345,8 @@ INFO = {
 }
 JSUI_INFO = {
     "label": ("", ""),
+    "warp": ("Warp Mode", "Click to step through the Warp modes: Off, Beats, Texture, Re-Pitch, Complex (shift-click steps back). "
+                          "In every mode but Off the slice's length follows the Live set's tempo. Automate it as S Warp Mode."),
     "link": ("BPM link", "On (default): the sample is taken to be at the Live set's tempo when it is loaded; "
                          "that tempo is then held, so warped slices follow later tempo changes. Click again to take the "
                          "set's tempo as it is now. Off: use the BPM box. Typing a BPM also turns the link off."),
@@ -626,8 +628,6 @@ def build_device():
         ("pan", dial(dx[2], 52 + LABEL_H, "S Pan", "Pan", extra={"showname": 0}, dh=KNOB_H, mn=-50, mx=50, unit=6, invisible=H)),
         # GRAIN panel under the waveform (Stretch mode): knobs
         # Warp menu (where the Stretch on/off button was): how the slice is stretched, and that it follows the tempo
-        ("algo", menu([gx[0], KNOB_Y - 1, 44, 14], "S Warp Mode", "Warp",
-                      ["Off", "Beats", "Texture", "Re-Pitch", "Complex"], invisible=H)),
         ("stretch", dial(gx[0], KNOB_Y2, "S Stretch", "Stretch", extra={"showname": 0}, dw=44, dh=KNOB_H, mn=0.25, mx=4, unit=9, units="%.2fx",
                          exponent=2.3, invisible=H)),
         ("speed", dial(gx[1], KNOB_Y2, "S Speed", dw=36, extra={"showname": 0}, dh=KNOB_H, sn="Speed", mn=-200, mx=200, unit=5, invisible=H)),
@@ -662,10 +662,14 @@ def build_device():
         p.comment(label, [x, 900 + y, 40, 12], pres=[x, y, 40, 12], fontsize=9.0,
                   textjustification=1, textcolor=KNOBNAME, ignoreclick=1)
 
+    WARP_MODES = ["Off", "Beats", "Texture", "Re-Pitch", "Complex"]
     def autoparam(k, ln, sn, **kw):      # a parameter with no control of its own on the device
         return p.live("live.dial", [2600 + 60 * k, 300, 44, 48], None, ln, sn, 1, 2, ["", "float"], invisible=H, **kw)
     per += [
         ("mode", autoparam(0, "S Play Mode", "Mode", ptype=2, enum=["One Shot", "Loop", "Thru"], unit=10)),
+        # Warp mode: the parameter (automation, saving) is this hidden control; its face on the device is the
+        # cycle button made further down, where the menu used to be
+        ("algo", autoparam(1, "S Warp Mode", "Warp", ptype=2, enum=WARP_MODES, unit=10)),
     ]
     VN = {"fmwave": "FMWave", "fmpitch": "FMPitch", "fmfine": "FMFine", "fmamt": "FMAmt",
           "dtype": "DistType", "drive": "DistAmt", "dbias": "DistBias", "dmix": "DistMix",
@@ -733,6 +737,13 @@ def build_device():
         to_brain(oid, name if name in direct else "p " + name, 400 + 60 * k, 520)
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
+        if name == "algo":
+            # Warp button: a click steps to the next mode. It feeds the hidden parameter (which tells the brain,
+            # like any other control), and shows whatever the parameter or the brain says the mode is.
+            warpbtn = jsui("simplest_cycle.js", [gx[0], KNOB_Y - 1, 44, 14], "warp", WARP_MODES)
+            c(warpbtn, 0, oid, 0)       # click -> parameter -> brain
+            c(oid, 0, warpbtn, 0)       # automation / the click itself -> shown
+            c(rt, k, warpbtn, 0)        # another slice selected, a set loaded, Paste, Randomize -> shown
     to_brain(slicenum, "select", 400, 480)
     ps = p.obj("prepend set", 400 + 60 * len(per), 620, w=56)
     c(rt, len(per), ps, 0); c(ps, 0, slicenum, 0)
