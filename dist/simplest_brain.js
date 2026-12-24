@@ -192,7 +192,7 @@ function samplepath() {
 	}
 	dropPath = pth;
 	samplePath = pth;
-	notifyclients();
+	saveSoon();
 }
 
 // load a file into the sample buffer (the buffer then reports "loaded", like after a drop)
@@ -256,7 +256,7 @@ function stepSample(mode) {
 	}
 	samplePath = sp.dir + "/" + files[j];
 	loadPath(samplePath);
-	notifyclients();                                   // remembered with the set
+	saveSoon();                                   // remembered with the set
 	say(files[j] + "  (" + (j + 1) + " of " + files.length + ")");
 }
 function sampleprev() { stepSample(-1); }
@@ -285,7 +285,7 @@ function samplebpm(v) {
 		return;
 	}
 	// typing a BPM while linked means "I want my own BPM": unlink
-	if (bpmLink && Math.abs(v - currentBpm()) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); notifyclients(); }
+	if (bpmLink && Math.abs(v - currentBpm()) > 0.05) { bpmLink = 0; outlet(6, "linkstate", 0); saveSoon(); }
 	else if (bpmLink) return;
 	sampleBpm = Math.max(0, v);
 	if (smode === 1) userRebuild();
@@ -296,7 +296,7 @@ function tempo(v) {
 	var was = currentBpm();
 	liveTempo = v;
 	tempoKnown = true;
-	if (bpmLink && frames > 0 && anchorBpm <= 0) { holdTempo(); notifyclients(); }   // a sample with no held tempo yet
+	if (bpmLink && frames > 0 && anchorBpm <= 0) { holdTempo(); saveSoon(); }   // a sample with no held tempo yet
 	else if (bpmLink && frames <= 0) ui("samplebpm", Math.round(v * 10) / 10, true);   // no sample: just show the set's tempo
 	// the Beat grid belongs to the sample: it only moves if the sample's tempo itself changed
 	if (smode === 1 && !edited && Math.abs(currentBpm() - was) > 1e-6) rebuild();
@@ -309,7 +309,7 @@ function bpmlink(v) {
 	outlet(6, "linkstate", bpmLink);
 	if (bpmLink) holdTempo();                               // chain on: the sample is at the set's tempo, as of now
 	else { sampleBpm = Math.round(was * 10) / 10; ui("samplebpm", sampleBpm, true); }   // chain off: keep the tempo it had
-	notifyclients();
+	saveSoon();
 	if (smode === 1) userRebuild();
 	sendTempo();
 }
@@ -329,7 +329,7 @@ function masterstart(f) {
 	if (frames <= 0) return;
 	masterStart = clampi(Math.round(f), 0, Math.max(0, frames - 64));
 	userRebuild();
-	notifyclients();
+	saveSoon();
 }
 
 // changing a slicing setting discards hand-edited markers
@@ -425,7 +425,7 @@ function automap() {
 	writeAllParams();
 	sendMap();
 	pushUI();
-	notifyclients();
+	saveSoon();
 }
 
 function regionStarts() {
@@ -511,7 +511,7 @@ function move(i, f) {
 	starts[i] = clampi(Math.round(f), lo, hi);
 	edited = true;
 	commitSlices();
-	notifyclients();
+	saveSoon();
 }
 
 function addmarker(f) {
@@ -522,7 +522,7 @@ function addmarker(f) {
 	starts.sort(function (a, b) { return a - b; });
 	edited = true;
 	commitSlices();
-	notifyclients();
+	saveSoon();
 }
 
 // startoff <slice index 0-based> <frame>: fine-tune where that slice starts playing
@@ -534,7 +534,7 @@ function startoff(i, f) {
 	P[i * NP + SOFF] = off;
 	if (prmBuf) prmBuf.poke(1, i * NP + SOFF, off);
 	sendOffsets();
-	notifyclients();
+	saveSoon();
 }
 
 function sendOffsets() {
@@ -549,7 +549,7 @@ function delmarker(i) {
 	starts.splice(i, 1);
 	edited = true;
 	commitSlices();
-	notifyclients();
+	saveSoon();
 }
 
 // ---------------------------------------------------------------- buffers
@@ -584,7 +584,7 @@ function sendTempo() {
 function tagbpm(v) {
 	samplebpm(Math.round(v * 10) / 10);
 	ui("samplebpm", sampleBpm, true);
-	notifyclients();
+	saveSoon();
 }
 // bpmdetect: double-click on the tag: work the tempo out from the sample's length (whole bars) and keep it
 function bpmdetect() {
@@ -593,7 +593,7 @@ function bpmdetect() {
 	sampleBpm = Math.round(currentBpm() * 10) / 10;
 	outlet(6, "linkstate", 0);
 	ui("samplebpm", sampleBpm, true);
-	notifyclients();
+	saveSoon();
 	if (smode === 1) userRebuild();
 	sendTempo();
 }
@@ -712,7 +712,7 @@ function p(name, v) {
 	if (FMNAMES.indexOf(name) >= 0) sendFM();
 	if (LOCKGROUPS.envamp.indexOf(name) >= 0 || LOCKGROUPS.envflt.indexOf(name) >= 0 ||
 	    LOCKGROUPS.envpitch.indexOf(name) >= 0) sendEnv();
-	notifyclients();
+	saveSoon();
 }
 
 // ---- Global mode: every edit applies to all slices (except each slice's own note and start position).
@@ -817,7 +817,7 @@ function sendFM() {
 function fxview(v) {
 	fxView = v ? 1 : 0;
 	showFx();
-	notifyclients();           // remembered with the set
+	saveSoon();           // remembered with the set
 }
 function showFx() {
 	var dist = ["DistView", "DistType", "DistAmt", "DistBias", "DistMix", "DistL1", "DistL2", "DistL3", "DistL4"];
@@ -845,7 +845,7 @@ function copymenu(k) {
 			for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = P[b + idx[q]];
 		}
 		writeAllParams();
-		notifyclients();
+		saveSoon();
 	}
 	outlet(0, "copymenu", 0);   // back to the menu title
 }
@@ -887,7 +887,7 @@ function notein(pitch, vel) {
 		outlet(0, "learn", 0);
 		sendMap();
 		pushUI();
-		notifyclients();
+		saveSoon();
 		return;
 	}
 	if (!followOn) return;
@@ -923,7 +923,7 @@ function lock(group, v) {
 	outlet(6, "lockstate", group, locks[group]);
 	if (ENVLOCK.indexOf(group) >= 0) outlet(5, "lockstate", group, locks[group]);
 	if (group === "fm") outlet(8, "lockstate", group, locks[group]);
-	notifyclients();
+	saveSoon();
 }
 
 function sendIcons() {
@@ -999,7 +999,7 @@ function randomizeall() {
 	}
 	writeAllParams();
 	pushUI();
-	notifyclients();
+	saveSoon();
 }
 
 // Copy: remember the selected slice's settings.  Paste: put them on the selected slice (locks respected).
@@ -1015,7 +1015,7 @@ function paste() {
 	for (var q = 0; q < idx.length; q++) P[sel * NP + idx[q]] = clip[idx[q]];
 	writeAllParams();
 	pushUI();
-	notifyclients();
+	saveSoon();
 }
 
 function copyall() {
@@ -1026,7 +1026,7 @@ function copyall() {
 		for (var q = 0; q < idx.length; q++) P[s * NP + idx[q]] = P[b + idx[q]];
 	}
 	writeAllParams();
-	notifyclients();
+	saveSoon();
 }
 
 function resetslice() {
@@ -1035,7 +1035,7 @@ function resetslice() {
 	writeAllParams();
 	sendMap();
 	pushUI();
-	notifyclients();
+	saveSoon();
 }
 
 function resetall() {
@@ -1044,7 +1044,7 @@ function resetall() {
 	writeAllParams();
 	sendMap();
 	pushUI();
-	notifyclients();
+	saveSoon();
 }
 
 function resetAllParams() {
@@ -1055,6 +1055,21 @@ function resetAllParams() {
 }
 
 // ---------------------------------------------------------------- persistence (via [pattr @bindto brain])
+// Telling Live that the saved state changed makes it fetch the whole state (getvalueof: up to several thousand
+// numbers) and store it. That used to happen on every single step of a knob, so a knob being dragged or
+// automated did it dozens of times a second on the thread that also runs Live's interface. Now the changes
+// are gathered: Live is told once, SAVE_MS after the last change.
+var SAVE_MS = 250;
+var saveTask = null;
+var savePending = false;
+function saveNow() { savePending = false; notifyclients(); }
+function saveSoon() {
+	savePending = true;
+	if (!saveTask) saveTask = new Task(saveNow, this);
+	saveTask.cancel();
+	saveTask.schedule(SAVE_MS);
+}
+
 // [3, ntriplets, (slice, param, value) x n, frames, masterStart, edited 0/1, nstarts, starts...]
 
 function getvalueof() {

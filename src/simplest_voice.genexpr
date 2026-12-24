@@ -203,6 +203,28 @@ if (ptrig != lasttrig) {
 	}
 }
 
+// ---------- an idle voice does nothing more
+// Everything from here to the output is the voice's real work: about 55 parameter reads, the envelopes, the
+// warp engines, FM, the filter and the distortion. It used to run on every sample in all 8 voices, playing or
+// not. Now it only runs while this voice is sounding; an idle voice just watches for its next note (above).
+// The values used after the block are given their idle values first (gen~ only knows a variable inside the
+// block where it first appears).
+L = 0;
+R = 0;
+amp = 0;
+pl = 1;
+pr = 1;
+fcrep = 0;
+ftype = 0;
+fc = 1000;
+reso = 0;
+fcb = 1000;
+efade = 1;
+panv = 0;
+// A note starting on a voice that was idle starts clean: the distortion's DC blocker and the formant filters
+// used to drain while the voice idled; they no longer run then, so they are cleared here instead.
+cold = (fresh > 0.5 && h_active < 0.5) ? 1 : 0;
+if (active > 0.5) {
 // ---------- per-slice parameters
 b = slice * NP;
 pitch = peek(prm, b, 0);
@@ -675,6 +697,12 @@ dxl = h_dxl;
 dyl = h_dyl;
 dxr = h_dxr;
 dyr = h_dyr;
+if (cold > 0.5) {
+	dxl = 0;
+	dyl = 0;
+	dxr = 0;
+	dyr = 0;
+}
 if (drive > 0.001) {
 	pre = dbtoa(drive * 36);
 	bo = dbias * 0.5;                          // bias: offset before the curve = asymmetry / even harmonics
@@ -772,8 +800,10 @@ if (svfmode > 0.5) {
 	R = (svfmode < 1.5) ? w2 : ((svfmode < 2.5) ? hpr : w1);
 }
 
+}                                            // end of the first part of: if (active > 0.5)
 // comb: delay of one period of the cutoff frequency, Res = feedback.
-// The delay lines are read and written every sample (gen~ prefers that), fed silence when unused.
+// The delay lines are read and written every sample (gen~ prefers that), fed silence when unused. This is
+// the one part that still runs in an idle voice (two reads, two writes), which also drains the comb.
 iscomb = (ftype > 3.5 && ftype < 4.5) ? 1 : 0;
 ctap = clamp(samplerate / fc, 2, 9500);
 cfb = 0.5 + 0.49 * reso;
@@ -786,6 +816,7 @@ if (iscomb > 0.5) {
 	R = cyr * (1 - cfb * 0.85);
 }
 
+if (active > 0.5) {                          // second part of the voice's work
 // formant: three band-passes on vowel formants. Cutoff morphs A - E - I - O - U, Res sharpens.
 fl11 = h_fl11;
 fl12 = h_fl12;
@@ -799,6 +830,10 @@ fr21 = h_fr21;
 fr22 = h_fr22;
 fr31 = h_fr31;
 fr32 = h_fr32;
+if (cold > 0.5) {
+	fl11 = 0; fl12 = 0; fl21 = 0; fl22 = 0; fl31 = 0; fl32 = 0;
+	fr11 = 0; fr12 = 0; fr21 = 0; fr22 = 0; fr31 = 0; fr32 = 0;
+}
 if (ftype > 4.5 && ftype < 5.5) {
 	vw = clamp(log2(fcb / 20) / log2(1000) * 4, 0, 4);
 	vi = min(floor(vw), 3);
@@ -833,6 +868,7 @@ h_fr32 = fr32;
 amp = gsm * velg * aout * efade;
 pl = cos((panv + 1) * pi * 0.25) * 1.41421356;
 pr = sin((panv + 1) * pi * 0.25) * 1.41421356;
+}                                            // end of: if (active > 0.5)
 
 out1 = L * amp * pl;
 out2 = R * amp * pr;

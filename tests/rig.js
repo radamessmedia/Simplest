@@ -17,8 +17,8 @@ module.exports = function rig(dist, opts) {
     const self = { get end() { return i >= list.length; }, get filename() { return list[i].replace(/\/$/, ''); }, get filetype() { return list[i].endsWith('/') ? 'fold' : 'WAVE'; }, next() { i++; }, close() {} };
     return self; }
   // Max's Task: remembered so a test can fire it by hand (api.tasks[i].fire())
-  function Task(fn, self) { const t = { fire: () => fn.call(self), schedule() {}, cancel() {} }; api.tasks.push(t); return t; }
-  const ctx = { Task, Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() {}, arrayfromargs: a => Array.from(a) };
+  function Task(fn, self) { const t = { fire: () => { t.due = false; fn.call(self); }, due: false, scheduled: 0, schedule(ms) { t.due = true; t.ms = ms; t.scheduled++; }, cancel() { t.due = false; } }; api.tasks.push(t); return t; }
+  const ctx = { Task, Folder, Buffer, post() {}, outlet: (n, ...a) => { const m = [n, ...[].concat(...a)]; out.push(m); if (api.hook) api.hook(m); }, setinletassist() {}, setoutletassist() {}, notifyclients() { api.notified = (api.notified || 0) + 1; }, arrayfromargs: a => Array.from(a) };
   const src = fs.readFileSync(dist + '/simplest_brain.js', 'utf8');
   const exp = 'loaded,tempo,slicemode,division,tagbpm,bpmdetect,samplebpm,bpmlink,arm,kset,ksetpct,globalmode,samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
