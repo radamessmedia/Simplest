@@ -49,14 +49,24 @@ function paint() {
 	mgraphics.show_text(label);
 }
 
-function onclick(x, y, button, cmd, shift) {
+// One press of the mouse must be one step. For the second press of a quick double-click Max can report both
+// "click" and "double-click", and counting both skipped a mode. Both reports of one press arrive at the same
+// moment, while two real presses are never closer than about a tenth of a second, so a second report within
+// GUARD_MS of the last step is the same press and is ignored.
+var GUARD_MS = 70;
+var lastStep = 0;
+function step(shift) {
+	var now = Date.now();
+	if (now - lastStep < GUARD_MS) return;
+	lastStep = now;
 	var n = names.length;
 	cur = (cur + (shift ? n - 1 : 1)) % n;
 	mgraphics.redraw();
 	outlet(0, cur);
 }
+function onclick(x, y, button, cmd, shift) { step(shift); }
 onclick.local = 1;
-function ondblclick(x, y, button, cmd, shift) { onclick(x, y, button, cmd, shift); }   // fast clicks all count
+function ondblclick(x, y, button, cmd, shift) { step(shift); }   // in case Max reports only this for the second press
 ondblclick.local = 1;
 function onidle() { if (!hover) { hover = 1; mgraphics.redraw(); } }
 onidle.local = 1;
