@@ -29,7 +29,7 @@ var NAMES = ["pitch", "stretch", "algo", "mode", "gate", "gain", "ftype", "cutof
              "acurve", "dcurve", "rcurve", "facurve", "fdcurve", "frcurve", "pacurve", "pdcurve", "prcurve",
              "fkey", "brate", "bloop"];
 var DJ = 6, DJ_CENTRE = 632.46;   // DJ filter: cutoff at the centre of the sweep = no filtering
-var DEF   = [0, 1, 0, 0, 1, 0, DJ, DJ_CENTRE,          // gate on by default
+var DEF   = [0, 1, 2, 0, 1, 0, DJ, DJ_CENTRE,          // Warp = Texture (2) and gate on by default
              0, 0, 0, 0, 60, 0, 100, 0, 0, -1,
              30, 0, 100,
              1, 300, 1, 60, 1, 300, 0, 200, 0,    // envelopes (per slice): ms, sustain 0-1, famt in %
@@ -922,7 +922,7 @@ function pick(weights) {                 // weighted choice -> index
 }
 var RANDOM = {
 	mode:    function () { return pick([70, 15, 15]); },
-	algo:    function () { return Math.random() < 0.65 ? 0 : 1 + Math.floor(Math.random() * 4); },   // mostly Off
+	algo:    function () { return Math.random() < 0.6 ? 2 : Math.floor(Math.random() * 5); },   // mostly Texture
 	gate:    function () { return Math.random() < 0.8 ? 1 : 0; },
 	pitch:   function () { return Math.random() < 0.5 ? 0 : Math.round(rnd(-12, 12)); },
 	gain:    function () { return Math.round(rnd(-9, 0)); },
@@ -1045,7 +1045,7 @@ function getvalueof() {
 	}
 	var lk = [];
 	for (var li = 0; li < LOCKKEYS.length; li++) lk.push(locks[LOCKKEYS[li]]);
-	var out = [12, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
+	var out = [13, trip.length / 3].concat(trip, [frames, masterStart, 0], [lk.length], lk, [2, bpmLink, fxView]);
 	if (edited) out = out.concat([1, starts.length], starts);
 	else out.push(0);
 	out.push(2);                                       // two paths follow, each as [length, character codes...]
@@ -1060,10 +1060,11 @@ function getvalueof() {
 function setvalueof() {
 	var a = arrayfromargs(arguments);
 	resetAllParams();
-	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 12)) {
+	if (a.length >= 2 && (a[0] >= 3 && a[0] <= 13)) {
 		var oldNP = a[0] <= 5 ? 21 : (a[0] === 6 ? 30 : (a[0] <= 8 ? 35 : (a[0] === 9 ? 39 : (a[0] === 10 ? 48 : NP))));
 		var oldAlgo = a[0] < 12;     // before the Warp menu, "Stretch on" was 1; that engine is now Texture = 2   // params per slice in older versions
 		if (a[0] < 9) for (var gs = 0; gs < MAXS; gs++) P[gs * NP + 4] = 0;   // older sets: gate default was off
+		if (a[0] < 13) for (var ws = 0; ws < MAXS; ws++) P[ws * NP + 2] = 0;  // older sets: Warp default was Off
 		var n = Math.round(a[1]);
 		var k = 2;
 		for (var t = 0; t < n && k + 2 < a.length; t++, k += 3) {

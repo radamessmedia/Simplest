@@ -676,8 +676,8 @@ def build_device():
             box["varname"] = VN[name]
             if name.startswith("fm"):
                 box["hidden"] = 1
-            if box["varname"].startswith("G"):      # Warp knobs start hidden (Warp is Off by default);
-                box["hidden"] = 1                   # the brain shows the ones the chosen mode uses
+            if box["varname"] in ("GRate", "GLoop"):   # the device opens in Texture: its four knobs show, and
+                box["hidden"] = 1                      # Beats' two are hidden (the brain switches them per mode)
     # name labels of the Slice module's knobs (same bold lilac lettering as every other knob name)
     for label, x in (("Pitch", dx[0]), ("Gain", dx[1]), ("Pan", dx[2])):
         jsui("simplest_label.js", [x, 52, 44, LABEL_H], "label", [label])
@@ -685,9 +685,9 @@ def build_device():
     # name labels of the knobs under the waveform (Stretch has its button there instead)
     for vn, label, x, w, hid in (("SlicesL", "Slices", kx[1], 44, 0), ("SensL", "Sens", kx[1], 44, 1),
                                  ("RootL", "Root", kx[2], 44, 0), ("VelL", "Vel", kx[3], 44, 0),
-                                 ("SpeedL", "Speed", gx[1], 36, 1), ("GrainL", "Grain", gx[2], 36, 1),
+                                 ("SpeedL", "Speed", gx[1], 36, 0), ("GrainL", "Grain", gx[2], 36, 0),
                                  ("RateL", "Rate", gx[1], 36, 1), ("LoopL", "Loop", gx[2], 36, 1),
-                                 ("SprayL", "Spray", gx[3], 44, 1)):
+                                 ("SprayL", "Spray", gx[3], 44, 0)):
         # drawn by a small script in the very same box as the Stretch button, so the names sit level with it
         jsui("simplest_label.js", [x, KNOB_Y, w, LABEL_H], "label", [label])
         p.boxes[-1]["box"].update({"varname": vn, "ignoreclick": 1})

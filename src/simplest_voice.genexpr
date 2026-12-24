@@ -450,6 +450,10 @@ if (active > 0.5) {
 		brm = floor(peek(prm, b + 49, 0) + 0.5);           // Rate: 0 = transients, 1..6 = 1/32 1/16 1/8 1/4 1/2 Bar
 		blp = floor(peek(prm, b + 50, 0) + 0.5);           // Loop: 0 Once, 1 Fwd, 2 B&F
 		eend = (mode == 2) ? blen : e0;                    // where the last chunk ends
+		// (cs and cl are set in both branches below and used after them. gen~ only knows a variable inside the
+		// block where it first appears, so they have to appear here first, or the code does not compile.)
+		cs = s0;                                           // chunk start
+		cl = 64;                                           // chunk length
 		if (brm > 0.5) {
 			chf = peek(prm, G + 6, 0);                     // one sixteenth note, in frames
 			chf = ((chf > 32) ? chf : 0.125 * bsr) * pow(2, brm - 2);

@@ -2939,7 +2939,7 @@
        "parameter_initial_enable": 0
       }
      },
-     "annotation": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: sixteenth-note chunks at their own pitch, best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
+     "annotation": "Warp: the slice's length follows the Live set's tempo (sample tempo / Live tempo, times the Stretch knob). Set the sample's tempo on the tag at the top right of the waveform. Off: classic sampler, pitch changes speed. Beats: chunks at their own pitch (Rate and Loop knobs), best for drums. Texture: grains (Speed, Grain, Spray). Re-Pitch: speed and pitch change together. Complex: grains lined up with each other, best for tonal material.",
      "annotation_name": "Slice Warp"
     }
    },
@@ -3002,8 +3002,7 @@
       1.0,
       1.0
      ],
-     "showname": 0,
-     "hidden": 1
+     "showname": 0
     }
    },
    {
@@ -3063,8 +3062,7 @@
       1.0,
       1.0
      ],
-     "showname": 0,
-     "hidden": 1
+     "showname": 0
     }
    },
    {
@@ -3125,8 +3123,7 @@
       1.0,
       1.0
      ],
-     "showname": 0,
-     "hidden": 1
+     "showname": 0
     }
    },
    {
@@ -3187,8 +3184,7 @@
       1.0,
       1.0
      ],
-     "showname": 0,
-     "hidden": 1
+     "showname": 0
     }
    },
    {
@@ -4511,8 +4507,7 @@
       "Speed"
      ],
      "varname": "SpeedL",
-     "ignoreclick": 1,
-     "hidden": 1
+     "ignoreclick": 1
     }
    },
    {
@@ -4546,8 +4541,7 @@
       "Grain"
      ],
      "varname": "GrainL",
-     "ignoreclick": 1,
-     "hidden": 1
+     "ignoreclick": 1
     }
    },
    {
@@ -4651,8 +4645,7 @@
       "Spray"
      ],
      "varname": "SprayL",
-     "ignoreclick": 1,
-     "hidden": 1
+     "ignoreclick": 1
     }
    },
    {

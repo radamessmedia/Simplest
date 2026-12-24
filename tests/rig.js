@@ -23,6 +23,9 @@ module.exports = function rig(dist, opts) {
   const exp = 'tagbpm,bpmdetect,samplebpm,bpmlink,arm,kset,ksetpct,globalmode,samplepath,sampleprev,samplenext,samplerandom,init,nslices,select,p,pset,g,lock,copy,paste,copyall,randomizeall,fxview,eset,esetpct,envtarget,getvalueof,setvalueof,slicemode,tempo,loaded';
   const brain = new Function(...Object.keys(ctx), src + ';return {' + exp + ',NAMES:NAMES,DEF:DEF,NP:NP,G:G};')(...Object.values(ctx));
   if (!opts.noinit) { brain.init('S', 'SL', 'PR'); if (!opts.noarm) brain.arm(); brain.nslices(opts.slices || 4); }
+  // The device opens with Warp = Texture on every slice. Most tests are about the plain sampler engine, so the
+  // rig switches every slice to Off unless a test asks for the real defaults.
+  if (!opts.keepDefaults && !opts.noinit && !opts.noarm) { brain.globalmode(1); brain.p('algo', 0); out.length = 0; }
   if (!opts.keepGlobal) brain.globalmode(0);      // the device defaults to Global on; most tests edit one slice
   const voices = []; const first = g.counterStart(dist + '/simplest.voice.maxpat');
   for (let v = 0; v < (opts.voices || 1); v++) { const vv = g.Voice(comp, B, SR, v, first); vv.step(); voices.push(vv); }   // one idle sample, as in Live

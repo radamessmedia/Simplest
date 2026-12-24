@@ -78,10 +78,33 @@ for (const mode of [BEATS, TEXTURE, REPITCH, COMPLEX]) {
   let good = true, got = []; for (const m of [1, 2, 3, 4, 0]) { r.out.length = 0; r.brain.p('algo', m); const s = seen(); got.push(s || '(none)'); if (s !== want[m]) good = false; }
   ok(good, 'knobs shown per mode: Beats ' + got[0] + '; Texture ' + got[1] + '; Re-Pitch ' + got[2] + '; Complex ' + got[3] + '; Off ' + got[4]);
   ok(vis.RateL === false && vis.SpeedL === false && ['RateL', 'LoopL', 'SpeedL', 'GrainL', 'SprayL'].every(k => k in vis), 'their name labels are shown and hidden with them');
-  // a set saved before the Warp menu: "Stretch on" (1) must come back as Texture (2)
-  r.brain.select(2); r.brain.p('algo', TEXTURE); const sv = r.brain.getvalueof(); const old = sv.slice(); old[0] = 11; for (let i = 0; i < old[1]; i++) if (old[3 + 3 * i] === 2 && old[4 + 3 * i] === 2) old[4 + 3 * i] = 1;
-  const r2 = rig(DIST, { noinit: true }); r2.brain.setvalueof(...old); r2.brain.init('S', 'SL', 'PR'); ok(r2.B.prm.data[0][1 * r2.brain.NP + 2] === 2, 'a set saved with Stretch on reopens as Texture (same sound as before)');
-  const r3 = rig(DIST, { noinit: true }); r3.brain.setvalueof(...sv); r3.brain.init('S', 'SL', 'PR'); ok(sv[0] === 12 && r3.B.prm.data[0][1 * r3.brain.NP + 2] === 2, 'the mode is saved with the set'); }
+  // Saved sets. The set stores only what differs from the defaults, so the default changing from Off to Texture
+  // must not change how older sets sound.
+  r.brain.select(2); r.brain.p('algo', 4); const sv = r.brain.getvalueof();
+  const NPb = r.brain.NP, at = (rr, sl) => rr.B.prm.data[0][sl * NPb + 2];
+  const reopen = a => { const x = rig(DIST, { noinit: true }); x.brain.setvalueof(...a); x.brain.init('S', 'SL', 'PR'); return x; };
+  // (a) before the Warp menu (format 11): "Stretch on" was 1 on slice 1, everything else off
+  const r2 = reopen([11, 1, 1, 2, 1, 0, 0, 0, 0, 2, 1, 0, 0]);
+  ok(at(r2, 1) === 2, 'a set saved with Stretch on reopens as Texture (same sound as before)');
+  ok(at(r2, 0) === 0 && at(r2, 5) === 0 && at(r2, 127) === 0, 'in that set, slices that had Stretch off reopen with Warp Off, not the new default');
+  // (b) v0.60 / v0.61 (format 12): Beats on slice 3, nothing stored for the others because Off was the default
+  const r4 = reopen([12, 1, 3, 2, 1, 0, 0, 0, 0, 2, 1, 0, 0]);
+  ok(at(r4, 3) === 1 && at(r4, 0) === 0 && at(r4, 64) === 0, 'a set saved in v0.60 or v0.61 reopens exactly as saved: Beats where it was set, Off elsewhere');
+  // (c) a brand-new device, with its real defaults
+  const fresh = rig(DIST, { keepDefaults: true, keepGlobal: true });
+  ok(at(fresh, 0) === 2 && at(fresh, 77) === 2 && at(fresh, 127) === 2, 'a new device has Warp = Texture on every slice');
+  ok(fresh.out.some(o => o[0] === 0 && o[1] === 'algo' && o[2] === 2), 'and the Warp menu is told to show Texture');
+  const fv = {}; for (const o of fresh.out) if (o[0] === 7 && (o[2] === 'show' || o[2] === 'hide')) fv[o[3]] = o[2] === 'show';
+  ok(fv.GStretch && fv.GSpeed && fv.GGrain && fv.GSpray && fv.GRate === false && fv.GLoop === false, 'on load the four Texture knobs are shown and the two Beats knobs hidden');
+  { const fs = require('fs'); const pj = JSON.parse(fs.readFileSync(DIST + '/Simplest.maxpat', 'utf8')); const hid = {};
+    (function walk(p) { for (const b of p.boxes || []) { const x = b.box; if (x.varname) hid[x.varname] = !!x.hidden; if (x.patcher) walk(x.patcher); } })(pj.patcher);
+    ok(!hid.GStretch && !hid.GSpeed && !hid.GGrain && !hid.GSpray && hid.GRate && hid.GLoop && !hid.SpeedL && !hid.GrainL && !hid.SprayL && hid.RateL && hid.LoopL,
+      'the patch itself starts that way too, so nothing flickers while the device loads'); }
+  const r3 = reopen(fresh.brain.getvalueof());
+  ok(at(r3, 0) === 2 && at(r3, 100) === 2, 'that survives saving and reopening');
+  fresh.brain.globalmode(0); fresh.brain.select(3); fresh.brain.p('algo', 0); fresh.brain.select(2); fresh.brain.p('algo', 4); const sv2 = fresh.brain.getvalueof(); const r5 = reopen(sv2);
+  ok(at(r5, 2) === 0 && at(r5, 1) === 4 && at(r5, 0) === 2, 'a slice switched to Off stays Off after reopening, and Complex stays Complex');
+  ok(sv2[0] === 13 && sv[0] === 13, 'sets are saved in the new format'); }
 // 9. stress: every warp mode x every play mode, random tempos and pitches, stereo noise: never NaN, never stuck
 { let seed = 11; const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
   const nz = []; for (let i = 0; i < SR * 2; i++) nz.push(rnd() * 2 - 1);
