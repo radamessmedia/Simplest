@@ -10,7 +10,7 @@ Outputs (in dist/):
 
 Edit the .genexpr / .js files in src/ and re-run:  python3 build_simplest.py
 """
-import json, os, shutil, struct
+import json, os, shutil, struct, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
@@ -792,6 +792,40 @@ def write_amxd(path, patch, devtype=b"iiii"):
         f.write(b"ptch" + struct.pack("<I", len(data)) + data)
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Single-file ("frozen") device: what Max's Freeze button produces. The .amxd carries the patcher AND every
+# file it needs (the scripts and the voice patch), so it works on its own, with nothing next to it.
+#
+#   ampf <LE32 4> <device type>   meta <LE32 4> <LE32 7>      (7 = frozen; the plain build writes 0)
+#   ptch <LE32 length> then one block, all numbers big-endian:
+#     'mx@c' <BE32 16> <BE64 offset of 'dlst' from the 'm' of mx@c>
+#     the files' bytes, one after another, the device's own patcher first (at offset 16)
+#     'dlst' <BE32 size>  one 'dire' <BE32 size> per file, each made of fields <tag> <BE32 size> <data>:
+#        type (JSON | TEXT)   fnam (name, NUL-ended, padded to 4)   sz32 (size)   of32 (offset in the block)
+#        vers (0)   flag (0x11 for the device's patcher, 0 for the rest)   mdat (seconds since 1904)
+#   Every size counts its own 8-byte header.
+# The layout is the one documented and used by other open-source builders that were checked against files
+# frozen by Max itself; tests/freeze_test.js re-reads the result and compares every embedded file.
+def frozen_bytes(name, patch_json, deps, devtype=b"iiii", mdat=None):
+    be32 = lambda n: struct.pack(">I", n)
+    field = lambda tag, data: tag + be32(8 + len(data)) + data
+    stamp = int(time.time()) + 2082844800 if mdat is None else mdat
+    files = [(name, b"JSON", patch_json, 0x11)] + [(n, (b"TEXT" if n.endswith(".js") else b"JSON"), d, 0) for n, d in deps]
+    region, dires = b"", b""
+    for fname, ftype, data, flag in files:
+        raw = fname.encode("ascii")
+        raw += b"\x00" * (4 - len(raw) % 4)                    # NUL-ended, padded to a multiple of 4
+        st = stamp[fname] if isinstance(stamp, dict) else stamp
+        entry = (field(b"type", ftype) + field(b"fnam", raw) + field(b"sz32", be32(len(data)))
+                 + field(b"of32", be32(16 + len(region))) + field(b"vers", be32(0)) + field(b"flag", be32(flag))
+                 + field(b"mdat", be32(st)))
+        dires += b"dire" + be32(8 + len(entry)) + entry
+        region += data
+    block = b"mx@c" + be32(16) + struct.pack(">Q", 16 + len(region)) + region + b"dlst" + be32(8 + len(dires)) + dires
+    return (b"ampf" + struct.pack("<I", 4) + devtype + b"meta" + struct.pack("<I", 4) + struct.pack("<I", 7)
+            + b"ptch" + struct.pack("<I", len(block)) + block)
+
+
 if __name__ == "__main__":
     os.makedirs(DIST, exist_ok=True)
     dev = build_device()
@@ -801,4 +835,11 @@ if __name__ == "__main__":
     for f in sorted(os.listdir(SRC)):          # every script in src/ goes into dist/
         if f.endswith(".js"):
             shutil.copy(os.path.join(SRC, f), os.path.join(DIST, f))
+    # the single-file device: release/Simplest.amxd, with the voice patch and every script inside it
+    REL = os.path.join(HERE, "release")
+    os.makedirs(REL, exist_ok=True)
+    deps = [(f, open(os.path.join(DIST, f), "rb").read()) for f in sorted(os.listdir(DIST))
+            if f.endswith(".js") or f == "simplest.voice.maxpat"]
+    pj = json.dumps(dev, indent=1).encode("utf-8") + b"\n"
+    open(os.path.join(REL, "Simplest.amxd"), "wb").write(frozen_bytes("Simplest.amxd", pj, deps))
     print("built ->", DIST)

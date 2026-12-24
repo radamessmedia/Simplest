@@ -25,6 +25,14 @@ A Max Instrument that slices a sample like Simpler's Slice mode. Every slice has
 
 **Help:** hover over any control or display to see what it does in Live's **Info View** (toggle it with the **?** button at the bottom-left of Live). The texts are in `INFO` and `JSUI_INFO` in `build_simplest.py`.
 
+
+## Install
+
+- **Single file (simplest):** `release/Simplest.amxd` has everything inside it (the patch, the voice engine and all scripts). Put that one file anywhere in your User Library and drag it onto a MIDI track. Keep it away from the loose files in `dist/`, and do not keep an older copy of those loose files in a folder Live or Max searches: Max could pick up an old same-named script instead of the one inside the device.
+- **Loose files (for editing):** the `dist/` folder: `Simplest.amxd` plus the `.js` files and `simplest.voice.maxpat`, which must stay together in one folder. This is the build to open in Max if you want to change something. To turn an edited device into a single file yourself, click the Freeze (snowflake) button in the Max editor's toolbar and save.
+
+Both are written by `python3 build_simplest.py` from the same sources. `tests/freeze_test.js` re-reads the single file and checks that every embedded file is the tested one.
+
 ## Install
 1. Keep all the files in `dist/` together in one folder, for example in your User Library.
 2. Drag `Simplest.amxd` onto a MIDI track.
