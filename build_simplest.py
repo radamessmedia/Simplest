@@ -738,11 +738,11 @@ def build_device():
         ps = p.obj("prepend set", 400 + 60 * k, 620, w=56)
         c(rt, k, ps, 0); c(ps, 0, oid, 0)
         if name == "algo":
-            # Warp button: a click steps to the next mode. It feeds the hidden parameter (which tells the brain,
-            # like any other control), and shows whatever the parameter or the brain says the mode is.
-            warpbtn = jsui("simplest_cycle.js", [gx[0], KNOB_Y - 1, 44, 14], "warp", WARP_MODES)
-            c(warpbtn, 0, oid, 0)       # click -> parameter -> brain
-            c(oid, 0, warpbtn, 0)       # automation / the click itself -> shown
+            # Warp button: a click steps to the next mode. Wired like the filter-type button: the click goes
+            # straight to the brain ("pset algo n"), which sets the hidden parameter and tells the button.
+            warpbtn = jsui("simplest_cycle.js", [gx[0], KNOB_Y - 1, 44, 14], "warp", ["algo"] + WARP_MODES)
+            c(warpbtn, 0, brain, 0)     # click -> brain
+            c(oid, 0, warpbtn, 0)       # automation -> shown
             c(rt, k, warpbtn, 0)        # another slice selected, a set loaded, Paste, Randomize -> shown
     to_brain(slicenum, "select", 400, 480)
     ps = p.obj("prepend set", 400 + 60 * len(per), 620, w=56)

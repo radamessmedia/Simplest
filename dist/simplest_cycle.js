@@ -1,8 +1,8 @@
 // Simplest cycle button: shows the current option's name; a click steps to the next option and wraps round
 // (shift-click steps back). Used for the Warp mode: Off > Beats > Texture > Re-Pitch > Complex > Off ...
 //
-// jsarguments: the option names, in order.
-// in:  a number (or "set n") = the option to show.       out: the option chosen by a click.
+// jsarguments: the brain's parameter name, then the option names in order.
+// in:  a number (or "set n") = the option to show.       out: "pset <name> <n>" for the brain on a click.
 // The value itself lives in a Live parameter in the patch (so it can be automated and is saved); this is only
 // its face. Look and lettering match the DIST / FM switch. Colours below can be edited freely.
 
@@ -13,15 +13,14 @@ mgraphics.autofill = 0;
 inlets = 1;
 outlets = 1;
 
+var PARAM = jsarguments.length > 1 ? String(jsarguments[1]) : "algo";    // the brain's name for what this sets
 var names = [];
-for (var a = 1; a < jsarguments.length; a++) names.push(String(jsarguments[a]));
+for (var a = 2; a < jsarguments.length; a++) names.push(String(jsarguments[a]));
 if (!names.length) names = ["Off", "On"];
 var cur = 0;
-var hover = 0;
 var FONT = "Arial Bold";
 var FONT_SIZE = 9;
 var C_BG    = [0.24, 0.25, 0.35, 1];       // as the DIST / FM switch
-var C_BG_HI = [0.30, 0.31, 0.43, 1];       // under the mouse
 var C_TEXT  = [0.88, 0.90, 1.00, 1];
 var C_OFF   = [0.88, 0.90, 1.00, 0.55];    // the first option ("Off") is drawn fainter
 
@@ -37,7 +36,7 @@ function set(v) { show(v); }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
-	var bg = hover ? C_BG_HI : C_BG, tc = cur === 0 ? C_OFF : C_TEXT;
+	var bg = C_BG, tc = cur === 0 ? C_OFF : C_TEXT;
 	mgraphics.set_source_rgba(bg[0], bg[1], bg[2], bg[3]);
 	mgraphics.rectangle(0, 0, w, h);
 	mgraphics.fill();
@@ -49,34 +48,14 @@ function paint() {
 	mgraphics.show_text(label);
 }
 
-// One press of the mouse must be one step. For the second press of a quick double-click Max can report both
-// "click" and "double-click", and counting both skipped a mode. The second report comes straight after the
-// first one has been dealt with, so a report that starts within GUARD_MS of the END of the last step is the
-// same press and is ignored.
-//
-// The time is taken at the end on purpose. A step is slow: it goes out to the parameter and the brain, which
-// shows and hides knobs, before this function returns, and only then does Max hand over the second report.
-// Measured from the start of the step (as in v0.65), that wait could outlast the guard and the press was
-// counted twice anyway. Two real presses are never this close to the end of the previous one's work.
-var GUARD_MS = 40;
-var lastDone = 0;
-var busy = 0;
-function step(shift) {
-	if (busy) return;                          // a report arriving while a step is still being carried out
-	if (Date.now() - lastDone < GUARD_MS) return;
-	busy = 1;
+// Clicks are handled exactly as the filter-type and DIST / FM buttons handle theirs, which never miscount:
+// only "onclick", which Max calls once for every press of the mouse, fast double-clicks included. (Up to v0.66
+// this button also listened for "ondblclick". Max calls that in addition to "onclick" for the second press of
+// a quick pair, so that press was counted twice and a mode was skipped.)
+// The new mode goes straight to the brain as "pset <name> <n>", like the filter type does.
+function onclick(x, y, button, cmd, shift) {
 	var n = names.length;
 	cur = (cur + (shift ? n - 1 : 1)) % n;
+	outlet(0, "pset", PARAM, cur);
 	mgraphics.redraw();
-	outlet(0, cur);
-	busy = 0;
-	lastDone = Date.now();
 }
-function onclick(x, y, button, cmd, shift) { step(shift); }
-onclick.local = 1;
-function ondblclick(x, y, button, cmd, shift) { step(shift); }   // in case Max reports only this for the second press
-ondblclick.local = 1;
-function onidle() { if (!hover) { hover = 1; mgraphics.redraw(); } }
-onidle.local = 1;
-function onidleout() { if (hover) { hover = 0; mgraphics.redraw(); } }
-onidleout.local = 1;
